@@ -1,7 +1,15 @@
 # frozen_string_literal: true
 
+require_dependency "#{Rails.root}/lib/wizard_tag_writer"
+
 # Routines for building and saving a course timeline after submission of wizard data
 class WizardTimelineManager
+  class InvalidWizardError < StandardError; end
+
+  VALID_WIZARD_IDS = Dir.children("#{Rails.root}/config/wizard")
+                        .select { |f| File.directory?("#{Rails.root}/config/wizard/#{f}") }
+                        .freeze
+
   ###############
   # Entry point #
   ###############
@@ -17,6 +25,10 @@ class WizardTimelineManager
   #############
 
   def initialize(course, wizard_id, wizard_params)
+    unless VALID_WIZARD_IDS.include?(wizard_id)
+      raise InvalidWizardError, "Invalid wizard_id: #{wizard_id}"
+    end
+
     @course = course
     @output = wizard_params['wizard_output']['output'] || []
     @logic = wizard_params['wizard_output']['logic'] || []
@@ -24,7 +36,7 @@ class WizardTimelineManager
 
     # Load the wizard content building blocks.
     content_path = "#{Rails.root}/config/wizard/#{wizard_id}/content.yml"
-    @all_content = YAML.load_file(content_path)
+    @all_content = YAML.safe_load_file(content_path, permitted_classes: [])
 
     @timeline = []
   end
@@ -32,7 +44,7 @@ class WizardTimelineManager
   def handle_extra_settings
     # For courses that have 'no_sandboxes' set
     # and haven't selected 'yes_sandboxes' via the wizard,
-    # ensure that they get the no_sandoxes handling.
+    # ensure that they get the no_sandboxes handling.
     return unless @course.no_sandboxes?
     return if @logic.include? 'yes_sandboxes'
     @logic << 'no_sandboxes'
@@ -135,7 +147,7 @@ class WizardTimelineManager
   end
 
   def save_block(block)
-    attr_keys_to_skip = %w[if unless graded]
+    attr_keys_to_skip = %w[id if unless graded]
     block_params = block.except(*attr_keys_to_skip)
     block_params['points'] ||= Block::DEFAULT_POINTS if block['graded']
     block_record = Block.create(block_params)
@@ -181,25 +193,8 @@ class WizardTimelineManager
     LINK
   end
 
-  NONEXCLUSIVE_KEYS = ['topics'].freeze
   def add_tags
-    @tags.each do |tag|
-      # Only one tag for each tag key is allowed. Overwrite the previous tag if
-      # one with the same key already exists, so that if a given choice is made
-      # a second time, the tag gets updated to reflect the new choice.
-
-      # NONEXCLUSIVE_KEYS are allowed to have multiple tags for one wizard key.
-      # We make this work by using the wizard key and value together as the record key.
-      wizard_key = tag[:key]
-      tag_value = tag[:tag]
-      tag_key = NONEXCLUSIVE_KEYS.include?(wizard_key) ? "#{wizard_key}-#{tag_value}" : wizard_key
-
-      if Tag.exists?(course_id: @course.id, key: tag_key)
-        Tag.find_by(course_id: @course.id, key: tag_key).update(tag: tag_value)
-      else
-        Tag.create(course_id: @course.id, tag: tag_value, key: tag_key)
-      end
-    end
+    WizardTagWriter.new(@course).write(@tags)
   end
 
   FLAG_LOGIC = {

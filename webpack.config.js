@@ -32,6 +32,7 @@ module.exports = (env) => {
     survey_admin: [`${jsSource}/surveys/survey-admin.js`],
     survey_results: [`${jsSource}/surveys/survey-results.jsx`],
     campaigns: [`${jsSource}/campaigns.js`],
+    campaigns_programs: [`${jsSource}/campaigns_programs.js`],
     charts: [`${jsSource}/charts.js`],
     accordian: [`${jsSource}/accordian.js`],
     editable: [`${jsSource}/utils/editable.js`],
@@ -40,6 +41,7 @@ module.exports = (env) => {
 
     surveys: [`${cssSource}/surveys.styl`],
     training: [`${cssSource}/training.styl`],
+    lti_iframe: [`${cssSource}/lti_iframe.styl`],
   };
 
   const output = {
@@ -100,9 +102,7 @@ module.exports = (env) => {
       !env.DISABLE_ESLINT && new ESLintPlugin({
         files: 'app/assets/javascripts/**/*.{js,jsx}',
         failOnError: isProductionOrCI,
-        threads: isProductionOrCI,
-        lintDirtyModulesOnly: !isProductionOrCI,
-        cache: !isProductionOrCI
+        lintDirtyModulesOnly: !isProductionOrCI
       }),
 
       new MiniCssExtractPlugin({
@@ -137,7 +137,7 @@ module.exports = (env) => {
         cacheGroups: {
           defaultVendors: {
             // all of these modules are imported dynamically so they should not be included in the vendor bundle
-            test: /[\\/]node_modules[\\/]((?!(chart|tinymce|jquery-ui)).*)[\\/]/,
+            test: /[\\/]node_modules[\\/]((?!(chart|@tiptap|prosemirror|jquery-ui)).*)[\\/]/,
             chunks: 'all',
             name: 'vendors'
           },

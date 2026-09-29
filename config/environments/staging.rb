@@ -30,6 +30,7 @@ Rails.application.configure do
 
   # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
   config.force_ssl = true
+  config.assume_ssl = true if ENV['ASSUME_SSL']
 
   # Set to :debug to see everything in the log.
   config.log_level = :info
@@ -81,5 +82,5 @@ Rails.application.configure do
     password: ENV['GMAIL_PASSWORD']
   }
   config.action_mailer.show_previews = true
-  config.action_mailer.preview_paths << "#{Rails.root}/spec/mailers/previews"
+  config.action_mailer.preview_paths << "#{Rails.root}/app/mailer_previews"
 end

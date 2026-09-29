@@ -25,6 +25,9 @@ categories:
       - slug: editing-medical-topics-professional
         name: Editing health and psychology topics
         description: Special rules and advice for working on content related to medicine or human health (including psychology topics)
+      - slug: generative-ai-professional
+        name: Using AI tools with Wikipedia
+        description: Guidance for using AI tools while working on Wikipedia
   - title: How to edit
     description: These modules offer how-to instructions for contributing content to Wikipedia.
     modules:
@@ -40,6 +43,9 @@ categories:
       - slug: moving-live-professional
         name: Moving work out of the sandbox
         description: Practical steps for moving your work to Wikipedia
+      - slug: images-and-media
+        name: Contributing images and media files
+        description: How to contribute images, video, diagrams, sound files, and other multimedia
   - title: Exercises
     description: These are exercises that are part of course work.
     modules:

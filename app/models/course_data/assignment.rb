@@ -43,6 +43,8 @@ class Assignment < ApplicationRecord
   validates :article_title, format: { with: SPECIAL_PAGE_MATCHER }
   scope :assigned, -> { where(role: 0) }
   scope :reviewing, -> { where(role: 1) }
+  # Available Articles: editing assignments not yet claimed by any user
+  scope :available, -> { where(role: 0, user_id: nil) }
 
   before_validation :set_defaults_and_normalize
   before_save :set_sandbox_url
@@ -147,6 +149,13 @@ class Assignment < ApplicationRecord
   def set_defaults_and_normalize
     self.wiki_id ||= course.home_wiki.id
     return if article_title.nil?
+    return unless new_record? || article_title_changed?
+
+    self.article_title = if article_title.include?('%')
+                           CGI.unescape(article_title.gsub('+', '%2B'))
+                         else
+                           article_title
+                         end
     self.article_title = ArticleUtils.format_article_title(article_title, wiki)
   end
 

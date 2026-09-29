@@ -31,7 +31,7 @@ json.course do
   json.no_sandboxes @course.no_sandboxes?
   json.retain_available_articles @course.retain_available_articles?
   json.review_bibliography @course.review_bibliography?
-  json.article_scoped @course.only_scoped_articles_course?
+  json.article_scoped @course.article_scoped_enabled?
   json.term @course.cloned_status == 1 ? '' : @course.term
   json.legacy @course.legacy?
   json.ended @course.end < Time.zone.now
@@ -40,6 +40,8 @@ json.course do
   json.enroll_url "#{request.base_url}#{course_slug_path(@course.slug)}/enroll/"
   json.wiki_string_prefix @course.home_wiki.string_prefix
   json.returning_instructor @course.returning_instructor?
+  json.eligible_for_active_research_experiment @course.eligible_for_active_research_experiment?
+  json.research_experiment_open_to_students @course.research_experiment_open_to_students?
 
   if @course&.course_stat&.stats_hash.present?
     formatted_stats = format_course_stats(@course.course_stat.stats_hash)

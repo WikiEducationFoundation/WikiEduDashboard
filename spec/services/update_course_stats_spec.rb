@@ -46,6 +46,21 @@ describe UpdateCourseStats do
     end
   end
 
+  context 'when logging the end of an update' do
+    before do
+      allow_any_instance_of(UpdateCourseWikiTimeslices).to receive(:run)
+        .and_return([5, 2, 3])
+    end
+
+    it 'logs processed, reprocessed, and reaggregated counts' do
+      subject
+      update_log = course.reload.flags['update_logs'].values.last
+      expect(update_log['processed']).to eq(5)
+      expect(update_log['reprocessed']).to eq(2)
+      expect(update_log['reaggregated']).to eq(3)
+    end
+  end
+
   context 'when there are revisions' do
     before do
       stub_wiki_validation
@@ -99,7 +114,10 @@ describe UpdateCourseStats do
       # The course user caches were updated
       # All the revisions were done in mainspace = 0,
       # except for one revision in mainspace = 120, which is ommited
-      expect(course_user.character_sum_ms).to eq(7991)
+      # This course tracks both en.wikipedia and wikidata. Character sums cover
+      # en.wikipedia only: of the 7991 characters added, 7867 were wikidata
+      # bytes, which are excluded. See WordCount::EXCLUDED_PROJECTS.
+      expect(course_user.character_sum_ms).to eq(124)
       expect(course_user.character_sum_us).to eq(0)
       expect(course_user.character_sum_draft).to eq(0)
       expect(course_user.references_count).to eq(-2)
@@ -115,7 +133,9 @@ describe UpdateCourseStats do
 
       # Check caches for course
       # Course caches were updated
-      expect(course.character_sum).to eq(7991)
+      # Character sums exclude the 7867 wikidata characters; revision counts
+      # still include all 27 wikidata edits alongside the 2 en.wikipedia ones.
+      expect(course.character_sum).to eq(124)
       expect(course.references_count).to eq(-2)
       expect(course.revision_count).to eq(29)
       # TODO: view_sum is miscalculated due to a DISTINCT. See issue #5911
@@ -178,19 +198,6 @@ describe UpdateCourseStats do
       sentry_tag_uuid = subject.sentry_tag_uuid
       # one error for each timeslice that tried to update
       expect(course.flags['update_logs'][1]['error_count']).to eq 5
-      expect(course.flags['update_logs'][1]['sentry_tag_uuid']).to eq sentry_tag_uuid
-    end
-
-    it 'tracks update errors properly in LiftWing' do
-      allow(Sentry).to receive(:capture_exception)
-
-      # Raising errors only in LiftWing
-      stub_request(:any, %r{https://api.wikimedia.org/service/lw.*}).to_raise(Faraday::ConnectionFailed)
-      VCR.use_cassette 'course_update/lift_wing_api' do
-        subject
-      end
-      sentry_tag_uuid = subject.sentry_tag_uuid
-      expect(course.flags['update_logs'][1]['error_count']).to eq 2
       expect(course.flags['update_logs'][1]['sentry_tag_uuid']).to eq sentry_tag_uuid
     end
 

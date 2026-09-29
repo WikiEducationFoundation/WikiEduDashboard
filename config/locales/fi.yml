@@ -19,6 +19,7 @@
 # Author: Susannaanas
 # Author: Valtlai
 # Author: Valtlait
+# Author: Wikipeedikko
 # Author: Yupik
 ---
 fi:
@@ -434,6 +435,8 @@ fi:
     ended: Kurssi on päättynyt.
     enroll: Ilmoittaudu
     enrollment: Lisää/poista opiskelijoita
+    view_event_center_page: Näytä sivu
+    go_to_event_center: Rekisteröidy tapahtumakeskuksessa
     courses_enrolled: Kaikki kurssit
     error:
       exists: Kurssi on jo olemassa! Yritä uudelleen eri nimellä, oppilaitoksella
@@ -679,6 +682,8 @@ fi:
       article_name: Nimi
     bad_work:
       learn_more_button: Lisätietoa
+      quality_problems_button: Laatuongelmia?
+      notify_wiki_expert: Ilmoita Wiki-asiantuntijalle
   metrics:
     activity: Tuoreet muutokset
     are_trained: on suorittanut harjoituksen
@@ -711,7 +716,8 @@ fi:
     word_count: Lisätyt sanat
     word_count_average: Keskimääräinen sanamäärä
     aliases: Aliakset
-    merged: Yhdistetty
+    merged: Yhdistetty kohteeseen
+    merged_from: Yhdistetty kohteesta
     created: Luotu
     changed: Muutettu
     removed: Poistettu
@@ -722,6 +728,7 @@ fi:
     no_data: Ei tietoja
     other_updates: Muut päivitykset
     redirects_created: Ohjaukset luotu
+    language: Kieli
   namespace:
     all: Kaikki
     main: Päänimiavaruus
@@ -838,6 +845,8 @@ fi:
       viikolle.
     view_full_timeline: Näytä koko aikajana
     week_number: Viikko %{number}
+    add_block: Lisää esto
+    delete_week: Poista viikko
   training:
     continue: Jatka (%{progress})
     start: Aloita
@@ -854,6 +863,23 @@ fi:
     included_modules: Sisällytetyt moduulit
     kind:
       discussion: Keskustelu
+    open_exercise: Aloita harjoitus
+  claim_verification:
+    tile_revision_date: alkaen %{date}
+    previous_claim: Edellinen väite
+    claim_position: Väite %{current}/%{total}
+    cited_source: Lainauksen lähde
+    source_url: Lähde-URL
+    no_articles: Artikkeleja ei ole saatavilla
+    your_selected_claim: Valitsemasi väite
+    find_in_article: Etsi tämä artikkelin tekstistä
+    show_surrounding: Näytä koko kappale
+    course_picker_heading: Valitse kurssi
+    course_picker_no_courses: Ei kursseja
+    admin:
+      loading: Ladataan…
+      status: 'Tila: %{status}'
+      progress: ' — %{at}/%{total} hälytystä (%{pct}%)'
   update_username:
     label: Uusi käyttäjänimi
   uploads:
@@ -1068,4 +1094,6 @@ fi:
     submit: Tallenna
   training_status:
     continue: Jatka
+  form_search:
+    program_date: Ohjelman päivämäärä
 ...

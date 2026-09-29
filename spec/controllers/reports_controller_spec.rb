@@ -2,17 +2,13 @@
 
 require 'rails_helper'
 
-describe ReportsController, type: :request do
+describe ReportsController, :report_csv_files, type: :request do
   let(:user) { create(:user) }
   let(:course) { create(:course, id: 1, slug: 'foo/bar_(baz)') }
   let(:campaign) { create(:campaign) }
 
   before do
     campaign.courses << course
-  end
-
-  after do
-    FileUtils.remove_dir('public/system/analytics') if File.directory?('public/system/analytics')
   end
 
   describe 'authenticated course CSV endpoints' do
@@ -28,6 +24,16 @@ describe ReportsController, type: :request do
       follow_redirect!
       csv = response.body.force_encoding('utf-8')
       expect(csv).to include(course.title)
+    end
+
+    # The suite uses the local store, so the off-host redirect that object storage
+    # relies on is only exercised by stubbing the store.
+    it '#course_csv redirects off-host when the report is in object storage' do
+      object_url = 'https://object.eqiad1.wikimediacloud.org/globaleducation:reports/r.csv'
+      allow(ReportCsvStore).to receive(:exists?).and_return(true)
+      allow(ReportCsvStore).to receive(:url_for).and_return(object_url)
+      get '/course_csv', params: { course: course.slug }
+      expect(response).to redirect_to(object_url)
     end
 
     it '#course_uploads_csv returns a CSV' do
@@ -68,6 +74,47 @@ describe ReportsController, type: :request do
       follow_redirect!
       csv = response.body.force_encoding('utf-8')
       expect(csv).to include('total revisions')
+    end
+  end
+
+  describe '#course_retention_csv' do
+    let(:fellows_course) { create(:course, type: 'FellowsCohort', slug: 'fellows/cohort_(2026)') }
+    let(:admin) { create(:admin) }
+
+    before do
+      allow_any_instance_of(RetentionPredictorsCsvBuilder)
+        .to receive(:generate_csv).and_return("username\nstudent1\n")
+    end
+
+    context 'as an admin on a FellowsCohort course' do
+      before { login_as admin }
+
+      it 'generates and returns the retention predictors CSV' do
+        expect(CsvCleanupWorker).to receive(:perform_at)
+        get '/course_retention_csv', params: { course: fellows_course.slug }
+        expect(response.body).to include('file is being generated')
+        get '/course_retention_csv', params: { course: fellows_course.slug }
+        follow_redirect!
+        expect(response.body.force_encoding('utf-8')).to include('username')
+      end
+    end
+
+    context 'as a non-admin user' do
+      before { login_as user }
+
+      it 'is not authorized' do
+        get '/course_retention_csv', params: { course: fellows_course.slug }
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+
+    context 'as an admin on a non-FellowsCohort course' do
+      before { login_as admin }
+
+      it 'is not found' do
+        get '/course_retention_csv', params: { course: course.slug }
+        expect(response).to have_http_status(:not_found)
+      end
     end
   end
 

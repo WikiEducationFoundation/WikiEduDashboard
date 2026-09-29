@@ -51,11 +51,12 @@ Rails.application.routes.draw do
   post '/settings/remove_featured_campaign' => 'settings#remove_featured_campaign'
   post '/settings/update_default_campaign' => 'settings#update_default_campaign'
 
+  get '/settings/fetch_impact_stats' => 'settings#fetch_impact_stats'
   post '/settings/update_impact_stats' => 'settings#update_impact_stats'
 
   get '/settings/fetch_site_notice' => 'settings#fetch_site_notice'
   post '/settings/update_site_notice' => 'settings#update_site_notice'
-  
+
 
   # Griddler allows us to receive incoming emails. By default,
   # the path for incoming emails is /email_processor
@@ -88,6 +89,8 @@ Rails.application.routes.draw do
   patch '/assignments/:id/update_sandbox_url' => 'assignments#update_sandbox_url'
   put '/assignments/:assignment_id/claim' => 'assignments#claim'
   post '/assignments/assign_reviewers_randomly' => 'assignments#assign_reviewers_randomly'
+  get 'copy_available_articles/preview' => 'copy_available_articles#preview'
+  post 'copy_available_articles' => 'copy_available_articles#create'
 
   get 'mass_enrollment/:course_id'  => 'mass_enrollment#index',
       constraints: { course_id: /.*/ }
@@ -126,9 +129,51 @@ Rails.application.routes.draw do
   get 'timeslice_duration/update' => 'timeslice_duration#show'
   post 'timeslice_duration/update' => 'timeslice_duration#update'
 
+  # Manage course flags (admin only)
+  get 'course_flags' => 'course_flags#index'
+  get 'course_flags/show' => 'course_flags#show'
+  post 'course_flags/update' => 'course_flags#update'
+
   # Self-enrollment: joining a course by entering a passcode or visiting a url
   get 'courses/:course_id/enroll/(:passcode)' => 'self_enrollment#enroll_self',
       constraints: { course_id: /.*/ }
+
+  # Claim-verification exercise. The exercise page itself is the course SPA:
+  # `/courses/*id/verify_claim` is not routed here — it falls through to
+  # `courses#show`, and React Router renders the exercise as a nested course
+  # route. Only the JSON data endpoints (and the slug-less entry funnel) are
+  # served here. These deeper paths are declared before the courses#show
+  # catch-all so they win.
+  #
+  # Exercise state: the student's taken claim (if any) and the articles they
+  # can choose from.
+  get 'courses/*id/verify_claim/state' => 'claim_verification_exercises#state',
+      :as => :verify_claim_state, constraints: { id: /.*/ }, defaults: { format: :json }
+  # Annotated article HTML (the article's parsed HTML with cited claims tagged)
+  # for the in-viewer claim picker, fetched by the claim-highlighting hook.
+  get 'courses/*id/verify_claim/annotated_article' =>
+        'claim_verification_exercises#annotated_article',
+      :as => :verify_claim_annotated_article, constraints: { id: /.*/ },
+      defaults: { format: :json }
+  # Take on a chosen claim (persist it as the student's assignment); returns the
+  # assignment so the SPA can transition without a reload.
+  post 'courses/*id/verify_claim/take' => 'claim_verification_exercises#take',
+       :as => :take_verify_claim, constraints: { id: /.*/ }, defaults: { format: :json }
+  # The student's verification form answers (an upsert; submitting completes
+  # the exercise).
+  post 'courses/*id/verify_claim/response' => 'claim_verification_responses#create',
+       :as => :verify_claim_response, constraints: { id: /.*/ }, defaults: { format: :json }
+  # Everyone's responses, for the course's instructional staff. The explicit
+  # `.json` is mandatory (format: true): the bare path then falls through to
+  # courses#show, so `/courses/*id/verify_claim/responses` is an SPA page (the
+  # instructor view) while this same path with .json is its data.
+  get 'courses/*id/verify_claim/responses' => 'claim_verification_responses#index',
+      :as => :verify_claim_responses, format: true,
+      constraints: { id: /.*/, format: :json }
+  # Slug-less entry (eg from the course-agnostic exercise training module):
+  # infers the course and sends the student into its SPA exercise, else asks
+  # which course.
+  get 'verify_claim' => 'claim_verification_exercises#entry', :as => :verify_claim
 
   # Courses
   controller :courses do
@@ -177,6 +222,16 @@ Rails.application.routes.draw do
         constraints: { slug: /.*/ }
     get 'courses/:slug/alerts.json' => 'courses#alerts',
         constraints: { slug: /.*/ }
+    get 'courses/:slug/lms_integration_status.json' => 'lms_integration_status#show',
+        constraints: { slug: /.*/ }
+    # The unlisted LTI 1.1 credentials page, declared before the courses#show
+    # catch-all so it wins. Nothing in the interface links to it; Wiki
+    # Education shares the URL with beta instructors who need the 1.1 path.
+    # See CourseCanvasCredentialsController.
+    get 'courses/:slug/canvas' => 'course_canvas_credentials#show',
+        constraints: { slug: /.*/ }
+    post 'courses/:slug/canvas' => 'course_canvas_credentials#create',
+         constraints: { slug: /.*/ }
     get 'courses/:school/:titleterm(/:_subpage(/:_subsubpage(/:_subsubsubpage)))' => 'courses#show',
         :as => 'show',
         constraints: {
@@ -200,9 +255,9 @@ Rails.application.routes.draw do
 
     post '/courses/:slug/students/add_to_watchlist', to: 'courses/watchlist#add_to_watchlist', as: 'add_to_watchlist',
         constraints: { slug: /.*/ }
-    delete 'courses/:slug/delete_from_campaign' => 'courses/delete_from_campaign#delete_course_from_campaign', as: 'delete_from_campaign', 
-      constraints: { 
-        slug: /.*/ 
+    delete 'courses/:slug/delete_from_campaign' => 'courses/delete_from_campaign#delete_course_from_campaign', as: 'delete_from_campaign',
+      constraints: {
+        slug: /.*/
       }
     get 'embed/course_stats/:school/:titleterm(/:_subpage(/:_subsubpage))' => 'embed#course_stats',
     constraints: {
@@ -246,7 +301,7 @@ Rails.application.routes.draw do
   post 'courses/:course_id/disable_timeline' => 'timeline#disable_timeline',
        constraints: { course_id: /.*/ }
 
-  get 'articles/article_data' => 'articles#article_data'
+  post 'articles/:article_id/revision_score' => 'articles#revision_score'
   get 'articles/details' => 'articles#details'
   post 'articles/status' => 'articles#update_tracked_status'
 
@@ -275,9 +330,17 @@ Rails.application.routes.draw do
   get 'usage' => 'analytics#usage'
   get 'ungreeted' => 'analytics#ungreeted'
   get 'tagged_courses_csv/:tag' => 'analytics#tagged_courses_csv'
+  get 'mentor_requests_csv' => 'analytics#mentor_requests_csv'
+  get 'mentor_volunteers_csv' => 'analytics#mentor_volunteers_csv'
   get 'all_courses_csv' => 'analytics#all_courses_csv'
   get 'all_courses' => 'analytics#all_courses'
   get 'all_campaigns' => 'analytics#all_campaigns'
+  get 'system_stats' => 'system_stats#index'
+  get 'system_stats/wiki_trends' => 'system_stats#wiki_trends'
+  get 'system_stats/facilitators' => 'system_stats#facilitators'
+  # Scholars & Scientists report cards (admin-only, Wiki Education Dashboard only)
+  get 'report_cards' => 'report_cards#index'
+  get 'report_cards/:campaign_slug' => 'report_cards#show'
 
   # Reports generated in background
   # Course reports
@@ -286,7 +349,10 @@ Rails.application.routes.draw do
   get 'course_students_csv' => 'reports#course_students_csv'
   get 'course_articles_csv' => 'reports#course_articles_csv'
   get 'course_wikidata_csv' => 'reports#course_wikidata_csv'
+  get 'course_retention_csv' => 'reports#course_retention_csv'
   get "all_courses_and_instructors_csv" => "reports#all_courses_and_instructors_csv"
+  get 'system_csv' => 'reports#system_csv'
+  get 'system_daily_stats_csv' => 'reports#system_daily_stats_csv'
 
   # Campaign reports
   get 'campaigns/:slug/students' => 'reports#campaign_students_csv'
@@ -339,7 +405,7 @@ Rails.application.routes.draw do
   # Custom JSON route for tagged courses stats
   get 'tagged_courses/:tag.json',
     controller: :tagged_courses,
-    action: :stats 
+    action: :stats
 
   # Recent Activity
   get 'recent-activity(/*any)' => 'recent_activity#index', as: :recent_activity
@@ -354,7 +420,10 @@ Rails.application.routes.draw do
   # Wizard
   get 'wizards' => 'wizard#wizard_index'
   get 'wizards/:wizard_id' => 'wizard#wizard'
+  get 'wizards/:wizard_id/blocks' => 'wizard#wizard_blocks'
   post 'courses/:course_id/wizard/:wizard_id' => 'wizard#submit_wizard',
+       constraints: { course_id: /.*/ }
+  post 'courses/:course_id/sandbox_mode' => 'sandbox_mode#update',
        constraints: { course_id: /.*/ }
 
   # Training
@@ -382,6 +451,27 @@ Rails.application.routes.draw do
   # To find individual slides by id
   get 'find_training_slide/:slide_id' => 'training#find_slide'
 
+  # Training module composer (admin-only): compose new training modules as
+  # yml-file drafts, then export as a zip of production-layout files.
+  get 'training_module_drafts' => 'training_module_drafts#index'
+  post 'training_module_drafts' => 'training_module_drafts#create'
+  # Static subpaths must come before the :slug-parameterized routes so they
+  # aren't captured as draft slugs.
+  get 'training_module_drafts/existing_slide_slugs' => 'training_module_drafts#existing_slide_slugs'
+  post 'training_module_drafts/parse_paste' => 'training_module_drafts#parse_paste'
+  get 'training_module_drafts/:slug/export' => 'training_module_drafts#export',
+      constraints: { slug: %r{[^/.]+} }, as: :export_training_module_draft
+  get 'training_module_drafts/:slug/collisions' => 'training_module_drafts#collisions',
+      constraints: { slug: %r{[^/.]+} }
+  get 'training_module_drafts/:slug' => 'training_module_drafts#show',
+      constraints: { slug: %r{[^/.]+} }
+  patch 'training_module_drafts/:slug' => 'training_module_drafts#update',
+        constraints: { slug: %r{[^/.]+} }
+  put 'training_module_drafts/:slug' => 'training_module_drafts#update',
+      constraints: { slug: %r{[^/.]+} }
+  delete 'training_module_drafts/:slug' => 'training_module_drafts#destroy',
+         constraints: { slug: %r{[^/.]+} }
+
   # Misc
   # get 'courses' => 'courses#index'
   get 'explore' => 'explore#index'
@@ -391,7 +481,30 @@ Rails.application.routes.draw do
   get '/courses_by_wiki/:language.:project(.org)' => 'courses_by_wiki#show'
 
     # LTI
+  # Public installation guide (a rendered docs/ Markdown page, not part of the
+  # launch flow and not behind the canvas_integration feature gate).
+  get 'lti/guide' => 'about_this_site#canvas_integration_guide'
+  # The short, illustrated instructor page: installing the LTI 1.1 tool in one
+  # course without an admin. Same gate and rendering as the main guide.
+  get 'lti/guide/instructors' => 'about_this_site#canvas_instructor_guide'
+  # LTI 1.1 tool configuration XML for Canvas's "By URL" install (public; gated
+  # on the legacy-launch flags inside the controller). See LtiConfigController.
+  get 'lti/legacy/config' => 'lti_config#legacy', defaults: { format: :xml }
+  # Where Canvas posts an LTI 1.1 launch. We terminate these ourselves rather
+  # than through LTIAAS, so the consumer keys are ours to issue and revoke.
+  # See LtiLegacyLaunchesController.
+  post 'lti/legacy/launch' => 'lti_legacy_launches#create'
   get 'lti' => 'lti_launch#launch'
+  get 'lti/connect_course' => 'lti_launch#connect_course'
+  get 'lti/assignment_view' => 'lti_launch#assignment_view'
+  get 'lti/deep_link' => 'lti_launch#deep_link'
+  post 'lti/deep_link/select' => 'lti_launch#deep_link_select'
+  post 'lti/setup' => 'lti_launch#complete_setup'
+  post 'lti/sync_grades' => 'lti_launch#sync_grades'
+  # Connecting a Dashboard account to an LMS identity is a decision the user
+  # makes, not a side effect of arriving with a session — hence a POST of its own
+  # rather than something a launch does. See LtiLaunchController#connect_identity.
+  post 'lti/connect_identity' => 'lti_launch#connect_identity'
 
   # frequenty asked questions
   resources :faq do
@@ -480,6 +593,20 @@ Rails.application.routes.draw do
     get 'spring2018_cmu_experiment/:course_id/:email_code/opt_in' => 'spring2018_cmu_experiment#opt_in'
     get 'spring2018_cmu_experiment/:course_id/:email_code/opt_out' => 'spring2018_cmu_experiment#opt_out'
     get 'spring2018_cmu_experiment/course_list' => 'spring2018_cmu_experiment#course_list'
+
+    # Generic opt-in research experiments (e.g. the Fall 2026 study). The
+    # invitation lookup is slug-less (it discovers the active experiment for the
+    # course); opting in/out carries the experiment slug.
+    get 'courses/:course_id/invitation' => 'opt_in#show'
+    post ':experiment_slug/courses/:course_id/opt_in' => 'opt_in#opt_in'
+    post ':experiment_slug/courses/:course_id/opt_out' => 'opt_in#opt_out'
+
+    # Standalone instructor opt-in page, reached from invitation emails sent to
+    # instructors whose courses never went through the assignment wizard. The
+    # instructor's choice applies to all their eligible courses at once.
+    get ':experiment_slug/instructor_optin' => 'instructor_opt_in#show'
+    post ':experiment_slug/instructor_optin/opt_in' => 'instructor_opt_in#opt_in'
+    post ':experiment_slug/instructor_optin/opt_out' => 'instructor_opt_in#opt_out'
   end
 
   resources :admin
@@ -492,6 +619,11 @@ Rails.application.routes.draw do
   get 'ai_edit_alerts_stats' => 'ai_edit_alerts_stats#redirect_to_default', constraints: { format: 'html' }
   get 'ai_edit_alerts_stats/:campaign_slug' => 'ai_edit_alerts_stats#index'
   resources :ai_edit_alerts_stats, only: [:index]
+
+  # Claim verification admin (harvest the claim pool + watch progress)
+  get 'claim_verification' => 'claim_verification#index'
+  get 'claim_verification/status' => 'claim_verification#status'
+  post 'claim_verification/harvest' => 'claim_verification#harvest'
 
   # AI tools for admins
   get 'ai_tools' => 'ai_tools#show'
@@ -525,7 +657,11 @@ Rails.application.routes.draw do
     get 'can_start_backup.json' => 'backups#can_start_backup'
   end
 
+  get '/mailer_previews' => 'mailer_previews#index'
+
   get '/private_information' => 'about_this_site#private_information'
+  get '/accessibility' => 'about_this_site#accessibility'
+  get '/hecvat' => 'about_this_site#hecvat'
   get '/styleguide' => 'styleguide#index'
 
   get '/status' => 'system_status#index'

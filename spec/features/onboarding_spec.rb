@@ -50,9 +50,12 @@ describe 'onboarding', type: :feature, js: true do
 
     it 'pre-populates' do
       visit onboarding_path
+      expect(page).to have_content 'excited'
+      expect(page).to be_axe_clean
       find('.intro .button').click
       expect(find('input[name=name]').value).to eq 'test'
       expect(find('input[name=email]').value).to eq 'email@email.com'
+      expect(page).to be_axe_clean
     end
 
     it 'updates user when submitted' do
@@ -61,6 +64,7 @@ describe 'onboarding', type: :feature, js: true do
       find('input[type=radio][value=true]').click
       find('form button[type=submit]').click
       expect(page).to have_content 'How did you hear about us?'
+      expect(page).to be_axe_clean
       expect(user.reload.onboarded).to eq true
       expect(user.permissions).to eq User::Permissions::INSTRUCTOR
     end
@@ -73,7 +77,28 @@ describe 'onboarding', type: :feature, js: true do
       fill_in 'name', with: 'New Name'
       find('form button[type=submit]').click
       expect(page).to have_content 'Permissions'
+      expect(page).to be_axe_clean
       expect(enrollment.reload.real_name).to eq('New Name')
+    end
+
+    # A passcode enroll link really does mean a student joining a course, so the
+    # question is noise there.
+    it 'hides the instructor question when returning to an enroll URL' do
+      visit "#{onboarding_path}?return_to=/courses/School/Course_(2026)/enroll/passcode"
+      find('.intro .button').click
+      expect(page).to have_css('.form-group.hidden #onboarding-instructor-label',
+                               visible: :all)
+    end
+
+    # But NOT for a Canvas LTI launch: instructors and students both arrive
+    # through /lti?ltik, so assuming "student" here handed a first-time
+    # instructor a student account with no way back.
+    it 'still asks the instructor question when returning to an LTI launch' do
+      visit "#{onboarding_path}?return_to=/lti?ltik=abc"
+      find('.intro .button').click
+      expect(page).to have_no_css('.form-group.hidden #onboarding-instructor-label',
+                                  visible: :all)
+      expect(page).to have_content 'Are you an instructor?'
     end
   end
 

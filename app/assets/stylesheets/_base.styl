@@ -61,7 +61,7 @@ p
 
 small
   font-size 0.8em
-  color rgba(0,0,0,.35)
+  color rgba(0,0,0,.6)
   display inline-block
   vertical-align middle
 
@@ -98,10 +98,24 @@ blockquote
   border-left: 4px solid #eee
   padding 0 1em
 
+.sr-only
+  position absolute
+  width 1px
+  height 1px
+  padding 0
+  margin -1px
+  overflow hidden
+  clip rect(0, 0, 0, 0)
+  white-space nowrap
+  border 0
+
 code
   display inline-block
   font-size 0.8em
-  font-family Courier, monospace
+  // Not bare "Courier": Chrome matches the installed Type1 "Courier 10 Pitch"
+  // face and paints blank glyphs (invisible code; Firefox is unaffected).
+  // Use a TrueType monospace stack that always ends in the generic keyword.
+  font-family ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace
   background-color rgba(0,0,0,0.04)
   border-radius 3px
   line-height 1.4

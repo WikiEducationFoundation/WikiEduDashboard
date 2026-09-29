@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 
 import AssignCell from '@components/common/AssignCell/AssignCell.jsx';
 import ConnectedAvailableArticle from './available_article.jsx';
+import CopyAvailableArticles from './copy_available_articles.jsx';
 import AvailableArticlesList from '../articles/available_articles_list.jsx';
 import MyArticlesContainer from '../overview/my_articles/containers';
 import { ASSIGNED_ROLE } from '../../constants';
@@ -17,7 +18,15 @@ const AvailableArticles = (props) => {
     document.title = `${props.course.title} - ${ArticleUtils.I18n('available', project)}`;
   }, []);
 
+  // Refetch assignments whenever this tab is opened so that available articles
+  // added since the initial page load appear without a full page reload.
+  // Navigating between the article tabs does not otherwise refetch assignments.
+  useEffect(() => {
+    props.fetchAssignments(props.course_id);
+  }, []);
+
   let assignCell;
+  let copyCell;
   let availableArticles;
   let elements = [];
   let findingArticlesTraining;
@@ -74,6 +83,12 @@ const AvailableArticles = (props) => {
         prefix={I18n.t('users.my_assigned')}
       />
     );
+    // Same gate as the add control inside AssignCell
+    if (current_user.isInstructor || current_user.admin) {
+      copyCell = (
+        <CopyAvailableArticles course={course} course_id={course_id} current_user={current_user} />
+      );
+    }
   }
 
   const showAvailableArticles = elements.length > 0 || current_user.isAdvancedRole;
@@ -85,6 +100,7 @@ const AvailableArticles = (props) => {
           <div className="section-header__actions">
             {findingArticlesTraining}
             {assignCell}
+            {copyCell}
             <Link to={`/courses/${course_id}/article_finder`}><button className="button border small ml2">{ArticleUtils.I18n('find', project)}</button></Link>
           </div>
         </div>
@@ -108,6 +124,7 @@ AvailableArticles.propTypes = {
   course: PropTypes.object,
   current_user: PropTypes.object,
   assignments: PropTypes.array,
+  fetchAssignments: PropTypes.func,
 };
 
 export default AvailableArticles;

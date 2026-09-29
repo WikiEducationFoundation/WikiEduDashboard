@@ -31,8 +31,6 @@ describe 'Student users', type: :feature, js: true do
   end
 
   before do
-    include type: :feature
-    include Devise::TestHelpers
     ActionController::Base.allow_forgery_protection = true
     page.current_window.resize_to(1920, 1080)
     create(:courses_user,
@@ -221,6 +219,7 @@ describe 'Student users', type: :feature, js: true do
         credentials: { token: 'foo', secret: 'bar' }
       )
       allow_any_instance_of(WikiApi).to receive(:get_user_id).and_return(234567)
+      allow_any_instance_of(WikiApi).to receive(:get_user_info).and_return(nil)
       stub_oauth_edit
       stub_raw_action
       logout

@@ -1,40 +1,16 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 
-// Components
-import ArticleViewerLegend from '@components/common/article_viewer_legend.jsx';
 import { printArticleViewer } from '../../../../utils/article_viewer';
+import URLBuilder from '../utils/URLBuilder';
 
 export const Footer = ({
-  article, colors, failureMessage, showArticleFinder, highlightedHtml, isWhocolorLang,
-  whoColorFailed, users, unhighlightedContributors, revisionId, toggleRevisionHandler, pendingRequest
+  article, legend, showArticleFinder, revisionId, toggleRevisionHandler, pendingRequest
 }) => {
-  // Determine the Article Viewer Legend status based on what information
-  // has returned from various API calls.
-  let articleViewerLegend;
-  if (!showArticleFinder) {
-    let legendStatus;
-    if (highlightedHtml && unhighlightedContributors.length) {
-      legendStatus = 'ready';
-    } else if (whoColorFailed) {
-      legendStatus = 'failed';
-    } else if (isWhocolorLang()) {
-      legendStatus = 'loading';
-    }
-
-    articleViewerLegend = (
-      <ArticleViewerLegend
-        article={article}
-        users={users}
-        colors={colors}
-        status={legendStatus}
-        failureMessage={failureMessage}
-        unhighlightedContributors={unhighlightedContributors}
-      />
-    );
-  }
-
   const revision_button_text = revisionId ? I18n.t('application.show_current_revision') : I18n.t('application.show_last_revision');
+  // Link to the revision being shown when there is one (e.g. the claim
+  // exercise's flagged revision), rather than the current version.
+  const wikiUrl = revisionId ? new URLBuilder({ article }).revisionURL(revisionId) : article.url;
   const revision_button = !showArticleFinder && (
     <div>
       {
@@ -61,10 +37,11 @@ export const Footer = ({
       style={{
       display: 'flex',
       alignItems: 'center',
-      padding: '0 1em',
+      gap: '1em',
+      padding: '0.6em 1em',
     }}
     >
-      {articleViewerLegend}
+      {legend}
       <div
         style={{
           display: 'flex',
@@ -77,7 +54,7 @@ export const Footer = ({
         {revision_button}
         <a
           className="button dark small pull-right article-viewer-button"
-          href={article.url}
+          href={wikiUrl}
           target="_blank"
           style={{
             height: 'max-content',
@@ -105,13 +82,11 @@ export const Footer = ({
 
 Footer.propTypes = {
   article: PropTypes.object.isRequired,
-  colors: PropTypes.array.isRequired,
-  failureMessage: PropTypes.string,
+  legend: PropTypes.node,
   showArticleFinder: PropTypes.bool,
-  highlightedHtml: PropTypes.string,
-  isWhocolorLang: PropTypes.func.isRequired,
-  whocolorFailed: PropTypes.bool,
-  users: PropTypes.array
+  revisionId: PropTypes.number,
+  toggleRevisionHandler: PropTypes.func,
+  pendingRequest: PropTypes.bool,
 };
 
 export default Footer;

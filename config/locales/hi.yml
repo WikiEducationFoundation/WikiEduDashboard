@@ -396,6 +396,7 @@ hi:
     created: बनाया गया
     removed: हटाया गया
     added: जोड़ा गया
+    forms: फ़ॉर्म्स
   namespace:
     file: फ़ाइल
     help: सहायता
@@ -404,6 +405,8 @@ hi:
     property: गुणधर्म
     school: विद्यालय
     author: लेखक
+  report_cards:
+    total: कुल
   recent_activity:
     article_title: लेख शीर्षक
     datetime: दिनांक/समय
@@ -438,6 +441,11 @@ hi:
     page: पृष्ठ
     training_library: प्रशिक्षण पुस्तकालय
     done: पूर्ण हुआ!
+  claim_verification:
+    form:
+      submit: जमा करें
+    responses:
+      pending_heading: चालू
   uploads:
     uploaded_at: अपलोड की गई
   users:
@@ -468,4 +476,7 @@ hi:
       aria_label:
         no_notes_available: पैनल में कोई एडमिन नोट उपलब्ध नहीं है। एडमिन नोट्स पैनल
           खोलने के लिए रिटर्न दबाएँ।
+  form_search:
+    search: खोजें
+    clear: खाली करें
 ...

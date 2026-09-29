@@ -54,6 +54,7 @@ require_dependency "#{Rails.root}/lib/course_training_progress_manager"
 require_dependency "#{Rails.root}/lib/trained_students_manager"
 require_dependency "#{Rails.root}/lib/word_count"
 require_dependency "#{Rails.root}/lib/course_meetings_manager"
+require_dependency "#{Rails.root}/lib/experiments/opt_in_experiment"
 
 #= Course model
 class Course < ApplicationRecord
@@ -81,6 +82,7 @@ class Course < ApplicationRecord
            foreign_key: 'project_id',
            dependent: :destroy
   has_one :course_stat, class_name: 'CourseStat', dependent: :destroy
+  has_many :retention_stats, dependent: :destroy
 
   #########################
   # Activity by the users #
@@ -114,9 +116,14 @@ class Course < ApplicationRecord
 
   has_many :course_wiki_namespaces, class_name: 'CourseWikiNamespaces', through: :courses_wikis
 
-  has_many :article_course_timeslices, dependent: :destroy
-  has_many :course_user_wiki_timeslices, dependent: :destroy
-  has_many :course_wiki_timeslices, dependent: :destroy
+  # Timeslices are intentionally NOT dependent: :destroy. They can number in the
+  # millions for large courses, so deleting them through the destroy cascade (one
+  # instantiated record at a time) is prohibitively slow. DeleteCourseWorker
+  # deletes them in batches via TimesliceCleaner#delete_all_timeslices_for_course
+  # before destroying the course.
+  has_many :article_course_timeslices
+  has_many :course_user_wiki_timeslices
+  has_many :course_wiki_timeslices
 
   has_many :sandboxes, lambda {
     distinct.sandbox
@@ -193,11 +200,11 @@ class Course < ApplicationRecord
   UPDATE_LENGTH = ENV['update_length'].to_i.days.seconds.to_i
 
   scope :current_and_future, lambda {
-    where('end > ?', Time.zone.now - UPDATE_LENGTH)
+    where('courses.end > ?', Time.zone.now - UPDATE_LENGTH)
   }
 
   scope :archived, lambda {
-    where('end <= ?', Time.zone.now - UPDATE_LENGTH)
+    where('courses.end <= ?', Time.zone.now - UPDATE_LENGTH)
   }
 
   scope :needs_partial_update, lambda {
@@ -213,18 +220,28 @@ class Course < ApplicationRecord
     ready_for_update.uniq
   end
 
+  VALID_SURVEY_DATE_COLUMNS = %w[start end timeline_start timeline_end].freeze
+
   def self.will_be_ready_for_survey(opts)
     days_offset, before, relative_to = opts.values_at(:days, :before, :relative_to)
+    unless VALID_SURVEY_DATE_COLUMNS.include?(relative_to)
+      raise ArgumentError, "Invalid column: #{relative_to}"
+    end
     today = Time.zone.now
     ready_date = before ? today + days_offset.days : today - days_offset.days
-    where("courses.#{relative_to} > '#{ready_date}'")
+    column = connection.quote_column_name(relative_to)
+    where("courses.#{column} > ?", ready_date)
   end
 
   def self.ready_for_survey(opts)
     days_offset, before, relative_to = opts.values_at(:days, :before, :relative_to)
+    unless VALID_SURVEY_DATE_COLUMNS.include?(relative_to)
+      raise ArgumentError, "Invalid column: #{relative_to}"
+    end
     today = Time.zone.now
     ready_date = before ? today + days_offset.days : today - days_offset.days
-    where("courses.#{relative_to} <= '#{ready_date}'")
+    column = connection.quote_column_name(relative_to)
+    where("courses.#{column} <= ?", ready_date)
   end
 
   ###########
@@ -329,7 +346,7 @@ class Course < ApplicationRecord
     courses_wikis.map do |course_wiki|
       wiki = course_wiki.wiki
       wiki_namespaces = course_wiki.course_wiki_namespaces
-      if wiki_namespaces.length.zero?
+      if wiki_namespaces.empty?
         { wiki:, namespace: 0 }
       else
         wiki_namespaces.map do |wiki_ns|
@@ -342,6 +359,12 @@ class Course < ApplicationRecord
   # Returns true if the course only tracks specific assigned/category articles.
   def only_scoped_articles_course?
     flags[:article_scoped].present?
+  end
+
+  # This is true for ArticleScopedProgram courses (by type) and
+  # for any course with the explicit article_scoped flag.
+  def article_scoped_enabled?
+    is_a?(ArticleScopedProgram) || flags[:article_scoped].present?
   end
 
   # Checks if an article is in scope (assigned or in a tracked category).
@@ -361,8 +384,12 @@ class Course < ApplicationRecord
     article_course_timeslices.where(article_id: scoped_article_ids)
   end
 
+  # A Set rather than a uniq'd Array because scoped_article? looks a title up once per
+  # article of every fetched timeslice; the pricier build only pays off thanks to the memo.
   def scoped_article_titles(wiki)
-    (assigned_article_titles(wiki) + category_article_titles(wiki)).uniq
+    @scoped_article_titles ||= {}
+    @scoped_article_titles[wiki] ||= (assigned_article_titles(wiki) + category_article_titles(wiki))
+                                     .to_set
   end
 
   def assigned_article_titles(wiki)
@@ -394,10 +421,23 @@ class Course < ApplicationRecord
     categories.inject([]) { |ids, cat| ids + cat.article_ids }
   end
 
+  # Retrieve articles based on the existing article course user wiki timeslices.
+  # This includes both tracked and untracked articles, such as those that
+  # don't belong to a tracked namespace.
+  # For non-ACUWT courses, it falls back to the legacy ACT-based query.
+  def articles_from_timeslices(wiki_id)
+    return articles_from_timeslices_legacy(wiki_id) unless use_acuwt?
+    Article.joins(:article_course_user_wiki_timeslices)
+           .where(article_course_user_wiki_timeslices: { course_id: id, wiki_id: })
+           .distinct
+  end
+
   # Retrieve articles based on the existing article course timeslices.
   # This includes both tracked and untracked articles, such as those that
   # don't belong to a tracked namespace.
-  def articles_from_timeslices(wiki_id)
+  # Used by cleaners that operate on article course timeslices regardless of
+  # the use_acuwt flag.
+  def articles_from_timeslices_legacy(wiki_id)
     Article.joins(:article_course_timeslices)
            .where(article_course_timeslices: { course_id: id })
            .where(wiki_id:)
@@ -455,9 +495,25 @@ class Course < ApplicationRecord
     word_count / user_count
   end
 
+  # Flags live in one serialized column, so every save rewrites the whole hash.
+  # A stale Course object that sets one flag and saves silently drops any flag
+  # another process wrote in the meantime; that is how an Event Center link can
+  # vanish minutes after it was confirmed (T437639). These two methods reload
+  # under a row lock before writing, so a single-flag change never clobbers the
+  # rest. They return the result of `save`, and raise if the receiver has
+  # unsaved changes, because `with_lock` refuses to reload over them.
   def add_flag(key:, value: true)
-    flags[key] = value
-    save
+    with_lock do
+      flags[key] = value
+      save
+    end
+  end
+
+  def remove_flag(key)
+    with_lock do
+      flags.delete(key)
+      save
+    end
   end
 
   # Overridden for some course types
@@ -498,6 +554,14 @@ class Course < ApplicationRecord
     return true unless edit_settings_present?
     edit_settings['enrollment_edits_enabled']
   end
+
+  FEATURE_FLAG_KEYS = %w[
+    wiki_edits_enabled event_sync peer_review_count timeline_enabled
+    online_volunteers_enabled stay_in_sandbox no_sandboxes
+    retain_available_articles disable_student_emails review_bibliography
+    declined very_long_update max_group_size article_scoped
+    closed_date register_accounts
+  ].freeze
 
   def controlled_by_event_center?
     flags[:event_sync].present?
@@ -555,6 +619,14 @@ class Course < ApplicationRecord
     flags[:very_long_update].present?
   end
 
+  def use_acuwt?
+    flags[:use_acuwt].present?
+  end
+
+  def debug_updates?
+    flags[:debug_updates].present?
+  end
+
   def max_group_size
     flags[:max_group_size]
   end
@@ -562,6 +634,21 @@ class Course < ApplicationRecord
   # TODO: find a better way to check if the course was already updated
   def was_course_ever_updated?
     flags['update_logs'].present?
+  end
+
+  # Start time of the most recent update log entry, as a DateTime (nil if the
+  # course was never updated). Copied courses store this via JSON, so the flag
+  # comes back as a String; we coerce it here to guarantee callers get a
+  # DateTime, matching how the value is stored during a normal update.1
+  def last_update_start_time
+    time_from_last_update_log('start_time')
+  end
+
+  # End time of the most recent update log entry, as a DateTime (nil if the
+  # course was never updated or the last update didn't finish). See
+  # last_update_start_time for why coercion is needed.
+  def last_update_end_time
+    time_from_last_update_log('end_time')
   end
 
   # Determines if at least one timeslice update ran for the course based on the
@@ -584,6 +671,32 @@ class Course < ApplicationRecord
 
   def returning_instructor?
     tag?('returning_instructor')
+  end
+
+  # Mirrors the client-side inferDefaultCampaign.js term inference: derives a
+  # term slug (e.g. 'fall_2026') from the course start date.
+  def inferred_term
+    return unless start
+    year = start.year
+    case start.month
+    when 12 then "spring_#{year + 1}"
+    when 1..4 then "spring_#{year}"
+    when 5..7 then "summer_#{year}"
+    when 8..11 then "fall_#{year}"
+    end
+  end
+
+  # Drives the `only_if` gate on the wizard's research-study opt-in panel, which
+  # stays available even while the student-facing side is held back.
+  def eligible_for_active_research_experiment?
+    OptInExperiment.for_course(self).present?
+  end
+
+  # Whether enrolled students should be shown anything about an active research
+  # experiment. Serialized into the course JSON so the client can skip the
+  # invitation lookup entirely while the student side is not live.
+  def research_experiment_open_to_students?
+    OptInExperiment.for_course(self)&.student_invitations_open? || false
   end
 
   # Overridden for some course types
@@ -654,6 +767,22 @@ class Course < ApplicationRecord
   end
 
   private
+
+  # Returns the given time field ('start_time' or 'end_time') from the most
+  # recent update log entry, coerced to a DateTime. Returns nil when the course
+  # has no update logs or the field is blank (e.g. an update that never
+  # finished has no end_time). The value comes back as a String for courses
+  # copied via JSON and as a DateTime during a normal update, so we coerce in
+  # both cases to give callers a consistent type.
+  def time_from_last_update_log(field)
+    update_logs = flags['update_logs']
+    return if update_logs.blank?
+
+    value = update_logs.values.last[field]
+    return if value.blank?
+
+    value.to_datetime
+  end
 
   def trained_students_manager
     TrainedStudentsManager.new(self)

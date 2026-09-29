@@ -18,9 +18,15 @@ const EnrollCard = ({
       </div>
     );
   } else if (course.flags.event_sync) {
+    const eventCenterUrl = `https://meta.wikimedia.org/wiki/Special:EventDetails/${course.flags.event_sync}`;
     messageBody = (
       <div>
         <h1>{I18n.t('courses.controlled_by_event_center')}</h1>
+        <p>
+          <a href={eventCenterUrl} target="_blank" rel="noopener noreferrer" className="button dark">
+            {I18n.t('courses.go_to_event_center')}
+          </a>
+        </p>
       </div>
     );
   } else if (enrolledParam !== undefined) {
@@ -59,9 +65,9 @@ const EnrollCard = ({
     // a POST request based on data-method="post". Otherwise, this
     // needs to become a button or form and include the authenticity token.
     adviceModalButton = (
-      <a onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)} onClick={() => setModalShown(true)} className="button auth signup border margin">
+      <button type="button" onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)} onClick={() => setModalShown(true)} className="button auth signup border margin">
         <i className={`icon ${isHovered ? 'icon-wiki-white' : ' icon-wiki-purple'}`} /> {I18n.t('application.sign_up_extended')}
-      </a>
+      </button>
     );
     messageBody = (
       <div>
@@ -84,7 +90,7 @@ const EnrollCard = ({
   return (
     <div className="module enroll">
       {
-        course.passcode !== '' && <a href={courseLink} className="icon-close-small pull-right" />
+        course.passcode !== '' && <a href={courseLink} className="icon-close-small pull-right" aria-label={I18n.t('revisions.close_modal')} />
       }
       {messageBody}
       {Features.wikiEd && modalShown

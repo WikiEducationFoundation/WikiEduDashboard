@@ -17,13 +17,13 @@ describe CourseCsvBuilder do
   it 'creates a CSV with a header and a row of data' do
     expect(subject.split("\n").count).to eq(2)
   end
-  
+
   it 'includes the retained_new_editors count in the CSV' do
     rows = CSV.parse(subject)
     headers = rows[0]
     data = rows[1]
 
     retained_index = headers.index('retained_new_editors')
-    expect(data[retained_index]).to eq("5")
+    expect(data[retained_index]).to eq('5')
   end
 end

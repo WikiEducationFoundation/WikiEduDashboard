@@ -173,6 +173,7 @@ const Details = createReactClass({
     let academic_system;
     let online;
     let eventSyncTooltip;
+    let eventSyncLink;
 
     if (Features.wikiEd) {
       staff = <WikiEdStaff {...this.props} />;
@@ -193,6 +194,22 @@ const Details = createReactClass({
             </p>
           </div>
         </div>
+      );
+    }
+
+    if (eventSync) {
+      const eventCenterUrl = `https://meta.wikimedia.org/wiki/Special:EventDetails/${eventSync}`;
+      eventSyncLink = (
+        <p>
+          <span className="text-input-component__label">
+            <strong>{I18n.t('courses.event_center_link')}: </strong>
+          </span>
+          <span>
+            <a href={eventCenterUrl} target="_blank" rel="noopener noreferrer">
+              {I18n.t('courses.view_event_center_page')}
+            </a>
+          </span>
+        </p>
       );
     }
 
@@ -597,7 +614,7 @@ const Details = createReactClass({
     const shared = (
       <div className="module course-details">
         <div className="section-header">
-          <h3>{I18n.t('application.details')}</h3>
+          <h3 id="course-details-modal-title">{I18n.t('application.details')}</h3>
           {this.props.controls()}
         </div>
         <div className="module__data extra-line-height">
@@ -612,6 +629,7 @@ const Details = createReactClass({
               {title}
               {term}
               {academic_system}
+              {eventSyncLink}
               {wikiSelector}
               {multiWikiSelector}
               {namespaceSelector}
@@ -679,7 +697,7 @@ const Details = createReactClass({
 
     return (
       <div className="modal-course-details">
-        <Modal>
+        <Modal ariaLabelledBy="course-details-modal-title">
           {shared}
         </Modal>
       </div>

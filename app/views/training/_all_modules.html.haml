@@ -1,19 +1,22 @@
 %ul.training-libraries.no-bullets.no-margin
   - defocus_class = @focused_library_slug ? 'training-library-defocus' : ''
+  -# A slide-less in-app exercise has no training page, so don't link it here.
+  - slideless_slugs = TrainingModule.all.select { |tm| tm.slide_slugs.empty? }.map(&:slug)
   - @libraries.each do |library|
     - next if library.exclude_from_index?
     - focus_class = @focused_library_slug == library.slug ? 'training-library-focus' : defocus_class
     %li{class: "training-libraries__individual-library no-left-margin #{focus_class}"}
       %a.action-card.action-card-index{href: "/training/#{library.slug}"}
         %header.action-card-header
-          %h3.action-card-title
+          %h2.action-card-title
             = library.translated_name
           %span.icon-container
             %i.action-card-icon.icon.icon-rt_arrow_white_training_all
       .action-card-text
-        %h3 Included Modules:
+        %h3.included-modules-heading Included Modules:
         %ul
           - library.categories.pluck('modules').flatten.each do |training_module|
+            - next if slideless_slugs.include?(training_module['slug'])
             %li
               %a{href: "/training/#{library.slug}/#{training_module['slug']}", target: "_blank"}
                 = training_module['name']

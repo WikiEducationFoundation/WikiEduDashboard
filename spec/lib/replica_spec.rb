@@ -280,6 +280,16 @@ describe Replica do
       expect(subject).to be_empty
     end
 
+    it 'skips a wiki whose replica DB is unreachable without reporting to Sentry' do
+      stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
+        .to_return(status: 502,
+                   body: '{ "success": false, "error": "Cannot connect to database" }',
+                   headers: {})
+      expect_any_instance_of(described_class).not_to receive(:log_error)
+      expect(Rails.logger).to receive(:warn).at_least(:once)
+      expect(subject).to be_empty
+    end
+
     it 'handles server errors' do
       stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
         .to_return(status: 500, body: '', headers: {})
@@ -320,6 +330,16 @@ describe Replica do
       expect(result).to be_nil
     end
 
+    it 'skips a wiki whose replica DB is unreachable without reporting to Sentry' do
+      stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
+        .to_return(status: 502,
+                   body: '{ "success": false, "error": "Cannot connect to database" }',
+                   headers: {})
+      expect_any_instance_of(described_class).not_to receive(:log_error)
+      expect(Rails.logger).to receive(:warn).at_least(:once)
+      expect(result).to be_nil
+    end
+
     it 'handles server errors' do
       stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
         .to_return(status: 500, body: '', headers: {})
@@ -346,6 +366,30 @@ describe Replica do
 
         expect(rev['characters'].to_i).to eq(1842)
       end
+    end
+  end
+
+  # Without these, a silent Replica endpoint blocks the worker indefinitely.
+  describe 'HTTP timeouts' do
+    before do
+      allow(Net::HTTP).to receive(:start).and_return(
+        instance_double(Net::HTTPResponse, code: '200',
+                                           body: '{"success":true,"data":[]}')
+      )
+    end
+
+    it 'passes finite open_timeout and read_timeout to Net::HTTP.start for do_query' do
+      described_class.new(en_wiki).send(:do_query, 'revisions.php', 'foo=bar')
+      expect(Net::HTTP).to have_received(:start).with(
+        anything, anything,
+        hash_including(open_timeout: described_class::OPEN_TIMEOUT,
+                       read_timeout: described_class::READ_TIMEOUT)
+      )
+    end
+
+    it 'has positive, finite timeout constants' do
+      expect(described_class::OPEN_TIMEOUT).to be > 0
+      expect(described_class::READ_TIMEOUT).to be > 0
     end
   end
 end

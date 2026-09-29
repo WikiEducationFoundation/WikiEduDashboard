@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_dependency "#{Rails.root}/lib/course_revision_updater"
-require_dependency "#{Rails.root}/lib/article_status_manager_timeslice"
+require_dependency "#{Rails.root}/lib/article_status_manager"
 require_dependency "#{Rails.root}/lib/article_namespaces_manager"
 require_dependency "#{Rails.root}/lib/importers/course_upload_importer"
 require_dependency "#{Rails.root}/lib/data_cycle/update_logger"
@@ -35,9 +35,9 @@ class UpdateCourseStats
     import_uploads
     update_categories
     update_articles
-    @processed, @reprocessed = UpdateCourseWikiTimeslices.new(@course, @debugger,
-                                                              update_service: self)
-                                                         .run(all_time: @full_update)
+    @processed, @reprocessed, @reaggregated = UpdateCourseWikiTimeslices.new(@course, @debugger,
+                                                                             update_service: self)
+                                                                        .run(all_time: @full_update)
     update_average_pageviews
     update_caches
     update_wikidata_stats if wikidata
@@ -61,18 +61,19 @@ class UpdateCourseStats
   end
 
   def update_article_status
-    ArticleStatusManagerTimeslice.update_article_status_for_course(@course)
+    ArticleStatusManager.update_article_status_for_course(@course)
     @debugger.log_update_progress :article_status_updated
   end
 
-  def update_article_namespaces
-    ArticleNamespacesManager.new(@course)
+  def update_article_namespaces(statuses_synced)
+    ArticleNamespacesManager.new(@course, statuses_synced:)
     @debugger.log_update_progress :article_namespaces_updated
   end
 
   def update_articles
-    update_article_status if should_update_article_status?
-    update_article_namespaces
+    statuses_synced = should_update_article_status?
+    update_article_status if statuses_synced
+    update_article_namespaces(statuses_synced)
   end
 
   def update_average_pageviews
@@ -105,26 +106,24 @@ class UpdateCourseStats
   end
 
   def update_wiki_namespace_stats
-    # Update each of the tracked namespaces
-    @course.course_wiki_namespaces.each do |course_wiki_ns|
-      wiki = course_wiki_ns.courses_wikis.wiki
-      namespace = course_wiki_ns.namespace
-      UpdateWikiNamespaceStatsTimeslice.new(@course, wiki, namespace)
-    end
-    # Remove stats data for any namespaces that were previously
-    # tracked but are no longer tracked.
-    UpdateWikiNamespaceStatsTimeslice.clear_untracked_namespace_data(@course)
+    # Update each of the tracked namespaces, and remove stats data for any
+    # namespaces that were previously tracked but are no longer tracked.
+    UpdateWikiNamespaceStatsTimeslice.new(@course)
     @debugger.log_update_progress :wiki_namespace_stats_updated
   end
 
   def log_end_of_update
     @end_time = Time.zone.now.to_datetime
-    UpdateLogger.update_course(@course, 'start_time' => @start_time,
-                                         'end_time' => @end_time,
-                                         'sentry_tag_uuid' => sentry_tag_uuid,
-                                         'error_count' => error_count,
-                                         'processed' => @processed,
-                                         'reprocessed' => @reprocessed)
+    UpdateLogger.update_course(@course,
+                               'start_time' => @start_time,
+                               'end_time' => @end_time,
+                               'sentry_tag_uuid' => sentry_tag_uuid,
+                               'error_count' => error_count,
+                               'reference_counter_403_count' => reference_counter_403_count,
+                               'too_many_requests_count' => too_many_requests_count,
+                               'processed' => @processed,
+                               'reprocessed' => @reprocessed,
+                               'reaggregated' => @reaggregated)
   end
 
   def wikidata

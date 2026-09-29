@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 require_dependency "#{Rails.root}/lib/replica"
 require_dependency "#{Rails.root}/lib/revision_data_manager"
+require_dependency "#{Rails.root}/lib/utils/replica_timeslice_bounds"
 
 #= Fetches and imports new revisions for courses and creates ArticlesCourses records
 class CourseRevisionUpdater
@@ -29,12 +30,27 @@ class CourseRevisionUpdater
   # {wiki0 => {:start=>"20160320", :end=>"20160401", :new_data=>true, :revisions=>[...]}}
   # :revisions array is empty if no point in importing revisions.
   # Creates ArticlesCourses records as side effect.
-  def fetch_revisions_for_course_wiki(wiki, ts_start, ts_end)
+  def fetch_revisions_for_course_wiki(wiki, timeslice_start, timeslice_end)
+    ts_start = ReplicaTimesliceBounds.real_start(@course, timeslice_start)
+    ts_end = ReplicaTimesliceBounds.real_end(@course, timeslice_end)
     return empty_response(wiki, ts_start, ts_end) if no_point_in_importing_revisions?
-    revision_data = fetch_revisions(wiki, ts_start, ts_end)
+    revision_data = fetch_revisions(wiki, timeslice_start, timeslice_end)
     create_articles_courses(revision_data)
 
     format_revision_response(wiki, ts_start, ts_end, revision_data)
+  end
+
+  # Fetches revisions for specific users, imports articles, fetches scores,
+  # fetches wikidata stats if applicable, and creates ArticlesCourses records
+  # as a side effect. Used when adding new users in the ACUWT path.
+  def fetch_revisions_for_new_users(wiki, users, ts_start, ts_end)
+    manager = RevisionDataManager.new(wiki, @course, update_service: @update_service)
+    revisions = manager.fetch_revision_data_for_users_with_articles(users, ts_start, ts_end)
+    return revisions if revisions.empty?
+    create_articles_courses(revisions)
+    return revisions unless wiki.project == 'wikidata'
+    live_revisions = revisions.reject(&:deleted)
+    UpdateWikidataStatsTimeslice.new(@course).update_revisions_with_stats(live_revisions)
   end
 
   # Add scores to revisions, except if only_new argument is set to true and there are no new
@@ -59,14 +75,14 @@ class CourseRevisionUpdater
     ArticlesCourses.update_from_course_revisions(@course, revisions)
   end
 
-  def format_revision_response(wiki, timeslice_start, timeslice_end, revision_data)
-    new_revisions = new_revisions?(revision_data, wiki, timeslice_start)
+  def format_revision_response(wiki, timeslice_start, timeslice_end, revisions_array)
+    new_revisions = new_revisions?(revisions_array, wiki, timeslice_start)
     results = {}
     revisions = {}
     revisions[:start] = timeslice_start
     revisions[:end] = timeslice_end
     revisions[:new_data] = new_revisions
-    revisions[:revisions] = revision_data
+    revisions[:revisions] = revisions_array
     results[wiki] = revisions
     results
   end
@@ -87,8 +103,17 @@ class CourseRevisionUpdater
 
   # Determines if there are new revisions, based on the number of revisions and the
   # last revision datetime.
+  #
+  # The count comparison is against `timeslice.mw_rev_count`, NOT
+  # `timeslice.revision_count`. The two columns apply different filters:
+  # `revision_count` excludes deleted revs and revs in `articles_courses.not_tracked`
+  # in addition to system revs and non-scoped revisions, while this method (and `mw_rev_count`)
+  # excludes only system revs and non-scoped revisions. Comparing against `revision_count` would
+  # falsely report new data every cycle for any timeslice that contains a deleted or not-tracked
+  # rev. Note that we have to fetch scores to determine if a revision is deleted.
+  # See CourseWikiTimeslice#update_mw_rev_count.
   def new_revisions?(revisions, wiki, timeslice_start)
-    live_revisions = revisions.reject(&:system)
+    live_revisions = revisions.reject { |rev| rev.system || !rev.scoped }
     revision_count = live_revisions.count
     timeslice = CourseWikiTimeslice.for_course_and_wiki(@course, wiki)
                                    .for_datetime(timeslice_start)
@@ -104,6 +129,6 @@ class CourseRevisionUpdater
     end
 
     latest_revision = revisions.maximum(:date)
-    revision_count != timeslice.revision_count || latest_revision != timeslice.last_mw_rev_datetime
+    revision_count != timeslice.mw_rev_count || latest_revision != timeslice.last_mw_rev_datetime
   end
 end

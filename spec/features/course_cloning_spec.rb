@@ -48,17 +48,13 @@ describe 'cloning a course', js: true do
   let!(:tag) { create(:tag, tag: 'cloneable', course_id: course.id) }
   let!(:assignment) do
     create(:assignment, course_id: course.id, user_id: user.id, id: 123)
-    create(:assignment, course_id: course.id, id: 12345)
+    # An Available Article: an editing assignment (role 0) with no user
+    create(:assignment, course_id: course.id, id: 12345, role: 0)
   end
 
-  # after do
-  #   logout
-  # end
-
   it 'copies relevant attributes of an existing course' do
-    pending 'This sometimes fails for unknown reasons.'
     course.wikis = Wiki.find([1, 3, 4]) # Let the original course have some tracked wikis.
-    login_as user, scope: :user, run_callbacks: false
+    login_as user
     visit root_path
     click_link 'Create Course'
     click_button 'Clone Previous Course'
@@ -90,12 +86,9 @@ describe 'cloning a course', js: true do
     omniclick find('span', text: 'MO')
     omniclick find('span', text: 'WE')
     click_button 'Save New Course'
-    expect(page).to have_content 'Mark the holidays' # Error message upon click.
-    find('input#no_holidays').click
-    expect(page).not_to have_content 'Mark the holidays'
-    click_button 'Save New Course'
 
-    # Fix the term to create an original slug, and try again
+    # Meeting days are optional now, so there's no holiday validation to clear;
+    # the only thing blocking the save is the duplicate term. Fix it and retry.
     expect(page).to have_content('This course already exists')
     fill_in 'course_term', with: new_term
     click_button 'Save New Course'
@@ -116,8 +109,6 @@ describe 'cloning a course', js: true do
     expect(new_course.user_count).to be_zero
     expect(new_course.article_count).to be_zero
     expect(new_course.wikis.count).to eq(3) # Check if the tracked wikis are cloned.
-
-    pass_pending_spec
   end
 
   it 'copies relevant attributes of an existing course with assignments' do
@@ -155,11 +146,9 @@ describe 'cloning a course', js: true do
     omniclick find('span', text: 'MO')
     omniclick find('span', text: 'WE')
     click_button 'Save New Course'
-    expect(page).to have_content 'Mark the holidays' # Error message upon click.
-    find('input#no_holidays').click
-    click_button 'Save New Course'
 
-    # Fix the term to create an original slug, and try again
+    # Meeting days are optional now, so there's no holiday validation to clear;
+    # the only thing blocking the save is the duplicate term. Fix it and retry.
     expect(page).to have_content('This course already exists')
     fill_in 'course_term', with: new_term
     click_button 'Save New Course'

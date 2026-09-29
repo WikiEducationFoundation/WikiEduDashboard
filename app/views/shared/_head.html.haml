@@ -1,4 +1,4 @@
-%head 
+%head
   %meta{content: "width=device-width, initial-scale=1.0", name: "viewport"}
   - before = content_for?(:before_title) ? yield(:before_title) : ''
   - after = content_for?(:after_title) ? yield(:after_title) : ''
@@ -11,6 +11,15 @@
     = stylesheet_link_tag 'https://fonts.googleapis.com/css?family=Open+Sans:300,400,600,700', media: 'all'
 
   = content_for :head
+
+  :javascript
+    try {
+      var fontParam = new URLSearchParams(window.location.search).get('font');
+      if (fontParam === 'serif') { localStorage.setItem('serifMode', 'true'); }
+      if (localStorage.getItem('serifMode') === 'true') {
+        document.documentElement.classList.add('serif-mode');
+      }
+    } catch (e) { /* localStorage unavailable */ }
 
   = hot_javascript_tag "vendors"
   = i18n_javascript_tag I18n.locale.to_s
@@ -33,6 +42,7 @@
       enableAdvancedFeatures: "#{ENV['ENABLE_ADVANCED_FEATURES']}",
       consentBanner: #{user_signed_in? && !Rails.env.test?},
       user_signed_in: #{user_signed_in?},
+      canvasIntegration: #{Features.canvas_integration?},
       open_course_creation: #{Features.open_course_creation?},
       default_course_string_prefix: "#{Features.default_course_string_prefix}",
       default_campaign_slug: "#{CampaignsPresenter.default_campaign_slug}",
@@ -50,8 +60,16 @@
   - if Features.sentry?
     = hot_javascript_tag("sentry")
     // Sentry logging
-    %script
-      Sentry.init({ dsn: SentryDsn, autoSessionTracking: false});
+    :javascript
+      Sentry.init({
+        dsn: SentryDsn,
+        autoSessionTracking: false,
+        // Telegram's in-app browser injects a Mini Apps SDK that throws
+        // "Error invoking postEvent: Method not found" when its host client
+        // doesn't recognize an event. Not our code, can't fix, drop it.
+        ignoreErrors: [/Error invoking postEvent/],
+        beforeSend: window.normalizeUnhandledRejection
+      });
       Sentry.setContext(currentUser);
 
   -# = javascript_include_tag '/assets/javascripts/jquery.min.js'

@@ -6,9 +6,10 @@ require_dependency "#{Rails.root}/lib/importers/article_importer"
 require_dependency "#{Rails.root}/app/helpers/encoding_helper"
 require_dependency "#{Rails.root}/lib/importers/revision_score_importer"
 require_dependency "#{Rails.root}/lib/duplicate_article_deleter"
+require_dependency "#{Rails.root}/lib/utils/replica_timeslice_bounds"
 
 #= Fetches revision data from API
-# This class is intended to be used in two main ways:
+# This class is intended to be used in four main ways:
 # 1. To fetch revisions and scores for a given course over a period:
 #    - First, fetch the revisions using `fetch_revision_data_for_course`.
 #    - Then, fetch the scores by calling `fetch_score_data_for_course`, passing the array
@@ -16,6 +17,14 @@ require_dependency "#{Rails.root}/lib/duplicate_article_deleter"
 #      since fetching scores can be expensive.
 # 2. To fetch revisions (without scores) for a given set of users over a period:
 #    - Use `fetch_revision_data_for_users` as the entry point.
+# 3. To fetch revisions and scores for a given set of users over a period, also importing
+#    Article records as a side effect (used by UpdateTimeslicesScopedArticle):
+#    - Use `fetch_revision_data_for_users_with_articles_only` to get revisions with articles.
+#    - Filter the returned revisions to the target articles.
+#    - Then call `fetch_score_data_for_course` on the filtered revisions.
+# 4. To fetch revisions, import Article records, and fetch scores for a given set of users
+#    over a period in one step (used by CourseRevisionUpdater for new users):
+#    - Use `fetch_revision_data_for_users_with_articles` as the entry point.
 class RevisionDataManager
   include EncodingHelper
 
@@ -28,11 +37,12 @@ class RevisionDataManager
 
   INCLUDED_NAMESPACES = [0, 2, 118].freeze
   # This method gets course revisions for a given period.
-  # Returns an array of Revision records.
+  # Returns an array of RevisionOnMemory objects.
   # As a side effect, it imports Article records.
   def fetch_revision_data_for_course(timeslice_start, timeslice_end)
-    all_sub_data = get_course_revisions(@course.students, timeslice_start,
-                                        timeslice_end)
+    all_sub_data = get_course_revisions(@course.students,
+                                        ReplicaTimesliceBounds.real_start(@course, timeslice_start),
+                                        ReplicaTimesliceBounds.real_end(@course, timeslice_end))
 
     # Extract all article data from the slice. Outputs a hash with article attrs.
     article_attributes = sub_data_to_article_attributes(all_sub_data)
@@ -60,7 +70,7 @@ class RevisionDataManager
   end
 
   # This method gets scores for specific revisions from different APIs.
-  # Returns an array of Revision records with completed scores.
+  # Returns an array of RevisionOnMemory objects with completed scores.
   def fetch_score_data_for_course(revisions)
     # We need to partition revisions because we don't want to calculate scores for revisions
     # out of important spaces
@@ -76,6 +86,36 @@ class RevisionDataManager
     users = user_dict_from_sub_data(all_sub_data)
 
     sub_data_to_revision_attributes(all_sub_data, users)
+  end
+
+  # Like fetch_revision_data_for_users_with_articles but skips the reference-counter
+  # API call. Filter the returned revisions to specific articles before calling
+  # fetch_score_data_for_course — critical when users have many programmatic edits.
+  def fetch_revision_data_for_users_with_articles_only(users, timeslice_start, timeslice_end)
+    all_sub_data = get_course_revisions(
+      users, ReplicaTimesliceBounds.real_start(@course, timeslice_start),
+      ReplicaTimesliceBounds.real_end(@course, timeslice_end)
+    )
+    return [] if all_sub_data.empty?
+
+    article_attributes = sub_data_to_article_attributes(all_sub_data)
+    import_articles(article_attributes)
+
+    articles = Article.where(wiki_id: @wiki.id, deleted: false,
+                             mw_page_id: article_attributes.map { |a| a['mw_page_id'] })
+    resolve_duplicate_articles(articles)
+
+    users_dict = user_dict_from_sub_data(all_sub_data)
+    article_dict = articles.each_with_object({}) { |a, memo| memo[a.mw_page_id] = a.id }
+
+    sub_data_to_revision_attributes(all_sub_data, users_dict, articles: article_dict)
+  end
+
+  # Like fetch_revision_data_for_users_with_articles_only but also fetches scores.
+  def fetch_revision_data_for_users_with_articles(users, timeslice_start, timeslice_end)
+    revisions = fetch_revision_data_for_users_with_articles_only(users, timeslice_start,
+                                                                 timeslice_end)
+    fetch_score_data_for_course(revisions)
   end
 
   ###########
@@ -152,6 +192,7 @@ class RevisionDataManager
   # Updates the revision data with a new 'scoped' field inside the article data.
   # This field indicates if the article is scoped based on the course type.
   def mark_scoped_articles(wiki, revisions)
+    # rubocop:disable Style/HashEachMethods -- revisions is an Array of pairs
     revisions.each do |_, details|
       article_title = details['article']['title']
       formatted_article_title = ArticleUtils.format_article_title(article_title, wiki)
@@ -159,9 +200,10 @@ class RevisionDataManager
       details['article']['scoped'] =
         @course.scoped_article?(wiki, formatted_article_title, mw_page_id)
     end
+    # rubocop:enable Style/HashEachMethods
   end
 
-  # Creates a revision record for the given revision data.
+  # Creates a RevisionOnMemory object for the given revision data.
   def create_revision(rev_data, article_data, users, articles)
     mw_page_id = rev_data['mw_page_id'].to_i
     RevisionOnMemory.new({

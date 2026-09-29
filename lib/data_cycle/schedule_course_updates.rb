@@ -46,16 +46,31 @@ class ScheduleCourseUpdates
     courses_to_update.each do |course|
       next if course_ids_to_skip.include? course.id
 
-      queue = queue_for(course)
-      log_message "Set course #{course.slug} to queue #{queue}"
-      CourseDataUpdateWorker.update_course(course_id: course.id, queue:)
-
-      # if course isn't updated before, add first update flags
-      next if course.flags[:first_update] || course.flags['update_logs']
-      first_update = first_update_flags(course)
-      course.flags[:first_update] = first_update
-      course.save
+      enqueue_course_update(course)
+    rescue StandardError => e
+      report_enqueue_failure(course, e)
     end
+  end
+
+  def enqueue_course_update(course)
+    queue = queue_for(course)
+    log_message "Set course #{course.slug} to queue #{queue}"
+    CourseDataUpdateWorker.update_course(course_id: course.id, queue:)
+
+    # if course isn't updated before, add first update flags.
+    # This course object was loaded at the start of the pass, so write the
+    # flag through add_flag rather than saving the stale copy wholesale.
+    return if course.flags[:first_update] || course.flags['update_logs']
+    course.add_flag(key: :first_update, value: first_update_flags(course))
+  end
+
+  # One course must not cost the rest of the pass: `add_flag` raises when the
+  # course arrives with unsaved changes, and that used to abort the whole loop,
+  # leaving every course after it unqueued.
+  def report_enqueue_failure(course, error)
+    log_message "Failed to enqueue course #{course.slug}: #{error.message}"
+    Sentry.capture_exception error, extra: { course_id: course.id, slug: course.slug,
+                                             changed: course.changed }
   end
 
   def latency(queue)
@@ -79,11 +94,12 @@ class ScheduleCourseUpdates
   def course_ids_for_ongoing_updates
     course_ids = []
     current_jobs = Sidekiq::WorkSet.new
-    # Each job in the WorkSet is an array that looks something like this:
-    # ["peony-sidekiq-medium:997699:0a5ebc4b7c42",
-    # "js0f",
-    # {"queue"=>"medium_update",
-    #   "payload"=>
+    # Each job in the WorkSet is an array with three elements:
+    # - process_id: something like "peony-sidekiq-medium:997699:0a5ebc4b7c42",
+    # - job id: something like "js0f",
+    # - work: a Sidekiq::Work instance that has the following accessor methods
+    # [work.queue, work.run_at, work.payload]
+    # work.payload looks like the following hash:
     #   {"retry"=>0,
     #     "queue"=>"medium_update",
     #     "lock"=>"until_executed",
@@ -92,17 +108,17 @@ class ScheduleCourseUpdates
     #     "class"=>"CourseDataUpdateWorker",
     #     "jid"=>"1e9eafe911dbd521ad2a2928",
     #     "created_at"=>1743516909.464536,
-    #     "sentry_trace"=>"87b06a7fed374e9ea31a5e47eab39457-a5e9c95dad13287c-0",
+    #     "trace_propagation_headers"=>"{...},
     #     "lock_timeout"=>0,
     #     "lock_prefix"=>"uniquejobs",
     #     "lock_args"=>[31480],
     #     "lock_digest"=>"uniquejobs:929a711942186a4f20887ca9129b715f",
-    #     "enqueued_at"=>1743516909.468488},
-    #   "run_at"=>1743538518}]
+    #     "enqueued_at"=>1743516909.468488}
     current_jobs.each do |_process_id, _thread_id, job_args|
-      job_class = job_args.dig('payload', 'class')
+      payload = JSON.parse(job_args.payload)
+      job_class = payload.dig('class')
       next unless job_class == 'CourseDataUpdateWorker'
-      course_ids += job_args.dig('payload', 'args')
+      course_ids += payload.dig('args')
     end
 
     course_ids

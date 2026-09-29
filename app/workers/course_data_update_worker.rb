@@ -20,8 +20,10 @@ class CourseDataUpdateWorker
           phase: 'initialization')
     sidekiq_status_logger = LogSidekiqStatus.new(method(:store))
     course = Course.find(course_id)
-    logger.info "Ignoring #{course.slug} update" if course.very_long_update?
-    return if course.very_long_update?
+    if course.very_long_update?
+      logger.info "Ignoring #{course.slug} update"
+      return
+    end
 
     logger.info "Updating course timeslice version: #{course.slug}"
     UpdateCourseStats.new(course, sidekiq_status_logger:)

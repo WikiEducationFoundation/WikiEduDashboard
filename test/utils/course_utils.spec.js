@@ -54,6 +54,65 @@ describe('CourseUtils.courseSlugRegex', () => {
     expect(courseSlugRegex.test('')).toBe(false);
     expect(courseSlugRegex.test('Washington University in St. Louis')).toBe(true);
   });
+
+  test('accepts non-Latin scripts that previously failed due to Unicode gaps', () => {
+    const courseSlugRegex = courseUtils.courseSlugRegex();
+    // Russian with em-dash (U+2014) — was rejected by old hardcoded ranges
+    expect(courseSlugRegex.test('Кнопка — Меню')).toBe(true);
+    // Persian with ZWNJ (U+200C) — required for correct ligature rendering
+    expect(courseSlugRegex.test('می\u200Cخواهم')).toBe(true);
+    // Hindi with ZWJ (U+200D) — required for conjunct consonant rendering
+    expect(courseSlugRegex.test('हिन्\u200Dदी')).toBe(true);
+    // Arabic with Arabic-Indic digits (\p{N})
+    expect(courseSlugRegex.test('مرحلة ٢٠٢٥')).toBe(true);
+    // En-dash in title
+    expect(courseSlugRegex.test('Projet Wikipédia – Médecine')).toBe(true);
+  });
+
+  test('accepts living-script commas, periods, apostrophes, and word separators', () => {
+    const courseSlugRegex = courseUtils.courseSlugRegex();
+    // Arabic comma (U+060C)
+    expect(courseSlugRegex.test('تاريخ، جغرافيا')).toBe(true);
+    // Ideographic comma (U+3001) and ideographic full stop (U+3002)
+    expect(courseSlugRegex.test('歷史、地理')).toBe(true);
+    expect(courseSlugRegex.test('歷史。')).toBe(true);
+    // Katakana middle dot (U+30FB)
+    expect(courseSlugRegex.test('ウィキペディア・プロジェクト')).toBe(true);
+    // Devanagari danda (U+0964)
+    expect(courseSlugRegex.test('हिन्दी।')).toBe(true);
+    // Hebrew gershayim (U+05F4) and geresh (U+05F3)
+    expect(courseSlugRegex.test('תנ״ך')).toBe(true);
+    expect(courseSlugRegex.test('ג׳ורג׳')).toBe(true);
+    // Armenian full stop (U+0589)
+    expect(courseSlugRegex.test('Հայաստան։')).toBe(true);
+    // Ethiopic wordspace (U+1361)
+    expect(courseSlugRegex.test('ኢትዮጵያ፡ታሪክ')).toBe(true);
+    // Tibetan tsheg (U+0F0B)
+    expect(courseSlugRegex.test('བོད་ཡིག')).toBe(true);
+  });
+
+  test('still rejects invalid punctuation, symbols, and leading full stops across scripts', () => {
+    const courseSlugRegex = courseUtils.courseSlugRegex();
+    // Only spaces — no letter/number
+    expect(courseSlugRegex.test('   ')).toBe(false);
+    // Empty string
+    expect(courseSlugRegex.test('')).toBe(false);
+    // Only punctuation — no letter/number in the middle group
+    expect(courseSlugRegex.test('---')).toBe(false);
+    // Leading period / script full stop rejected
+    expect(courseSlugRegex.test('.hidden')).toBe(false);
+    expect(courseSlugRegex.test('。hidden')).toBe(false);
+    expect(courseSlugRegex.test('։hidden')).toBe(false);
+    // Question marks (Latin and script equivalents like Arabic question mark)
+    expect(courseSlugRegex.test('Question?')).toBe(false);
+    expect(courseSlugRegex.test('تاريخ؟')).toBe(false);
+    // Brackets (Latin and CJK corner brackets)
+    expect(courseSlugRegex.test('Course [2026]')).toBe(false);
+    expect(courseSlugRegex.test('「Course」')).toBe(false);
+    // Symbols (&, multiplication sign ×)
+    expect(courseSlugRegex.test('Art & Feminism')).toBe(false);
+    expect(courseSlugRegex.test('Event × Project')).toBe(false);
+  });
 });
 
 describe('courseUtils.cleanupCourseSlugComponents', () => {
@@ -221,6 +280,54 @@ describe('courseUtils.articleFromTitleInput', () => {
     expect(output.project).toBe('wikipedia');
     expect(output.language).toBe('en');
     expect(output.article_url).toBe(input);
+  });
+
+  test('parses a simple language interwiki prefix (en:Article)', () => {
+    const input = 'en:Robot selfie';
+    const output = courseUtils.articleFromTitleInput(input);
+    expect(output.title).toBe('Robot selfie');
+    expect(output.project).toBe('wikipedia');
+    expect(output.language).toBe('en');
+  });
+
+  test('parses a project and language interwiki prefix (wikt:fr:Word)', () => {
+    const input = 'wikt:fr:Bonjour';
+    const output = courseUtils.articleFromTitleInput(input);
+    expect(output.title).toBe('Bonjour');
+    expect(output.project).toBe('wiktionary');
+    expect(output.language).toBe('fr');
+  });
+
+  test('parses Meta-Wiki shorthand (m:Main_Page)', () => {
+    const input = 'm:Main_Page';
+    const output = courseUtils.articleFromTitleInput(input);
+    expect(output.title).toBe('Main Page');
+    expect(output.project).toBe('wikimedia');
+    expect(output.language).toBe('meta');
+  });
+
+  test('parses Commons shorthand (c:File:Example.jpg)', () => {
+    const input = 'c:File:Example.jpg';
+    const output = courseUtils.articleFromTitleInput(input);
+    expect(output.title).toBe('File:Example.jpg');
+    expect(output.project).toBe('wikimedia');
+    expect(output.language).toBe('commons');
+  });
+
+  test('parses wikidata interwiki prefix (wikidata:Q1)', () => {
+    const input = 'wikidata:Q1';
+    const output = courseUtils.articleFromTitleInput(input);
+    expect(output.title).toBe('Q1');
+    expect(output.project).toBe('wikidata');
+    expect(output.language).toBe(null);
+  });
+
+  test('parses a leading colon interwiki prefix (:en:Article)', () => {
+    const input = ':en:Robot selfie';
+    const output = courseUtils.articleFromTitleInput(input);
+    expect(output.title).toBe('Robot selfie');
+    expect(output.project).toBe('wikipedia');
+    expect(output.language).toBe('en');
   });
 });
 

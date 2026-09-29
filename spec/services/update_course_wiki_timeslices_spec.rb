@@ -32,18 +32,43 @@ describe UpdateCourseWikiTimeslices do
     context 'when debugging is not enabled' do
       it 'posts no Sentry logs' do
         expect(Sentry).not_to receive(:capture_message)
-        processed, reprocessed = subject
+        processed, reprocessed, reaggregated = subject
         expect(processed).to eq(14)
         expect(reprocessed).to eq(0)
+        expect(reaggregated).to eq(0)
       end
     end
 
     context 'when :debug_updates flag is set' do
       let(:flags) { { debug_updates: true } }
 
-      it 'posts debug info to Sentry' do
-        expect(Sentry).to receive(:capture_message).at_least(:twice).and_call_original
-        subject
+      def captured_update_steps
+        messages = []
+        allow(Sentry).to receive(:capture_message) do |message, **_opts|
+          messages << message
+        end
+        VCR.use_cassette 'course_wiki_timeslices_update' do
+          subject
+        end
+        messages.filter_map { |m| m[/#{Regexp.escape(course.title)} update: (.+)/, 1] }
+      end
+
+      it 'logs the reprocessing stage for every wiki' do
+        steps = captured_update_steps
+        expect(steps).to include("timeslices_reprocessed_#{enwiki.id}")
+        expect(steps).to include("timeslices_reprocessed_#{wikidata.id}")
+      end
+
+      it 'logs the processing stage for every wiki' do
+        steps = captured_update_steps
+        expect(steps).to include("timeslices_processed_#{enwiki.id}")
+        expect(steps).to include("timeslices_processed_#{wikidata.id}")
+      end
+
+      it 'does not log the ACUWT-specific stages when use_acuwt? is not set' do
+        steps = captured_update_steps
+        expect(steps).not_to(include(a_string_matching(/acuwt_timeslices_reprocessed_/)))
+        expect(steps).not_to(include(a_string_matching(/timeslices_reaggregated_/)))
       end
     end
 
@@ -55,18 +80,17 @@ describe UpdateCourseWikiTimeslices do
 
         # Check caches for mw_page_id 6901525
         article = Article.find_by(mw_page_id: 6901525)
-        # The article course exists
-        article_course = ArticlesCourses.find_by(article_id: article.id)
 
+        article_course_timeslices = ArticleCourseTimeslice.where(course:, article:)
         # Article course timeslice record was created for mw_page_id 6901525
         # timeslices for 2018-11-24 was created
-        expect(article_course.article_course_timeslices.count).to eq(1)
-        expect(article_course.article_course_timeslices.first.start).to eq('2018-11-24')
+        expect(article_course_timeslices.count).to eq(1)
+        expect(article_course_timeslices.first.start).to eq('2018-11-24')
         # Article course timeslices caches were updated
-        expect(article_course.article_course_timeslices.first.character_sum).to eq(427)
-        expect(article_course.article_course_timeslices.first.references_count).to eq(-2)
-        expect(article_course.article_course_timeslices.first.user_ids).to eq([user.id])
-        expect(article_course.article_course_timeslices.first.first_revision)
+        expect(article_course_timeslices.first.character_sum).to eq(427)
+        expect(article_course_timeslices.first.references_count).to eq(-2)
+        expect(article_course_timeslices.first.user_ids).to eq([user.id])
+        expect(article_course_timeslices.first.first_revision)
           .to eq('2018-11-24 04:49:31')
       end
 
@@ -173,13 +197,13 @@ describe UpdateCourseWikiTimeslices do
 
       it 'fetches revisions up to end date' do
         expected_dates = [
-          %w[20181124000000 20181124235959],
-          %w[20181125000000 20181125235959],
-          %w[20181126000000 20181126235959],
-          %w[20181127000000 20181127235959],
-          %w[20181128000000 20181128235959],
-          %w[20181129000000 20181129235959],
-          %w[20181130000000 20181130235500]
+          %w[20181124000000 20181125000000],
+          %w[20181125000000 20181126000000],
+          %w[20181126000000 20181127000000],
+          %w[20181127000000 20181128000000],
+          %w[20181128000000 20181129000000],
+          %w[20181129000000 20181130000000],
+          %w[20181130000000 20181201000000]
         ]
 
         expected_wikis = [enwiki, wikidata]
@@ -188,7 +212,7 @@ describe UpdateCourseWikiTimeslices do
           expected_wikis.each do |wiki|
             expect_any_instance_of(CourseRevisionUpdater)
               .to receive(:fetch_revisions_for_course_wiki)
-              .with(wiki, start_time, end_time)
+              .with(wiki, start_time.to_datetime, end_time.to_datetime)
               .once
               .and_call_original
           end
@@ -248,6 +272,27 @@ describe UpdateCourseWikiTimeslices do
       end
     end
 
+    context 'when reprocessing a wikidata timeslice with no new revisions' do
+      before do
+        TimesliceManager.new(course).create_timeslices_for_new_course_wiki_records(course.wikis)
+        # Mark the first wikidata timeslice for reprocessing
+        course.course_wiki_timeslices.where(wiki: wikidata).first
+              .update(needs_update: true)
+        # Simulate no new revisions for any wiki or timeslice
+        allow_any_instance_of(CourseRevisionUpdater)
+          .to receive(:fetch_revisions_for_course_wiki) do |_instance, wiki, ts_start, ts_end|
+            { wiki => { start: ts_start, end: ts_end, new_data: false, revisions: [] } }
+          end
+      end
+
+      it 'fetches wikidata stats even when there are no new revisions' do
+        expect_any_instance_of(UpdateWikidataStatsTimeslice)
+          .to receive(:update_revisions_with_stats)
+          .and_return([])
+        subject
+      end
+    end
+
     context 'when there is no point in importing revisions' do
       before do
         CoursesUsers.find_by(course:, user:).destroy
@@ -256,10 +301,12 @@ describe UpdateCourseWikiTimeslices do
         # Set timeslices to reprocess
         course.course_wiki_timeslices.where(wiki: enwiki)
               .first.update(revision_count: 15,
+                            mw_rev_count: 15,
                             last_mw_rev_datetime: '2018-11-24 10:25:00',
                             needs_update: true)
         course.course_wiki_timeslices.where(wiki: wikidata)
               .first.update(revision_count: 15,
+                            mw_rev_count: 15,
                             last_mw_rev_datetime: '2018-11-24 10:25:00',
                             stats: { 'total revisions:': 15 },
                             needs_update: true)
@@ -283,7 +330,7 @@ describe UpdateCourseWikiTimeslices do
           expect(wikidata_timeslice.revision_count).to eq(0)
           expect(wikidata_timeslice.needs_update).to eq(false)
           expect(wikidata_timeslice.last_mw_rev_datetime).to eq(nil)
-          expect(wikidata_timeslice.stats['total revisions']).to eq(0)
+          expect(wikidata_timeslice.stats).to be_empty
         end
       end
     end
@@ -328,6 +375,210 @@ describe UpdateCourseWikiTimeslices do
           expect(course.needs_update).to eq(false)
           expect(course.course_wiki_timeslices.where(needs_update: true).count).to be > 0
         end
+      end
+    end
+
+    context 'when use_acuwt? flag is set' do
+      let(:article_id) { 12345 }
+
+      before do
+        course.add_flag(key: :use_acuwt)
+        allow_any_instance_of(CourseRevisionUpdater)
+          .to receive(:fetch_revisions_for_course_wiki) do |_instance, wiki, ts_start, ts_end|
+            if wiki == enwiki
+              revision = RevisionOnMemory.new(article_id:, user_id: user.id, scoped: true)
+              { wiki => { start: ts_start, end: ts_end, new_data: true, revisions: [revision] } }
+            else
+              { wiki => { start: ts_start, end: ts_end, new_data: false, revisions: [] } }
+            end
+          end
+        allow_any_instance_of(CourseRevisionUpdater).to receive(:fetch_scores_for_revisions)
+        allow_any_instance_of(SplitTimeslice).to receive(:maybe_split).and_return([false, nil])
+        allow(RevisionScanner).to receive(:schedule_revision_checks)
+        allow(CourseWikiTimeslice).to receive(:update_course_wiki_timeslices)
+        allow(ArticleCourseTimeslice).to receive(:bulk_update_from_acuwt)
+        allow(CourseUserWikiTimeslice).to receive(:update_from_acuwt)
+      end
+
+      it 'calls ArticleCourseTimeslice.bulk_update_from_acuwt for revised timeslices' do
+        expect(ArticleCourseTimeslice).to receive(:bulk_update_from_acuwt)
+          .with(course, enwiki, anything, anything).at_least(:once)
+        subject
+      end
+
+      it 'calls CourseUserWikiTimeslice.update_from_acuwt for users in revised timeslices' do
+        expect(CourseUserWikiTimeslice).to receive(:update_from_acuwt)
+          .with(course, user.id, enwiki, anything, anything).at_least(:once)
+        subject
+      end
+
+      it 'does not call the legacy article_course_timeslices updater' do
+        expect(ArticleCourseTimeslice).not_to receive(:update_article_course_timeslices)
+        subject
+      end
+
+      it 'does not call the legacy course_user_wiki_timeslices updater' do
+        expect(CourseUserWikiTimeslice).not_to receive(:update_course_user_wiki_timeslices)
+        subject
+      end
+
+      context 'when some timeslices need reaggregation' do
+        before do
+          # Override parent stub so normal processing never calls update_cache_from_acuwt
+          # (which would reset needs_reaggregation = false before reaggregation runs).
+          allow_any_instance_of(CourseRevisionUpdater)
+            .to receive(:fetch_revisions_for_course_wiki) do |_instance, wiki, ts_start, ts_end|
+              { wiki => { start: ts_start, end: ts_end, new_data: false, revisions: [] } }
+            end
+          TimesliceManager.new(course).create_timeslices_for_new_course_wiki_records(course.wikis)
+          course.course_wiki_timeslices.where(wiki: enwiki).first(2)
+                .each { |cwt| cwt.update(needs_reaggregation: true, needs_update: false) }
+        end
+
+        it 'returns the count of reaggregated timeslices' do
+          _, _, reaggregated = subject
+          expect(reaggregated).to eq(2)
+        end
+      end
+
+      context 'when :debug_updates flag is also set' do
+        before { course.add_flag(key: :debug_updates) }
+
+        def captured_update_steps
+          messages = []
+          allow(Sentry).to receive(:capture_message) do |message, **_opts|
+            messages << message
+          end
+          subject
+          messages.filter_map { |m| m[/#{Regexp.escape(course.title)} update: (.+)/, 1] }
+        end
+
+        it 'logs the ACUWT reprocessing stage for every wiki' do
+          steps = captured_update_steps
+          expect(steps).to include("acuwt_timeslices_reprocessed_#{enwiki.id}")
+          expect(steps).to include("acuwt_timeslices_reprocessed_#{wikidata.id}")
+        end
+
+        it 'logs the reaggregation stage for every wiki' do
+          steps = captured_update_steps
+          expect(steps).to include("timeslices_reaggregated_#{enwiki.id}")
+          expect(steps).to include("timeslices_reaggregated_#{wikidata.id}")
+        end
+      end
+    end
+  end
+
+  describe 'empty-gap precheck' do
+    # A dormant course: the ingestion watermark (last recorded revision) is
+    # weeks behind the end of the scan range, so the range exceeds
+    # GAP_PRECHECK_THRESHOLD and the wide-window precheck kicks in.
+    let(:course) do
+      create(:basic_course, start: '2018-10-01 00:00:00', end: '2018-11-30 23:55:00')
+    end
+    let(:enwiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
+    let(:updater) { described_class.new(course, UpdateDebugger.new(course)) }
+    let(:user) { create(:user, username: 'Ragesoss') }
+    let(:fetched_slice_days) { [] }
+    let(:watermark_day) { '2018-10-10' }
+
+    before do
+      stub_const('TimesliceManager::TIMESLICE_DURATION', 86400)
+      travel_to Date.new(2018, 12, 1)
+      # Without a campaign the course isn't approved, the student can't join,
+      # and no_point_in_importing_revisions? would skip the precheck entirely.
+      course.campaigns << Campaign.first
+      JoinCourse.new(course:, user:, role: 0)
+      TimesliceManager.new(course).create_timeslices_for_new_course_wiki_records(course.wikis)
+      CourseWikiTimeslice.find_by(course:, wiki: enwiki, start: "#{watermark_day} 00:00:00")
+                         .update(last_mw_rev_datetime: "#{watermark_day} 14:05:30")
+      allow_any_instance_of(CourseRevisionUpdater)
+        .to receive(:fetch_revisions_for_course_wiki) do |_instance, wiki, ts_start, ts_end|
+          fetched_slice_days << ts_start.strftime('%Y-%m-%d')
+          { wiki => { start: ts_start, end: ts_end, new_data: false, revisions: [] } }
+        end
+    end
+
+    after do
+      travel_back
+    end
+
+    context 'when the wide query finds no revisions in the gap' do
+      it 'fetches only the watermark timeslice' do
+        expect_any_instance_of(Replica).to receive(:get_revisions_raw).once.and_return([])
+        processed, = updater.run(all_time: false)
+        expect(fetched_slice_days).to eq([watermark_day])
+        expect(processed).to eq(1)
+      end
+    end
+
+    context 'when the wide query finds revisions in some timeslices' do
+      it 'fetches those timeslices plus the watermark timeslice' do
+        allow_any_instance_of(Replica).to receive(:get_revisions_raw)
+          .and_return([{ 'rev_timestamp' => '20181120103000' },
+                       { 'rev_timestamp' => '20181125235959' }])
+        processed, = updater.run(all_time: false)
+        expect(fetched_slice_days).to contain_exactly(watermark_day, '2018-11-20', '2018-11-25')
+        expect(processed).to eq(3)
+      end
+    end
+
+    context 'when the wide query fails' do
+      it 'falls back to fetching every timeslice in the range' do
+        allow_any_instance_of(Replica).to receive(:get_revisions_raw).and_return(nil)
+        processed, = updater.run(all_time: false)
+        # 52 daily timeslices from 2018-10-10 through 2018-11-30
+        expect(fetched_slice_days.count).to eq(52)
+        expect(processed).to eq(52)
+      end
+    end
+
+    context 'when there is no point importing revisions for the course' do
+      it 'fetches only the watermark timeslice without a precheck query' do
+        # Every per-timeslice fetch short-circuits before reaching Replica, so
+        # the precheck can't find anything and shouldn't spend a query looking.
+        allow_any_instance_of(CourseRevisionUpdater)
+          .to receive(:no_point_in_importing_revisions?).and_return(true)
+        expect_any_instance_of(Replica).not_to receive(:get_revisions_raw)
+        processed, = updater.run(all_time: false)
+        expect(fetched_slice_days).to eq([watermark_day])
+        expect(processed).to eq(1)
+      end
+    end
+
+    context 'when a full update runs (all_time)' do
+      it 'skips slices whose revisions vanished on-wiki, because the wipe already cleared them' do
+        # The all_time range starts at the course start, before the watermark,
+        # so a slice with recorded revisions sits mid-range. Its on-wiki
+        # revisions have all since been deleted: Replica reports nothing
+        # anywhere. Skipping it is safe only because recreate_timeslices has
+        # already deleted and recreated every timeslice — this example pins
+        # that invariant by asserting the recorded data is actually gone.
+        CourseWikiTimeslice.find_by(course:, wiki: enwiki, start: '2018-11-05 00:00:00')
+                           .update(mw_rev_count: 5, revision_count: 5, character_sum: 1000,
+                                   last_mw_rev_datetime: '2018-11-05 12:00:00')
+        allow_any_instance_of(Replica).to receive(:get_revisions_raw).and_return([])
+        updater.run(all_time: true)
+        # Only the range's first slice gets fetched (via the reprocess loop);
+        # every later slice is fresh and empty, so the precheck skips it.
+        expect(fetched_slice_days).to eq(['2018-10-01'])
+        slice = CourseWikiTimeslice.find_by(course:, wiki: enwiki, start: '2018-11-05 00:00:00')
+        expect(slice.last_mw_rev_datetime).to be_nil
+        expect(slice.character_sum).to eq(0)
+        expect(slice.revision_count).to eq(0)
+      end
+    end
+
+    context 'when the scan range is within the threshold' do
+      # A three-week backlog — e.g. from queue latency — stays under the
+      # threshold and on the plain per-timeslice path.
+      let(:watermark_day) { '2018-11-10' }
+
+      it 'fetches every timeslice without a precheck query' do
+        expect_any_instance_of(Replica).not_to receive(:get_revisions_raw)
+        processed, = updater.run(all_time: false)
+        # 21 daily timeslices from 2018-11-10 through 2018-11-30
+        expect(fetched_slice_days.count).to eq(21)
+        expect(processed).to eq(21)
       end
     end
   end

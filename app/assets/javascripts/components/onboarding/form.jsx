@@ -80,8 +80,12 @@ const Form = (props) => {
   }, [state]);
 
   useEffect(() => {
-    // Hide the 'are you an instructor' question if user is returning to an enrollment URL.
-    // That means they are trying to join a course as a student, so assume that they are one.
+    // Hide the 'are you an instructor' question only for an enrollment URL: a
+    // passcode enroll link really is a student joining a course. A Canvas LTI
+    // return_to is NOT — instructors and students launch through the same
+    // /lti?ltik route, so hiding it there gave a first-time instructor a
+    // student account, and their setup page then had no courses to link
+    // (linkable_courses reads instructed_courses) with no way back.
     setInstructorFormClass(
       isEnrollUrl(props.returnToParam) ? 'form-group hidden' : 'form-group'
     );
@@ -92,15 +96,17 @@ const Form = (props) => {
       <h1>Let&apos;s get some business out of the way.</h1>
       <form className="panel" onSubmit={e => handleSubmit(e)} ref={formRef}>
         <div className="form-group">
-          <label>
+          <label htmlFor="onboarding-name">
             First and last name
             <span className="form-required-indicator">*</span>
           </label>
           <input
             required
+            id="onboarding-name"
             className="form-control"
             type="text"
             name="name"
+            autoComplete="name"
             defaultValue={state.name}
             onChange={e => handleFieldChange('name', e)}
           />
@@ -110,14 +116,16 @@ const Form = (props) => {
           </p>
         </div>
         <div className="form-group">
-          <label>
+          <label htmlFor="onboarding-email">
             Email <span className="form-required-indicator">*</span>
           </label>
           <input
             required
+            id="onboarding-email"
             className="form-control"
             type="email"
             name="email"
+            autoComplete="email"
             defaultValue={state.email}
             onChange={e => handleFieldChange('email', e)}
           />
@@ -126,11 +134,11 @@ const Form = (props) => {
           </p>
         </div>
         <div className={instructorFormClass}>
-          <label>
+          <div className="form-question-label" id="onboarding-instructor-label">
             Are you an instructor?
             <span className="form-required-indicator">*</span>
-          </label>
-          <div className="radio-group">
+          </div>
+          <div className="radio-group" role="radiogroup" aria-labelledby="onboarding-instructor-label">
             <div
               className={`radio-wrapped ${
                 state.instructor === 'true' ? 'checked' : ''
