@@ -132,6 +132,9 @@
 # ==== Ticketing System Environment Variables
 # Email at which to receive forwarded ticket emails
   TICKET_FORWARDING_DOMAIN: 'wikiedu.org'
+# Mailgun's HTTP webhook signing key, used to check that inbound email posted
+# to /email_processor came from Mailgun. Without it, inbound email is refused.
+  mailgun_webhook_signing_key: ''
   SALESFORCE_BCC_EMAIL: 'salesforce@salesforce.com'
 
 # Whitelisted test emails for staging and development
@@ -179,9 +182,22 @@
 # Originality.ai API key
   originality_api_key: 'example_api_key'
 
+# ParaTrace API key (detector comparison and the admin AI tools page)
+  paratrace_api_key: 'example_api_key'
+
+# Article Audit (admin-only LLM article review). The pages are hidden unless
+# article_audit_enabled is 'true'; the LLM checks call the Claude API.
+# article_audit_enabled: 'true'
+# anthropic_api_key: 'example_api_key'
+
 # Credentials for storing CSV exports in S3-compatible object storage.
 # report_csv_bucket: 'bucket-name'
 # report_csv_s3_endpoint: 'https://object.eqiad1.wikimediacloud.org'
 # report_csv_public_url: 'https://object.eqiad1.wikimediacloud.org/globaleducation:bucket-name'
 # report_csv_access_key: 'access-key'
 # report_csv_secret_key: 'secret-key'
+
+# Google Sheet listing the grant IDs that P&E courses may be linked to, one per
+# row under a base_request_id header. The sheet must be viewable by anyone with
+# the link. Without it, the grant ID field can't be saved.
+# grant_ids_spreadsheet_url: 'https://docs.google.com/spreadsheets/d/sheet-id/edit#gid=0'

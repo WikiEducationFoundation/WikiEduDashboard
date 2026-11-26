@@ -100,6 +100,22 @@ module RequestHelpers
     stub_list_users_query
   end
 
+  def stub_account_creation_failure_rejected(wiki: nil)
+    # Stub out the creation of accounts at Wikipedia
+    # First the request for edit tokens for a user
+    stub_account_creation_token_request(wiki:)
+
+    # Then the account creation request itself
+    failure = '{"createaccount":{"status":"FAIL",
+                                 "messagecode":"invalidemailaddress",
+                                 "message":"The email address cannot be accepted."}}'
+    stub_request(:post, /.*wikipedia.*/)
+      .to_return(status: 200, body: failure, headers: {})
+
+    # After account creation, stub the query for user info for UserImporter
+    stub_list_users_query
+  end
+
   def stub_account_creation_failure_throttle(wiki: nil)
     # Stub out the creation of accounts at Wikipedia
     # First the request for edit tokens for a user
@@ -259,6 +275,20 @@ module RequestHelpers
   def stub_wikipedia_503_error
     stub_request(:get, /.*wikipedia.*/)
       .to_return(status: 503, body: '{}', headers: {})
+  end
+
+  # Answers the action API query CheckExperimentUserscript makes for a
+  # student's English Wikipedia common.js. Empty content stands for a page that
+  # does not exist.
+  def stub_common_js(content)
+    page = if content.empty?
+             { missing: true }
+           else
+             { revisions: [{ slots: { main: { contentmodel: 'javascript', content: } } }] }
+           end
+    stub_request(:get, %r{en\.wikipedia\.org/w/api\.php\?.*titles=User:[^&]*/common\.js})
+      .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
+                 body: { batchcomplete: true, query: { pages: [page] } }.to_json)
   end
 
   def stub_commons_503_error

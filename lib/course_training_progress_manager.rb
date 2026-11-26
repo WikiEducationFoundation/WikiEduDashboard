@@ -1,11 +1,21 @@
 # frozen_string_literal: true
 
 require 'ostruct'
+require_dependency "#{Rails.root}/lib/student_progress/links"
 
 class CourseTrainingProgressManager
   # Courses before Spring 2016 used the old on-wiki training
   # instead of the dashboard-based training modules.
   TRAINING_BOOLEAN_CUTOFF_DATE = Date.new(2015, 12, 1)
+
+  # Whether a course's training is tracked by dashboard training modules,
+  # rather than the old on-wiki training recorded by User#trained. Every
+  # place that counts or shows training progress uses this, so they agree on
+  # which courses use which. Visiting Scholarships used dashboard training
+  # even before the cutoff.
+  def self.dashboard_training?(course)
+    course.start >= TRAINING_BOOLEAN_CUTOFF_DATE || course.type == 'VisitingScholarship'
+  end
 
   def initialize(course)
     @course = course
@@ -71,17 +81,22 @@ class CourseTrainingProgressManager
   private
 
   def off_dashboard_training?
-    @off_dashboard_training ||= @course.start < TRAINING_BOOLEAN_CUTOFF_DATE &&
-                                @course.type != 'VisitingScholarship'
+    !self.class.dashboard_training?(@course)
   end
 
   def build_open_struct_for_module(id)
     training_module = TrainingModule.find(id)
     OpenStruct.new(
       title: training_module.name,
-      link: "/training/students/#{training_module.slug}",
+      link: module_link(training_module),
       due_date: due_date(training_module).strftime('%Y-%m-%d')
     )
+  end
+
+  # A slide-less in-app exercise has no training page, so link the exercise.
+  def module_link(training_module)
+    return "/training/students/#{training_module.slug}" if training_module.training_page?
+    StudentProgress::Links.exercise_path_url(@course, training_module)
   end
 
   def due_date(training_module)

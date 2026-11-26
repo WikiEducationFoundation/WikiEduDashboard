@@ -16,6 +16,49 @@ describe CoursesPresenter do
       expect(subject.trained_count).to eq(1)
       expect(subject.trained_percent).to eq(50.0)
     end
+
+    it 'has no trained percentage when there are no students' do
+      course.update(user_count: 0, trained_count: 0)
+      expect(subject.trained_percent).to be_nil
+    end
+  end
+
+  describe '#visible_totals' do
+    let(:campaign) { create(:campaign) }
+    let(:course) do
+      create(:course, user_count: 10, trained_count: 5, view_sum: 100, character_sum: 5175)
+    end
+    let(:private_course) do
+      create(:course, slug: 'Private/Course_(term)', private: true, user_count: 2,
+                      trained_count: 2, view_sum: 50, character_sum: 5175)
+    end
+    let(:presenter) { described_class.new(current_user: user, campaign_param: campaign.slug) }
+
+    before do
+      create(:campaigns_course, campaign:, course:)
+      create(:campaigns_course, campaign:, course: private_course)
+    end
+
+    context 'for an admin, who sees private courses in the list' do
+      let(:user) { create(:admin) }
+
+      it 'includes private courses in every figure' do
+        totals = presenter.visible_totals
+        expect([totals.course_count, totals.user_count, totals.view_sum, totals.word_count])
+          .to eq([2, 12, 150, 2000])
+        expect(totals.trained_percent.round(1)).to eq(58.3)
+      end
+    end
+
+    context 'for someone who cannot see private courses' do
+      let(:user) { nil }
+
+      it 'leaves private courses out of every figure' do
+        totals = presenter.visible_totals
+        expect([totals.course_count, totals.user_count, totals.view_sum, totals.word_count])
+          .to eq([1, 10, 100, 1000])
+      end
+    end
   end
 
   describe '#campaign_articles' do
@@ -37,6 +80,82 @@ describe CoursesPresenter do
     it 'only includes tracked articles' do
       expect(subject[:articles_courses].count).to eq(1)
       expect(subject[:articles].first[1].title).to eq(article.title)
+    end
+  end
+
+  describe 'the article pages' do
+    let(:campaign) { create(:campaign) }
+    let(:course) { create(:course) }
+    let(:private_course) { create(:course, slug: 'Private/Course_(term)', private: true) }
+    let(:page) { nil }
+    let(:presenter) do
+      described_class.new(current_user: nil, campaign_param: campaign.slug, page:)
+    end
+
+    before do
+      create(:campaigns_course, campaign:, course:)
+      create(:campaigns_course, campaign:, course: private_course)
+      create(:articles_course, course:, article: create(:article), tracked: true)
+      create(:articles_course, course: private_course, article: create(:article, title: 'Hidden'),
+                               tracked: true)
+    end
+
+    it 'counts the articles of the courses it lists, so a private course adds no page' do
+      expect(presenter.campaign_articles_count).to eq(1)
+    end
+
+    it 'reads the count from the cache' do
+      original_cache = Rails.cache
+      Rails.cache = ActiveSupport::Cache::MemoryStore.new
+      begin
+        Rails.cache.write(campaign.articles_count_cache_key, 42)
+        expect(presenter.campaign_articles_count).to eq(42)
+      ensure
+        Rails.cache = original_cache
+      end
+    end
+
+    context 'with more articles than 200 pages hold' do
+      before do
+        allow(presenter).to receive(:campaign_articles_count).and_return(5001)
+      end
+
+      it 'links no page past the last one served' do
+        pages = presenter.campaign_articles[:articles_courses]
+        expect(pages.total_entries).to eq(5000)
+        expect(pages.total_pages).to eq(200)
+      end
+
+      context 'on the last page served' do
+        let(:page) { 200 }
+
+        it 'says the list goes on' do
+          expect(presenter.articles_list_truncated?).to be(true)
+        end
+      end
+
+      context 'on the page before it' do
+        let(:page) { 199 }
+
+        it 'says nothing' do
+          expect(presenter.articles_list_truncated?).to be(false)
+        end
+      end
+    end
+
+    context 'for a tag' do
+      let(:presenter) do
+        described_class.new(current_user: nil, tag: 'a_tag', courses_list: Course.all, page: 200)
+      end
+
+      before do
+        allow(presenter).to receive(:tag_articles_count).and_return(5001)
+      end
+
+      it 'links no page past the last one served, and says the list goes on' do
+        expect(presenter.campaign_articles.total_pages).to eq(200)
+        expect(presenter.articles_list_truncated?).to be(true)
+      end
     end
   end
 

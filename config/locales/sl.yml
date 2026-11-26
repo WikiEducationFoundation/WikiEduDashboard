@@ -67,11 +67,71 @@ sl:
     change: Spremeni
     details: Podrobnosti
     confirm: V redu
-    opt_in: Da
-    opt_out: Ne
     opt_yes: da
     opt_no: ne
     print: Natisni
+  article_audit:
+    heading: Revizija članka
+    url_label: URL članka
+    run_audit: Izvedi revizijo
+    recent_audits: Zadnje revizije
+    loading: Nalaganje ...
+    article: Članek
+    wiki: Viki
+    status: Stanje
+    requested: Zahtevano
+    requester: Zahtevalec
+    check: Preveri
+    view_revision: Ogled redakcije
+    rerun: Ponovni zagon
+    no_findings: Ni najdb
+    quote: Navedek
+    suggestion: Predlog
+    engine: Motor
+    tokens: Žetoni
+    duration: Trajanje
+    runs: Teki
+    version: Različica
+    error: Napaka
+    findings_count:
+      other: ena=%{count} najdba
+    whole_article: Celoten članek
+    tabs:
+      article: Članek
+      details: Podrobnosti
+      checks: Preverjanja
+    ai_notice: Dele, označene z UI, je napisal model UI in so lahko napačni. Preverite
+      jih, preden se ukvarjate z njimi.
+    ai_label: UI
+    statuses:
+      queued: V čakalni vrsti
+      running: V teku
+      complete: Končano
+      partial: Delno
+      failed: Neuspešno
+    severities:
+      must_fix: Treba je popraviti
+      should_fix: Treba bi bilo popraviti
+      suggestion: Predlog
+      info: Info
+    categories:
+      flags: Stanje strani
+      sourcing: Izvor
+      tone: Ton
+      structure: Struktura
+      mos: Slogovni priročnik
+      infobox: Infopolje
+      links: Povezave
+      policy: Pravilo
+      new_article: Nov članek
+      external: Zunanje
+    citation_verdicts:
+      partially_supported: Delno – nekateri elementi trditve izvirajo iz tega vira,
+        pomemben del pa ne.
+      not_supported: Ne – vir ne pokriva tega, kar navaja trditev.
+      contradicted: Nasprotno – vir v resnici nasprotuje trditvi.
+    email:
+      view_report: Ogled poročila
   article_statuses:
     not_yet_started: Prvi koraki
     in_progress: Delo v peskovniku
@@ -330,7 +390,16 @@ sl:
     error:
       invalid_wiki: Povezave z/s %{domain} ni mogoče vzpostaviti. Morda to ni veljaven
         vki.
+      invalid_grant_id: '%{grant_id} ni prepoznan ID dotacije. Preverite ID na portalu
+        prejemnikov dotacij (Fluxx) ali na meta strani dotacije.'
+      grant_ids_unavailable: ID-jev dotacij trenutno ni mogoče preveriti. Poskusite
+        znova pozneje.
     feedback: Povratne informacije
+    grant_id: ID dotacije
+    grant_id_checking: Preverjanje ...
+    grant_id_help: Če ta program ali dogodek podpira dotacije fundacije Wikimedia,
+      navedite svoj ID dotacije, ki ga najdete na portalu prejemnikov dotacij (Fluxx)
+      ali na strani z meta podatki o dotacijah.
     namespaces: Sledeni imenski prostori
     join_prompt: Se želite pridružiti »%{title}«?
     join_failed: Vpis ni uspel.
@@ -368,6 +437,55 @@ sl:
       tečaja dodali predmetom v glavnem imenskem prostoru
     survey:
       notification_message: Izpolnite našo anketo za ta tečaj.
+  course_application_forms:
+    title: Prijavni obrazec
+    open: Sprejemanje prijav
+    intro: Uvod
+    question_groups: Skupine vprašanj
+    question_group: Skupina vprašanj
+    edit_question_group: Uredi
+    move_up: Premakni gor
+    move_down: Premakni dol
+    remove: Odstrani
+    add: Dodaj
+    save: Shrani
+    saved: Shranjeno
+    question_groups_help: Povlecite za preureditev
+    acceptance_email: E-poštno sporočilo o sprejemu
+    acceptance_email_help: 'To bo poslano prijavitelju po e-pošti po sprejemu. Pošiljatelj:
+      %{sender}'
+  course_applications:
+    apply: Prijavi
+    accepting: Ta tečaj zdaj sprejema prijave.
+    account_needed: Če se želite prijaviti, se prijavite s svojim računom na Wikipediji
+      ali si ga ustvarite.
+    submit: Pošlji prijavo
+    optional: (neobvezno)
+    submitted: Vaša prijava je poslana. Hvala!
+    closed: Prijave za ta tečaj niso odprte.
+  course_application_reviews:
+    title: Prijave
+    statuses:
+      submitted: Poslano
+      accepted: Sprejeto
+      declined: Odklonjeno
+    applicant: Vlagatelj
+    real_name: Pravo ime
+    email: E-pošta
+    status: Stanje
+    submitted_at: Poslano
+    decided_by: Odločeno od
+    accept: Sprejmi in se vpiši
+    decline: Odkloni
+    delete: Izbriši
+    answers: Odgovori
+    staff_notes: Opombe osebja
+    save_notes: Shrani beležke
+    notes_saved: Shranjeno
+    download_csv: Prenesi CSV
+    accept_confirm: Želite sprejeti in vpisati %{username} ter poslati e-pošto o sprejemu?
+    decline_confirm: Želite odkloniti %{username} in poslati e-pošto o odklonitvi?
+    acceptance_email_missing: Manjka e-poštno sporočilo za sprejem
   course_instructor_notification:
     notify_instructors: Pošlji inštruktorjem po e-pošti
     notify_instructors_feature_description: Pošljite sporočilo inštruktorjem po e-pošti
@@ -581,7 +699,7 @@ sl:
     additional_training: Dodatni moduli usposabljanja
     orientation_modules: Moduli za usmerjanje učitelja
     done: Opravljeno!
-    invalid: Ta diapozitiv žal ne obstaja!
+    invalid: Ta drsnica žal ne obstaja!
     kind:
       discussion: Pogovor
     no_training_library_records_wiki_ed_mode: V zbirki podatkov ni zapisov TrainingLibrary.
@@ -688,6 +806,7 @@ sl:
     average_views: Povprečno ogledov na dan
     category_search: Poišči po kategorijah
     fetching_pageviews: Pridobivanje ogledov strani
+    hide_options: Skrij možnosti
     keyword_search: Iskanje po ključni besedi
     minimum_views_label: Minimum ogledov
     more_results: Več zadetkov
@@ -701,4 +820,10 @@ sl:
     continue: Nadaljuj
     completion_time: Čas dokončanja
     view: Ogled
+  question_groups:
+    none: Brez skupin vprašanj.
+    create_one: Ustvari eno
+  lti:
+    assignment_view:
+      hide: Skrij
 ...

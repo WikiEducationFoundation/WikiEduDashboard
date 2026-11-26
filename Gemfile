@@ -2,7 +2,7 @@ source 'https://rubygems.org'
 ruby '3.4.8'
 
 ### Basic Framework
-gem 'rails', '8.1.3.1'
+gem 'rails', '8.1.4.1'
 gem 'jbuilder' # DSL for building JSON view templates
 gem 'haml-rails' # HTML template language, used instead of ERB
 gem 'bootsnap', require: false # Makes rails boot faster via caching
@@ -45,11 +45,7 @@ gem 'browser'
 ### Email
 gem 'validates_email_format_of' # Email format validation, used in User model
 gem 'premailer-rails' # used for enabling CSS for mailer emails
-# css_parser is a transitive dependency of premailer. Pinned to 3.x, the first
-# line with the fix for GHSA-9pmc-p236-855h (SSRF + local file disclosure in
-# read_remote_file). 3.0.0 is default-secure for premailer pipelines and needs
-# no code changes per the advisory's upgrade notes.
-gem 'css_parser', '~> 3.0' # transitive of premailer; pinned to patched 3.x
+gem 'css_parser', '~> 3.3' # transitive of premailer; pinned for security fixes
 gem 'nokogiri' # expected by premailer-rails but not required
 gem 'rubyzip', require: 'zip' # used by ExportTrainingModuleDraft
 gem 'mailgun-ruby' # email sending service
@@ -67,6 +63,7 @@ gem 'rapidfire', git: 'https://github.com/WikiEducationFoundation/rapidfire', br
 
 ### HTTP and API tools
 gem 'faraday' # Standard HTTP library
+gem 'anthropic', '~> 2.8' # Claude API client, for Article Audit
 # Pointing at our fork so we get HttpError#response — needed to honor
 # Retry-After on 429s. Switch back to plain `gem 'mediawiki_api'` once
 # https://gerrit.wikimedia.org/r/admin/repos/mediawiki/ruby/api releases

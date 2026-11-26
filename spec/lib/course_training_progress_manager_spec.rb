@@ -27,6 +27,24 @@ describe CourseTrainingProgressManager do
     create(:block, week_id: week.id, training_module_ids: ex_ids, due_date:)
   end
 
+  describe '.dashboard_training?' do
+    let(:cutoff) { described_class::TRAINING_BOOLEAN_CUTOFF_DATE }
+
+    it 'is true for courses starting on or after the cutoff' do
+      expect(described_class.dashboard_training?(build(:course, start: cutoff))).to be true
+      expect(described_class.dashboard_training?(build(:course, start: cutoff + 1.day))).to be true
+    end
+
+    it 'is false for older courses' do
+      expect(described_class.dashboard_training?(build(:course, start: cutoff - 1.day))).to be false
+    end
+
+    it 'is true for Visiting Scholarships from before the cutoff' do
+      scholarship = build(:visiting_scholarship, start: cutoff - 1.year)
+      expect(described_class.dashboard_training?(scholarship)).to be true
+    end
+  end
+
   describe '#course_training_progress' do
     subject { described_class.new(course).course_training_progress(user) }
 
@@ -285,6 +303,24 @@ describe CourseTrainingProgressManager do
         # is inferred to be the end of that week.
         expect(subject[0].due_date.to_date).to be > start
         expect(subject[0].due_date.to_date).to be < start + 1.week
+      end
+    end
+
+    context 'when an incomplete module is a slide-less in-app exercise' do
+      let(:tm_ids) { [1, TrainingModule.find_by(slug: 'fact-verification-exercise').id] }
+
+      before do
+        create_block_with_tm_ids
+      end
+
+      it 'links the exercise itself, since it has no training page' do
+        links = subject.map(&:link)
+        expect(links).to include("/courses/#{course.slug}/verify_claim")
+        expect(links).not_to include('/training/students/fact-verification-exercise')
+      end
+
+      it 'still links a training module to its training page' do
+        expect(subject.map(&:link)).to include(%r{\A/training/students/})
       end
     end
   end

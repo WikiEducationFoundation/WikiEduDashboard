@@ -37,6 +37,7 @@ pl:
   application:
     back: Wstecz
     cancel: Anuluj
+    close: Zamknij
     next: Dalej
     skip_to_main_content: Przejdź do głównej treści
     cookie_consent: Ta strona używa ciasteczek, aby utrzymać Twoją sesję logowania,
@@ -86,12 +87,15 @@ pl:
     change: Zmień
     details: Szczegóły
     confirm: Okej
-    opt_in: Tak
-    opt_out: Nie
     opt_yes: tak
     opt_no: nie
     print: Drukuj
     sort: Sortuj
+  article_audit:
+    ai_notice: Fragmenty oznaczone jako „SI” powstały przy użyciu modelu sztucznej
+      inteligencji i mogą zawierać błędy. Należy je sprawdzić przed podjęciem jakichkolwiek
+      działań na ich podstawie.
+    ai_label: SI
   article_statuses:
     not_yet_started: Pierwsze kroki
     in_progress: Praca w brudnopisie
@@ -620,6 +624,8 @@ pl:
     survey:
       notification_message: Wypełnij naszą ankietę dotyczącą tego kursu.
       link: Wypełnij ankietę
+  course_application_forms:
+    question_groups: Grupy pytań
   courses_generic:
     add_campaign: Dodaj kampanię
     all_courses: Wszystkie programy

@@ -63,6 +63,12 @@ describe GetRevisionPlaintext do
       expect(service.plain_text).not_to include('Example caption')
     end
 
+    it 'returns HTML entities as the characters a reader sees' do
+      stub_revision_html('<p>Tone &amp; Balance: 3 &lt; 4, &quot;quoted&quot;, caf&#233;.</p>')
+      service = described_class.new(12345, en_wiki, diff_mode: false)
+      expect(service.plain_text).to eq('Tone & Balance: 3 < 4, "quoted", café.')
+    end
+
     it 'excludes inline images' do
       stub_revision_html(<<~HTML)
         <p>Text before <a href="/wiki/File:Icon.png" class="image"><img src="icon.png" /></a> text after.</p>
@@ -70,6 +76,45 @@ describe GetRevisionPlaintext do
       service = described_class.new(12345, en_wiki, diff_mode: false)
       expect(service.plain_text).to include('Text before')
       expect(service.plain_text).to include('text after')
+    end
+
+    it 'excludes reference list entries that are not cite templates' do
+      stub_revision_html(<<~HTML)
+        <p>Article prose.<sup class="reference"><a href="#cite_note-1">[1]</a></sup></p>
+        <div class="mw-references-wrap"><ol class="references">
+          <li id="cite_note-1"><span class="mw-cite-backlink"><b><a href="#cite_ref-1">^</a></b></span>
+            <span class="reference-text"><a class="external text" href="http://example.org/a.pdf">Archived copy</a>
+            example.org Archived 2018-03-29 at the Wayback Machine</span></li>
+        </ol></div>
+      HTML
+      service = described_class.new(12345, en_wiki, diff_mode: false)
+      expect(service.plain_text).to eq('Article prose.')
+    end
+
+    it 'excludes the talk page section metadata that DiscussionTools adds' do
+      stub_revision_html(<<~HTML)
+        <div class="mw-heading mw-heading2 ext-discussiontools-init-section"><h2>Feedback</h2>
+          <div class="ext-discussiontools-init-section-bar">
+            <div class="ext-discussiontools-init-section-metadata">
+              <span class="ext-discussiontools-init-section-metaitem">Latest comment: 15 days ago</span>
+              <span class="ext-discussiontools-init-section-metaitem">1 comment</span>
+            </div>
+          </div></div>
+        <p>Your draft has a good foundation.</p>
+      HTML
+      service = described_class.new(12345, en_wiki, diff_mode: false)
+      expect(service.plain_text).not_to include('Latest comment')
+      expect(service.plain_text).to include('Your draft has a good foundation.')
+    end
+
+    it 'excludes bibliography entries and exercise template instructions' do
+      stub_revision_html(<<~HTML)
+        <p>Which article are you evaluating?</p>
+        <ul><li>Perry, J. L. (1996). Measuring Public Service Motivation. Public Admin, 6(1).</li></ul>
+        <p>The article covers the theory but not its critics.</p>
+      HTML
+      service = described_class.new(12345, en_wiki, diff_mode: false)
+      expect(service.plain_text).to eq('The article covers the theory but not its critics.')
     end
 
     it 'preserves normal prose' do
@@ -94,6 +139,7 @@ describe GetRevisionPlaintext do
       expect(service.plain_text).not_to include(
         'Third places are important'
       )
+      expect(service.changed_wikitext).to include('Scholars have noted')
     end
   end
 
@@ -244,6 +290,18 @@ describe GetRevisionPlaintext do
         expect(service.plain_text).not_to include(
           'In sociology, the third place'
         )
+      end
+    end
+  end
+
+  # The diff adds an 'Application' section heading.
+  context 'with a real Wikipedia diff that adds a section heading' do
+    it 'keeps the heading but not its section edit links' do
+      VCR.use_cassette 'cached/get_revision_plaintext/4d_reconstruction' do
+        plain_text = described_class.new(1382963012, en_wiki).plain_text
+        expect(plain_text).to include('Application')
+        expect(plain_text).not_to include('edit source')
+        expect(plain_text).not_to include('[edit')
       end
     end
   end

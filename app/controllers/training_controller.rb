@@ -35,6 +35,14 @@ class TrainingController < ApplicationController
     # links from the in-Canvas LTI iframe carry one, because their referer
     # is the iframe launch URL — not a sensible place to send anyone.
     session[:training_return_to] = explicit_return_to || request.referer
+    mod = TrainingModule.find_by(slug: params[:module_id])
+    # A slide-less in-app exercise has no training page (its Start button
+    # would lead back here), but links from outside the dashboard can still
+    # land on it. Its slug-less entry finds the course from the
+    # training_return_to just stored.
+    unless mod.training_page?
+      return redirect_to("/#{mod.exercise_path}", allow_other_host: false)
+    end
     @pres = TrainingModulePresenter.new(current_user, params)
     add_training_root_breadcrumb
     add_library_breadcrumb
@@ -55,6 +63,7 @@ class TrainingController < ApplicationController
   end
 
   def reload
+    require_admin_for_full_reload
     render plain: TrainingUpdate.new(module_slug: params[:module]).result
   rescue TrainingBase::DuplicateSlugError,
          TrainingModule::ModuleNotFound, WikiTrainingLoader::NoMatchingWikiPagesFound,
@@ -72,6 +81,15 @@ class TrainingController < ApplicationController
   end
 
   private
+
+  # Reloading every module at once is slow and fetches from the wiki on P&E,
+  # so it is for admins, except on a new installation that has no modules
+  # yet and may have no admin either (see docs/user_roles.md).
+  def require_admin_for_full_reload
+    return unless params[:module] == 'all'
+    return unless TrainingModule.exists?
+    require_admin_permissions
+  end
 
   # Only site-relative paths ('/...', but not protocol-relative '//...'),
   # so the end-of-training redirect can't become an open redirect.

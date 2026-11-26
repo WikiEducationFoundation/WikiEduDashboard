@@ -43,6 +43,7 @@ ko:
   application:
     back: 뒤로
     cancel: 취소
+    close: 닫기
     next: 다음
     skip_to_main_content: 본문 내용으로 건너뛰기
     cookie_consent: 이 사이트는 로그인 유지를 위해 쿠키를 사용하며 위키백과 계정에 관한 정보를 저장합니다.
@@ -67,6 +68,7 @@ ko:
     log_in: 로그인
     log_out: 로그아웃
     my_dashboard: 나의 대시보드
+    navigation_menu: 둘러보기 메뉴
     okay: Okay
     recent_activity: 최근 활동
     report_problem: 문제점 보고
@@ -91,12 +93,21 @@ ko:
     change: 수정
     details: 세부 정보
     confirm: 확인
-    opt_in: 예
-    opt_out: 아니오
     opt_yes: 예
     opt_no: 아니오
     print: 인쇄
     sort: 정렬
+  article_audit:
+    url_label: 문서 URL
+    loading: 불러오는 중…
+    article: 문서
+    wiki: 위키
+    status: 상태
+    requested: 요청됨
+    requester: 요청자
+    view_revision: 판 보기
+    error: 오류
+    ai_label: AI
   article_statuses:
     not_yet_started: 시작하기
     in_progress: 연습장에서 작업
@@ -185,6 +196,30 @@ ko:
       max_likelihood: 일일 최대 AI 가능성 분포
       overall_avg_likelihood: 전반적인 평균 AI 가능성 분포
       overall_max_likelihood: 전반적인 최대 AI 가능성 분포
+  system_stats:
+    filters:
+      all_types: 모든 유형
+      all_statuses: 모든 상태
+    kpis:
+      total_edits: 총 편집
+      article_views: 문서 조회수
+      articles_created: 문서 생성됨
+    tables:
+      wiki: 위키
+      edits: 편집
+      programs: 프로그램
+      articles_created: 문서 생성됨
+    facilitators:
+      username: 사용자 이름
+      courses: 과정
+      "yes": 예
+      "no": 아니오
+    pagination:
+      previous: 이전
+      next: 다음
+    loading:
+      data: 서버에서 데이터를 불러오는 중...
+      facilitators: 진행자를 불러오는 중...
   activity:
     all: 활동
     edited_by: '편집자 :'
@@ -203,6 +238,8 @@ ko:
     permalink: 고유링크
     previous: 이전
     article_title: 문서 제목
+    language: 언어
+    project: 프로젝트
     assigned_to: 할당됨
     character_doc: 시작일와 종료일 사이에 등록된 편집자가 문서에 추가한 문자 수의 합계
     cross_wiki_tracking: 시작일과 종료일 사이에 편집된 일반 이름공간 문서 목록은 아래와 같습니다. 대시보드는 이 프로그램의 홈
@@ -210,7 +247,7 @@ ko:
     deleted: (삭제됨)
     does_not_exist: 문서가 존재하지 않습니다. 연습장 문서를 만들고 자신을 배정한 다음 제안을 받아보세요.
     edited: 문서 편집됨
-    edited_by: '편집자:'
+    edited_by: '편집자: %{author}'
     edited_mobile: 문서
     edited_none: 아직 편집한 문서가 없습니다.
     filter:
@@ -354,6 +391,8 @@ ko:
     confirm_add_available: '%{title}를 추가하시겠습니까?'
     confirm_addition: '%{username}?에게 %{title}을 할당하시겠습니까?'
     confirm_deletion: 이 할당을 삭제하겠습니까?
+    copy_available_url_placeholder: 과정 URL
+    copy_available_select_placeholder: 과정 선택
     delete: 제거 및 삭제
     editors: 등록자
     change_sandbox_url: 샌드박스 변경
@@ -686,8 +725,6 @@ ko:
       값은 과정의 종료시점이 기준이므로 WMF Tool Labs 페이지뷰 도구의 URL이 포함됩니다.
     data_revisions_info: 수정내역 데이터는 과정 진행중의 수정횟수, 판 번호, 문서 번호, 새 문서 여부, 조회수 합계를 포함합니다.
     data_download_info: 데이터를 CSV 형식으로 다운로드합니다.
-    data_download_warning: 이 과정은 아직 새 시스템에서 최신 상태가 아닙니다. 통계가 불완전할 수 있습니다. 다운로드하기 전에
-      이 과정의 데이터 업데이트를 예약하고 완료될 때까지 기다리세요. 진행 중인 과정이라면 현재 업데이트가 완료될 때까지 기다리세요.
     data_overview: 개요 데이터
     data_overview_info: 개요 데이터는 전체 프로젝트에 대한 누적 통계량을 제공합니다.
     data_edits: 편집 데이터
@@ -918,7 +955,7 @@ ko:
       문서, 배정된 문서의 토론 문서 등에 틀이 추가되는 것을 원하지 않으면 위키 편집을 비활성화하세요.
     wiki_staff: 위키 교육 직원
     withdrawn: 과제를 제출하지 않았습니다
-    word_count_doc: 과정 기간 동안 과정 학생들이 일반 문서에 추가한 단어 수의 추정치
+    word_count_doc: 과정 기간 동안 과정 학생들이 일반 문서에 추가한 단어 수의 추정치입니다. (위키데이터 편집은 포함되지 않습니다.)
     word_count_doc_wikidata: 과정 기간 동안 과정 학생들이 일반 항목에 추가한 단어 수의 추정치
     yourcourses: 내 과정
     declined_note: 이 과정은 거부되었습니다. 질문이 있으면 위키 교육 직원에게 문의하세요.
@@ -1067,7 +1104,8 @@ ko:
     user_uploads_none: 선택된 사용자는 이 프로젝트에 어떠한 그림이나 그 밖의 미디어 파일을 기여하지 않았습니다.
     view_other: 다른 캠페인 보기
     view_page: 문서 보기
-    word_count_doc: 프로그램 기간 동안 프로그램 편집자들이 일반 이름공간 문서에 추가한 단어 수를 추정한 값
+    word_count_doc: 프로그램 기간 동안 프로그램 편집자들이 일반 이름공간 문서에 추가한 단어 수를 추정한 값입니다. (위키데이터 편집은
+      포함되지 않습니다.)
     word_count_doc_wikidata: 프로그램 기간 동안 프로그램 편집자들이 일반 이름공간 항목에 추가한 단어 수를 추정한 값
     yourcourses: 당신의 프로그램
   editable:
@@ -1254,6 +1292,14 @@ ko:
     collection: 모음집
     tracked_namespaces_info: 추적됨으로 설정한 이름공간의 문서만 상위줄의 개요 통계에 나타납니다. '문서 편집 수', '편집
       횟수', '추가된 단어' 등이 표시됩니다. 그러므로 프로그램에서 개선하고자 하는 공간만 선택적으로 등록하세요.
+  report_cards:
+    not_applicable: —
+    total: 합계
+    columns:
+      number: '#'
+      title: 과정
+      instructors: 강사
+      participants: 참가자
   recent_activity:
     active_courses: 문서가 활성 상태인 위치
     article_title: 제목
@@ -1649,7 +1695,8 @@ ko:
     loading_authorship_data: 저자 정보 불러오기
     authorship_data_not_fetched: 저자 정보를 가져올 수 없음
     character_doc: 사용자가 이 이름공간에 추가한 총 내용의 양은 문서 크기를 증가시킨 모든 편집으로 인해 추가된 문자를 합산하여 계산됩니다.
-      이 수치는 사용자가 새로 추가한 내용의 양을 반드시 반영하는 것은 아닙니다. 삭제된 내용을 복원하면 이 총량도 증가합니다.
+      이 수치는 사용자가 새로 추가한 내용의 양을 반드시 반영하는 것은 아닙니다. 삭제된 내용을 복원하면 이 총량도 증가합니다. (위키데이터
+      편집은 포함되지 않습니다.)
     chars_added: 추가한 문자 수 (문서 | 사용자 | 초안)
     chars_added_wikidata: 추가한 문자 수 (항목 | 사용자 | 초안)
     contributions: 사용자 기여
@@ -1743,7 +1790,7 @@ ko:
     words_added: 추가된 단어<br>(문서 | 사용자 | 초안)
     word_count_doc: 사용자가 실제 문서, 사용자 공간 문서(샌드박스), 초안 이름공간에 추가한 전체 콘텐츠 양의 추정치입니다. 단어
       수 추정치는 제거한 것보다 더 많이 추가한 모든 편집에 대해 문서 크기 변화의 합계로 계산됩니다. 이 숫자가 반드시 사용자가 추가한 새
-      내용의 양을 반영하는 것은 아닙니다. 제거된 내용을 복원하는 경우에도 이 총계가 증가합니다.
+      내용의 양을 반영하는 것은 아닙니다. 제거된 내용을 복원하는 경우에도 이 총계가 증가합니다. (위키데이터 편집은 포함되지 않습니다.)
     role:
       description: 과정 내 역할
       visitor: 방문자

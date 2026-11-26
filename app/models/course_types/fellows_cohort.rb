@@ -74,11 +74,23 @@ class FellowsCohort < Course
     true
   end
 
+  def applications_allowed?
+    true
+  end
+
   def passcode_required?
     false
   end
 
   def training_library_slug
     'professional-development'
+  end
+
+  def assignments_tab_enabled?
+    true
+  end
+
+  def lms_integration_allowed?
+    false
   end
 end

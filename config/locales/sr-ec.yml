@@ -84,12 +84,13 @@ sr-ec:
     change: Промени
     details: Детаљи
     confirm: У реду
-    opt_in: Да
-    opt_out: Не
     opt_yes: да
     opt_no: не
     print: Штампај
     sort: Сортирај
+  article_audit:
+    tabs:
+      details: Детаљи
   article_statuses:
     not_yet_started: Увод
     in_progress: Рад у песку
@@ -179,7 +180,7 @@ sr-ec:
     does_not_exist: Чланак не постоји. Направите страницу у Песку и доделите је себи
       да бисте добили предлоге.
     edited: Уређени чланци
-    edited_by: 'Изменио/ла:'
+    edited_by: 'Изменио/ла: %{author}'
     edited_mobile: Чланци
     edited_none: Нема уређених чланака.
     filter:
@@ -756,6 +757,8 @@ sr-ec:
     survey:
       notification_message: Уради анкету за овај курс.
       link: Уради анкету
+  course_applications:
+    optional: (необавезно)
   course_instructor_notification:
     send_notification_button_text: Пошаљи
     write_subject: Тема

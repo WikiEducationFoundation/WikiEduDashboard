@@ -27,12 +27,16 @@ describe CourseStatistics do
       start: 1.month.ago, end: 1.month.ago + 1.day)
       create(:article_course_timeslice, course_id: id, article_id: id, revision_count: 1,
       new_article: id == 1, start: 1.month.ago, end: 1.month.ago + 1.day)
+      create(:articles_course, course_id: id, article_id: id, new_article: id == 1)
       create(:course_user_wiki_timeslice, course_id: id, user_id: id, wiki:, character_sum_ms: id,
       references_count: id, start: 1.month.ago, end: 1.month.ago + 1.day)
 
       # Update caches
-      CoursesUsers.find_by(course_id: id, user_id: id).update_cache_from_timeslices
-      Course.find(id).update_cache_from_timeslices
+      course = Course.find(id)
+      CoursesUsers.find_by(course_id: id, user_id: id)
+                  .update_cache_from_timeslices(WordCount.excluded_wiki_ids,
+                                                **CoursesUsers.build_update_caches(course))
+      course.update_cache_from_timeslices
     end
   end
 
@@ -57,10 +61,49 @@ describe CourseStatistics do
       expect(subject[:references_added]).to eq(30012)
     end
 
+    it 'counts every student as trained when no training is overdue' do
+      expect(subject[:trained_students]).to eq(course_ids.count)
+    end
+
+    context 'when a student has overdue training in one of their courses' do
+      before do
+        TrainingModule.load_all
+        week = create(:week, course_id: 1)
+        create(:block, week_id: week.id, due_date: 2.days.ago,
+                       training_module_ids: [TrainingModule.all.first.id])
+        # user2 is up to date in course 2, but overdue in course 1.
+        create(:courses_user, user_id: 2, course_id: 1, role: 0)
+      end
+
+      it 'does not count them as trained' do
+        expect(subject[:trained_students]).to eq(course_ids.count - 2)
+      end
+    end
+
+    context 'when a course is from before dashboard training' do
+      before do
+        Course.find(1).update(start: Date.new(2015, 1, 1))
+        User.find(2).update(trained: true)
+        Course.find(2).update(start: Date.new(2015, 1, 1))
+      end
+
+      it 'uses the legacy trained flag for that course' do
+        expect(subject[:trained_students]).to eq(course_ids.count - 1)
+      end
+    end
+
     it 'counts new articles that got deleted' do
+      # Deleted articles lose their articles_courses records, but keep their timeslices.
       Article.find(1).update(deleted: true)
+      ArticlesCourses.where(article_id: 1).delete_all
       expect(subject[:articles_created]).to eq(0)
       expect(subject[:articles_deleted]).to eq(1)
+    end
+
+    it 'counts edited and created articles once the timeslices are purged' do
+      ArticleCourseTimeslice.delete_all
+      expect(subject[:articles_edited]).to eq(course_ids.count)
+      expect(subject[:articles_created]).to eq(1)
     end
 
     it 'counts uploads from during courses' do
@@ -71,9 +114,8 @@ describe CourseStatistics do
     end
 
     it 'counts only tracked articles' do
-      ArticleCourseTimeslice.find_by(course_id: 1, article_id: 1).update(tracked: false)
-      ArticleCourseTimeslice.find_by(course_id: 2, article_id: 2).update(revision_count: 0)
-      expect(subject[:articles_edited]).to eq(course_ids.count - 2)
+      ArticlesCourses.find_by(course_id: 1, article_id: 1).update(tracked: false)
+      expect(subject[:articles_edited]).to eq(course_ids.count - 1)
     end
 
     it 'counts only articles in namespace' do

@@ -38,6 +38,7 @@ en:
   application:
     back: Back
     cancel: Cancel
+    close: Close
     next: Next
     skip_to_main_content: Skip to main content
     cookie_consent: This site uses cookies to keep you logged in, and stores information related to your Wikipedia account.
@@ -62,6 +63,7 @@ en:
     log_in: Log in
     log_out: Log out
     my_dashboard: My Dashboard
+    navigation_menu: Navigation menu
     okay: Okay
     recent_activity: Recent Activity
     report_problem: Report a problem
@@ -89,13 +91,93 @@ en:
     details: Details
     confirm: OK
     confirm_generic: Are you sure you want to do this?
-    opt_in: "Yes"
-    opt_out: "No"
     opt_yes: "yes"
     opt_no: "no"
     print: Print
     sort: Sort
 
+  article_audit:
+    heading: Article Audit
+    url_label: Article URL
+    run_audit: Run audit
+    recent_audits: Recent audits
+    loading: Loading…
+    article: Article
+    wiki: Wiki
+    status: Status
+    requested: Requested
+    requester: Requester
+    check: Check
+    view_revision: View revision
+    rerun: Re-run
+    no_findings: No findings
+    quote: Quote
+    suggestion: Suggestion
+    engine: Engine
+    tokens: Tokens
+    duration: Duration
+    runs: Runs
+    version: Version
+    error: Error
+    findings_count:
+      one: "%{count} finding"
+      other: "%{count} findings"
+    whole_article: Whole article
+    tabs:
+      article: Article
+      details: Details
+      checks: Checks
+    ai_notice: Parts marked AI were written by an AI model and may be wrong. Check them before acting on them.
+    ai_label: AI
+    statuses:
+      queued: Queued
+      running: Running
+      complete: Complete
+      partial: Partial
+      failed: Failed
+    severities:
+      must_fix: Must fix
+      should_fix: Should fix
+      suggestion: Suggestion
+      info: Info
+    categories:
+      flags: Page status
+      sourcing: Sourcing
+      tone: Tone
+      structure: Structure
+      mos: Manual of Style
+      infobox: Infobox
+      links: Links
+      policy: Policy
+      new_article: New article
+      external: External
+    # Copied from claim_verification.form.verdict_options, so either can change
+    # without the other.
+    citation_verdicts:
+      partially_supported: Partially — some elements of the claim come from this source, but a significant part does not.
+      not_supported: No — the source does not cover what the claim says.
+      contradicted: The opposite — the source actually contradicts the claim.
+    email:
+      view_report: View report
+    feedback:
+      heading: Finding feedback
+      accurate_question: Is this finding accurate?
+      accurate_options:
+        "yes": "Yes"
+        partly: Partly
+        "no": "No"
+      show_to_participants_question: Should it be shown to program participants?
+      show_to_participants_options:
+        "yes": "Yes"
+        maybe: Maybe
+        "no": "No"
+      comment: Comment
+      save: Save
+      saved: Saved
+      responses: Responses
+      finding: Finding
+      severity: Severity
+      user: User
   article_statuses:
     not_yet_started: Getting Started
     in_progress: Working in Sandbox
@@ -286,6 +368,8 @@ en:
     permalink: Permalink
     previous: Previous
     article_title: Article Title
+    language: Language
+    project: Project
     assigned_to: Assigned To
     character_doc: The sum of characters added to articles by enrolled editors between the start and end dates
     cross_wiki_tracking: >
@@ -342,6 +426,7 @@ en:
     see_more: See more
     see_more_tooltip: Only the first 500 edited articles are loaded initially. Click to load additional articles.
     search: Search Wikipedia for an Article
+    edited_by: "Edited by %{author}"
     show_cumulative_changes: Show Cumulative Changes
     show_current_version: Show Current Version
     show_current_version_with_authorship_highlighting: "Current Version w/ Authorship Highlighting"
@@ -352,7 +437,7 @@ en:
     tools: Assessment tools
     view: View Article
     view_all: View All
-    view_doc: The estimated views to each article since it was first edited, through the most recent stats update. You can use pageviews.toolforge.org to see the exact numbers.
+    view_doc: Estimated views since first student first edit, up to today. For precise pageview data, use pageviews.toolforge.org.
     view_on_wiki: View on wiki
     # This is a maintence script message
     views_added: "Added %{count} new views for %{title}"
@@ -403,7 +488,7 @@ en:
     preview: Brief preview of Item
     search: Search Wikidata for an Item
     tracked_doc: Only tracked items contribute to the the statistics for this program. When items are marked as untracked, they will be removed from the statistics during the next data update.
-    view_doc: The estimated views to each item since it was first edited, through the most recent stats update. You can use pageviews.toolforge.org to see the exact numbers.
+    view_doc: Estimated views since first student first edit, up to today. For precise pageview data, use pageviews.toolforge.org.
     title_example: Item title
 
   articles_wikidata:
@@ -432,6 +517,10 @@ en:
     add_placeholder: Enter an article title or URL
     assign_self: Assign myself an article
     invalid_mainspace_article: This must be a valid mainspace article.
+    invalid_title_format: '"%{title}" is not a valid title format.'
+    not_mainspace_article: "%{title} is not a mainspace article (only regular article pages are allowed)"
+    unable_to_verify_article: Unable to verify article
+    wiki_api_unreachable: Unable to reach the Wiki API.
     assign_self_wikidata: Assign myself an item
     assign_tooltip: An assigned article is one that you plan to create or improve.
     assign_tooltip_wikidata: An assigned item is one that you plan to create or improve.
@@ -480,7 +569,9 @@ en:
       limit_exceeded_wikidata: Each student is already reviewing at least %{maximum} item(s).
     remove: Remove
     reviewers: Reviewer(s)
+    review_classmate_draft: "(%{username}'s sandbox draft)"
     review_other: Assign/remove a peer review
+    review_sandbox_not_found: "%{title} isn't for a classmate's assigned article."
     review_self: Review an article
     review_self_wikidata: Review an item
     review_tooltip: This is for article(s) you plan to peer review or provide feedback on.
@@ -505,6 +596,16 @@ en:
       Please note that the article you’ve chosen is on a wiki not tracked
       by this course. To track contributions to this article, an instructor
       must add the following wiki to this course: %{wiki}
+  # The instructor-facing Assignments tab on the course page.
+  assignments_tab:
+    label: Assignments
+    overdue: Overdue
+    progress: Progress
+    assigned: Assigned
+    live_article: Live article
+    stage_assigned: Article assigned
+    stage_live: Edited live article
+    view_training: View training
   blocks:
     milestones:
       title: Milestones
@@ -541,6 +642,8 @@ en:
     course_already_removed: '"%{title}" was already removed from the "%{campaign_title}" campaign'
     course: Course
     course_data: course data
+    all_data: All
+    export: Export
     course_removed: '"%{title}" has been removed from the "%{campaign_title}" campaign'
     course_removed_and_deleted: '"%{title}" has been deleted and removed from the "%{campaign_title}" campaign'
     course_removed_but_not_deleted: '"%{title}" has been removed from the "%{campaign_title}" but has not been deleted as it is present in other campaigns as well'
@@ -548,6 +651,7 @@ en:
     create_my_campaign: Create my Campaign!
     customize_passcode: a default passcode
     data_download_info: Download campaign data as CSVs
+    data_download_generating: The file is being generated. You will be notified when it is ready to download.
     data_courses: Course overview data
     data_courses_info: Basic metrics for each course/program
     data_articles: Pages edited
@@ -561,7 +665,8 @@ en:
     data_editor_usernames: Editor usernames
     data_editor_usernames_info: List of editor usernames, one per line
     data_wikidata: Wikidata stats
-    data_wikidata_info: Detailed breakdown of Wikidata activity, based on edit summaries
+    data_wikidata_info: Detailed breakdown of Wikidata activity
+    data_include_private_courses: Include private courses
     default_course_type: Default Course Type
     default_passcode: Default Passcode
     default_passcode_explanation: "By default, new programs in this campaign should have:"
@@ -594,6 +699,9 @@ en:
     student_course: students by course
     title: Title
     too_large: This campaign is too large for the requested data to be displayed.
+    articles_truncated: Only the first %{count} articles are shown.
+    articles_truncated_html: Only the first %{count} articles are shown. Sign in to access the full list via %{csv_link}.
+    articles_truncated_csv: CSV export
     too_many_articles: The edited article list for this campaign is too long to be displayed. Please view individual courses/programs/events to see the articles edited.
     slug: Slug
     search_campaigns: Search campaigns
@@ -806,10 +914,7 @@ en:
       included.
     data_revisions_info: Revision data includes revision count of the course, revision id, article id, which pages are new and pageviews totals.
     data_download_info: Download data in CSV format.
-    data_download_warning: >
-      This course is not up to date within the new system yet. Stats may be incomplete.
-      Before downloading them, please schedule a data update for this course and wait for
-      it to finish. If this is an on-going course, please wait until the current update is complete.
+    data_download_generating: The file is being generated. You will be notified when it is ready to download.
     data_overview: Overview data
     data_overview_info: Overview data provides cumulative statistics for the whole project.
     data_edits: Edits data
@@ -822,7 +927,7 @@ en:
     data_revisions: Revisions data
     data_uploads_info: Commons uploads data shows the name and usage count of each media upload.
     data_wikidata: Wikidata stats
-    data_wikidata_info: Detailed breakdown of Wikidata activity, based on edit summaries
+    data_wikidata_info: Detailed breakdown of Wikidata activity
     dates_too_long: The maximum length is one year.
     delete_course: Delete course
     delete_suggestion: Delete
@@ -863,10 +968,16 @@ en:
       duplicate_slug: "Another program called %{slug} already exists."
       event_sync_delete: This page is linked to Wikimedia Event Registration and cannot be deleted.
       event_sync_rename: This page is linked to Wikimedia Event Registration and cannot be renamed.
+      invalid_grant_id: "%{grant_id} is not a recognized grant ID. Please check the ID in the Grantee Portal (Fluxx) or on the grant's Meta page."
+      grant_ids_unavailable: "Grant IDs can't be checked right now. Please try again later."
     expected_students: Expected Students
     features_feedback: "Automated Suggestions:"
     feedback: Feedback
     feedback_loading: Please wait while suggestions are Loading...
+    finalized_notice: This course has been finalized. Its data will no longer be updated automatically, and it can no longer be modified. Participants can still schedule a new update.
+    grant_id: Grant ID
+    grant_id_checking: "Checking..."
+    grant_id_help: "If this program or event is supported by a grant from the Wikimedia Foundation, please provide your Grant ID, which you can find in the Grantee Portal (Fluxx) or grant Meta page."
     gradeables_none: This course has no gradeable assignments.
     home_wiki: Home Wiki
     multi_wiki: Tracked Wikis
@@ -905,6 +1016,7 @@ en:
     leave_course: Leave course
     loading: Loading…
     milestones_none: This course does not currently have any milestones.
+    missing_expected_modules: Missing from timeline
     my_articles: My Articles
     my_articles_wikidata: My Items
     needs_update: Schedule Data Update
@@ -963,6 +1075,8 @@ en:
     please_log_in: "Please log in."
     private: Private
     published: "Your course has been published! Students may enroll in the course by visiting the following URL:"
+    purgeable_notice: This course will soon be finalized. It can no longer be modified, and its data will not be updated automatically again. Participants can still schedule a new update. If you have questions, please use the 'Report a problem' link to let us know.
+    purgeable_notice_wiki_ed: This course will soon be finalized. It can no longer be modified, and its data will not be updated automatically again. Participants can still schedule a new update. If you have questions, please use the 'Get Help' button to let us know.
     rating_feedback: "Predicted rating for the article is:"
     requested_accounts: Requested accounts
     requested_accounts_alert:
@@ -1003,6 +1117,7 @@ en:
     student_editors: Student Editors
     students_none: This course has no students.
     students_short: Students
+    student_view_action_blocked: You cannot do this while in "View as student" mode.
     submitted_admin: >
       This course has been submitted for approval by its creator. To approve it,
       add it to a campaign on the Overview page.
@@ -1055,8 +1170,9 @@ en:
     user_suggestions_prompt: "Your suggestions for the editors of the article"
     view_other: View other campaigns
     view: View Course
-    view_doc: The estimated number of views to articles edited by enrolled editors since the editor made their first edit to each article
+    view_doc: Estimated views to edited articles, since the date of the first tracked edit to each article
     view_page: View Course Page
+    view_as_student: View as student
     view_wiki: View on Wikipedia
     volunteer:
       one: Volunteer
@@ -1077,7 +1193,6 @@ en:
     wiki_staff: Wiki Education Staff
     withdrawn: Did not do assignment
     word_count_doc: An estimate of the number of words added to mainspace articles by the course's students during the course term. (Wikidata edits are not included.)
-    word_count_doc_wikidata: An estimate of the number of words added to mainspace items by the course's students during the course term
     yourcourses: Your Courses
     declined_note: "This course has been declined. Please contact Wiki Education staff if you have questions."
     decline_course: "Decline Course"
@@ -1085,6 +1200,56 @@ en:
     survey:
       notification_message: Take our survey for this course.
       link: Take Survey
+
+  course_application_forms:
+    title: Application form
+    open: Accepting applications
+    intro: Intro
+    question_groups: Question groups
+    question_group: Question group
+    edit_question_group: Edit
+    move_up: Move up
+    move_down: Move down
+    remove: Remove
+    add: Add
+    save: Save
+    saved: Saved
+    question_groups_help: Drag to reorder
+    acceptance_email: Acceptance email
+    acceptance_email_help: "This will be emailed to an applicant upon acceptance. Sender: %{sender}"
+
+  course_applications:
+    apply: Apply
+    accepting: This course is now accepting applications.
+    account_needed: To apply, first log in with your Wikipedia account or create one now.
+    submit: Submit application
+    optional: (optional)
+    submitted: "Your application is submitted. Thanks!"
+    closed: "This course is not open for applications."
+
+  course_application_reviews:
+    title: Applications
+    statuses:
+      submitted: Submitted
+      accepted: Accepted
+      declined: Declined
+    applicant: Applicant
+    real_name: Real name
+    email: Email
+    status: Status
+    submitted_at: Submitted
+    decided_by: Decided by
+    accept: Accept and enroll
+    decline: Decline
+    delete: Delete
+    answers: Answers
+    staff_notes: Staff notes
+    save_notes: Save notes
+    notes_saved: Saved
+    download_csv: Download CSV
+    accept_confirm: "Accept and enroll %{username}, and send the acceptance email?"
+    decline_confirm: "Decline %{username}, and send the decline email?"
+    acceptance_email_missing: Acceptance email missing
 
   course_instructor_notification:
     notify_instructors: Email Instructors
@@ -1215,6 +1380,8 @@ en:
     leave_course: Leave program
     milestones_none: This project does not currently have any milestones.
     not_permitted: You are not permitted to edit this program.
+    finalized_notice: This program or event has been finalized. Its data will no longer be updated automatically, and it can no longer be modified. Participants can still schedule a new update.
+    purgeable_notice: This program or event will soon be finalized. It can no longer be modified, and its data will not be updated automatically again. Participants can still schedule a new update. If you have questions, please use the 'Report a problem' link to let us know.
     published: "This project has been published! Editors may enroll by visiting the following URL:"
     request_accounts: Request accounts
     revisions_none: This project has no recent editing activity.
@@ -1236,7 +1403,6 @@ en:
     view_other: View other campaigns
     view_page: View Page
     word_count_doc: An estimate of the number of words added to mainspace articles by the program's editors during the program term. (Wikidata edits are not included.)
-    word_count_doc_wikidata: An estimate of the number of words added to mainspace items by the program's editors during the program term
     yourcourses: Your Programs
 
   editable:
@@ -1279,7 +1445,9 @@ en:
       content_wikidata: to assign and view item assignments
 
   metrics:
-    editors_doc: This is the number of unique users who have edited articles in the course.
+    active_editors: Active Editors
+    edits: Edits
+    editors_doc: The number of unique enrolled editors
     program_date_doc: This is the date of the program.
     label: Course Activity
     last_update: Last statistics update
@@ -1295,6 +1463,7 @@ en:
     articles_created_wikidata: Items Created
     articles_created_generic: Pages Created
     articles_created_generic_wikidata: Items Created
+    article_count: Articles
     articles_edited: Articles Edited
     articles_edited_wikidata: Items Edited
     articles_edited_generic: Pages Edited
@@ -1324,8 +1493,9 @@ en:
     recent_updates_summary: Out of the last %{total} updates, %{failure_count} failed and %{error_count} encountered errors.
     revisions: Recent Edits
     references_count: References Added
-    references_doc: This is the number of reference tags and shortened footnote templates added to articles, and can include multiple references to the same source. The data comes from the reference-counter Toolforge API.
-    references_doc_wikidata: This is the number of reference tags added to items, and can include multiple references to the same source. The data comes from the ORES item quality model, and is only available for some languages.
+    references_doc: Net number of reference tags and shortened footnote templates added/removed in mainspace (which can include multiple references to the same source). The data comes from the reference-counter Toolforge API.
+    references_doc_wikidata: References added to items minus references removed.
+    wikidata_stats_info: Counts of what each edit did. Created includes items later deleted, and References added doesn't subtract references removed.
     replag_info: >
       The Dashboard retrieves edit data from WMF Cloud replica databases. Sometimes these databases are missing the most recent edits
       because of replication lag (replag). When this is the case, the missing edits will show up later on.
@@ -1372,11 +1542,6 @@ en:
     qualifiers_added: Qualifiers added
     redirects_created: Redirects created
     references_added: References added
-    references_added_info: >
-      This may only be a partial count of references added.
-      It is based on Wikidata edit summaries, and some edits
-      that add references are classified as a "Changed claim"
-      or "Created claim" instead.
     restorations_performed: Restorations performed
     reverts_performed: Reverts performed
     lemmas: Lemmas
@@ -1523,7 +1688,12 @@ en:
         course_creation_settings: Course creation
         default_campaign_setting: Default Campaign
         site_notice_setting: Site Notice
+        site_notice_message: Message
         site_notice_preview: Live Preview
+      site_notice_help:
+        intro: The notice is HTML, shown in a banner at the top of every page. Line breaks typed here are ignored, so use tags to format it.
+        link: Link
+        line_break: Line break
       buttons:
         add_admin_button: Add Admin
         add_special_user_button: Add Special User
@@ -1698,6 +1868,12 @@ en:
     delete_timeline_and_start_over: Delete Timeline
     done: Done
     due_default: Due next week
+    due_date: Due date
+    due_date_default: Default
+    due_date_default_explanation: Default due dates are the end (Saturday) of the block's week in the Timeline.
+    due_date_modules_note: A default or manual due date is required for exercises and trainings.
+    due_date_none: No due date
+    due_date_specific: Set a date
     edit_titles: Edit Week Titles
     edit_titles_info: Edit week titles in timeline. Only weeks with scheduled meetings can be given custom titles. If any custom titles are used, weeks with no meetings will be dated instead of numbered.
     # FIXME: lego message. This one is hard to work around because it has inline components.
@@ -1781,6 +1957,7 @@ en:
     exercise_sandbox: Exercise Sandbox
     exercise_sandbox_incomplete: Please complete the exercise in your Exercise Sandbox (%{pages}) before marking it complete
     exercise_needs_assigned_article: You must assign yourself an article before you can complete this.
+    exercise_article_unverified: Please verify your Wikipedia edit before marking this exercise complete.
     open_exercise: Start Exercise
     remaining_exercise: "%{count} additional exercises remaining."
     view_all: View all exercises
@@ -1789,6 +1966,16 @@ en:
     close: "CLOSE"
     loading: "Loading…"
     wiki_source: "wiki source"
+    article_title_input:
+      submit: "Submit Article"
+      modal_title: "Which article did you edit?"
+      success: "Great work! Your edit has been verified."
+      placeholder: "e.g. Marie Curie or https://en.wikipedia.org/wiki/Marie_Curie"
+      checking: "Checking..."
+      verify: "Verify"
+      not_found: "We could not find your edit on that article. Please check the article name and try again."
+      not_mainspace: "This is not a live article from Wikipedia mainspace. Are you sure you want to submit it for this exercise?"
+      submit_anyway: "Submit anyway"
 
   claim_verification:
     pick_instructions: Click a highlighted claim to see the citation details.
@@ -1962,7 +2149,7 @@ en:
     uploaded_by: Uploaded By
     uploaded_on: Uploaded On
     usage_count: Usage Count
-    usage_doc: Number of Wikipedia articles that this image appears in.
+    usage_doc: Number of mainspace pages, on any Wikimedia project, that use this file
     usage_count_gallery_tile:
       one: "Used in 1 article"
       other: "Used in %{count} articles"
@@ -1976,6 +2163,8 @@ en:
     wiki_big: Wiki
 
   users:
+    back_to_profile: Back to Profile
+    back_to_stats: "Back to Stats"
     already_enrolled: That user is already enrolled!
     assign_articles: Assign Articles
     assign_articles_wikidata: Assign Items
@@ -1999,6 +2188,7 @@ en:
     contributions_history_full: View full contribution history
     contributions_more: View More Contributions
     contribution_statistics: Contribution Statistics
+    contributions_by_language: Contributions by Language/Project
     course_passcode: "Passcode:"
     editors: Editors
     edits: edits
@@ -2043,11 +2233,18 @@ en:
     requested_account_status:
       success_message: "Success: %{result_description}"
       failure_message: "Failure: %{result_description}"
+      user_exists: "%{wiki} already has an account named %{username}, so the request for %{email} was removed (%{code}). The participant can sign in with that account or request a different username."
+      user_exists_enrolled: "%{wiki} already has an account named %{existing_username}, and that user is already enrolled in this course, so the request for %{email} was removed (%{code})."
+      name_conflict_enrolled: "%{wiki} did not create the account for %{username} (%{email}): %{message} (%{code}). %{existing_username} is already enrolled in this course, so the participant may already have an account."
+      throttled: "Account creation is being rate limited right now, so the account for %{username} (%{email}) was not created (%{code}). This happens when many accounts are created in a short time. The request was kept. Wait a few minutes before trying again."
+      captcha_required: "%{wiki} asked for a CAPTCHA before creating the account for %{username} (%{email}), which the Dashboard cannot answer (%{code}). This happens when many accounts are created in a short time. The request was kept. Wait a few minutes before trying again."
+      rejected: "%{wiki} did not create the account for %{username} (%{email}): %{message} (%{code})"
+      api_error: "%{wiki} returned an error while creating the account for %{username} (%{email}): %{message} (%{code}). The request was kept."
+      unexpected: "%{wiki} returned an unexpected response while creating the account for %{username} (%{email}): %{response}. The request was kept and the problem has been reported."
     revision_characters_and_views: "Chars Added: %{characters}, Views: %{views}"
     revisions_doc: >
       The estimated number of edits made by this editor in the past 7 days,
       based on the average edits per day over the last period.
-    references_doc: The number of references added or removed by this editor
     reviewers: Reviewer(s)
     reviewing: Reviewing
     revisions: Revisions
@@ -2111,7 +2308,25 @@ en:
     useremail_placeholder: "Enter Email Address"
     email_required_instructor: "Is required for current instructors. You may remove your email address after current courses have ended."
     email_invalid: "Invalid: Please enter a valid email"
+    imagemagick_not_installed: "Unable to process uploaded image because ImageMagick is not installed."
   user_profiles:
+    detailed_impact: "Detailed Impact"
+    words_added_per_article: "Words Added per Article"
+    references_added_per_article: "References Added per Article"
+    articles_edited_detail: "Articles Edited"
+    no_articles_edited: "This user has no data to display in this section yet."
+    no_articles_match: "No articles match the selected filter(s)."
+    summary_articles: "Articles"
+    summary_words: "Words"
+    summary_references: "References"
+    type: "Type"
+    status_new: "New"
+    status_edited: "Edited"
+    language_not_available: "N/A"
+    column_metric: "Metric"
+    column_value: "Value"
+    column_details: "Details"
+    see_more: "See more ↗"
     student_impact: Total impact made by %{username} as a student
     instructor_impact: Total impact made by %{username} as an instructor
     instructors_student_impact: Total impact made by %{username}'s students
@@ -2229,6 +2444,23 @@ en:
     aria_label:
       bell: Notifications
 
+  downloads:
+    available_in_bell: Your file is ready. Go to the download notification.
+    title: Downloads
+    none: You have no downloads yet.
+    generating: Generating…
+    ready: Ready
+    error: Failed
+    timeout: Still processing…
+    retry: Check again
+    download: Download
+    dismiss: Dismiss
+    new_downloads: You have new downloads.
+    no_downloads: You have no new downloads.
+    aria_label: Downloads
+    csv: 'Download CSV'
+    json: 'Download JSON'
+
   survey:
     login_message: "Thank you for your time. Please log in to the Dashboard to take the survey."
     notification_explanation: If below is checked, users will receive emails according to the notification schedule, in addition to seeing in-browser notifications. If not, only in-browser notifications will be shown.
@@ -2256,6 +2488,7 @@ en:
     supplementary:
       header: "How did you hear about us?"
       where_did_you_hear: "Where, or from whom, did you first hear about Wiki Education?"
+      primary_reason: "What is the primary reason you decided to run a Wikipedia assignment?"
       why_are_you_here: "What would you like to do?"
 
   article_finder:
@@ -2422,6 +2655,8 @@ en:
 
   question_groups:
     edit_question_group: "Edit Question Group"
+    none: No Question Groups.
+    create_one: Create One
 
   form_search:
     search: "Search"
@@ -2448,6 +2683,18 @@ en:
     my_last_sync: "Last sync"
     no_grades_yet: "No synced progress yet"
     not_yet_linked: "Your account hasn't been linked to Canvas for this course."
+
+  lti_integrations:
+    title: "LTI integrations"
+    course: "Course"
+    instructor: "Instructor"
+    lms_course: "Canvas course"
+    lms_instance: "Canvas instance"
+    lti_version: "LTI version"
+    installed: "Installed"
+    connected_students: "Connected students"
+    roster: "Canvas roster"
+    not_applicable: "—"
 
   lti:
     beta_feedback:

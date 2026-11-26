@@ -19,7 +19,9 @@ describe 'Detailed course overview stats', type: :feature, js: true do
         },
         'en.wikipedia.org-namespace-0': {
           'new_count' => 16,
-          'edited_count' => 103
+          'edited_count' => 103,
+          'reference_count' => 12,
+          'view_count' => 340
         }
     })
 
@@ -43,9 +45,8 @@ describe 'Detailed course overview stats', type: :feature, js: true do
     # Clicking other tabs renders the respective stats data
     page.find('.tab', text: 'www.wikidata.org').click
     expect(page.find('.tab.active')).to have_content('www.wikidata.org')
-    expect(page.find('.content-container .title'))
-      .not_to have_content('en.wikibooks.org - Cookbook')
-    expect(page.find('.content-container .title')).to have_content('www.wikidata.org')
+    expect(page).to have_no_css('.content-container .title', text: 'en.wikibooks.org - Cookbook')
+    expect(page).to have_css('.wikidata-stats-toggle')
     expect(page.find('.content-container')).to have_content("Claims\n35")
 
     page.find('.tab', text: 'en.wikipedia.org - Mainspace').click
@@ -54,5 +55,7 @@ describe 'Detailed course overview stats', type: :feature, js: true do
       .not_to have_content('en.wikibooks.org - Cookbook')
     expect(page.find('.content-container .title')).to have_content('en.wikipedia.org - Mainspace')
     expect(page.find('.content-container')).to have_content("16\nArticles Created")
+    expect(page.find('.content-container')).to have_content("12\nReferences Added")
+    expect(page.find('.content-container')).to have_content("340\nArticle Views")
   end
 end
