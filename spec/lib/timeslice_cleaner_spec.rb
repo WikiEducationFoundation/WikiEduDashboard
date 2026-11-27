@@ -148,17 +148,54 @@ describe TimesliceCleaner do
       expect(CourseUserWikiTimeslice.where(course:)).to be_empty
     end
 
-    it 'keeps only the ACT and ACUWT records of deleted articles' do
+    it 'keeps only the ACT records of deleted articles' do
       expect(ArticleCourseTimeslice.where(course:).pluck(:article_id))
         .to eq([deleted_article.id])
-      expect(ArticleCourseUserWikiTimeslice.where(course:).pluck(:article_id))
-        .to eq([deleted_article.id])
+      expect(ArticleCourseUserWikiTimeslice.where(course:)).to be_empty
     end
 
     it 'leaves other courses alone' do
       expect(CourseWikiTimeslice.where(course: other_course).count).to eq(1)
       expect(ArticleCourseTimeslice.where(course: other_course).count).to eq(2)
       expect(ArticleCourseUserWikiTimeslice.where(course: other_course).count).to eq(2)
+    end
+
+    context 'when the course uses ACUWT' do
+      let(:acuwt_course) do
+        create(:course, slug: 'Acuwt/Course_(Term)', flags: { use_acuwt: true })
+      end
+
+      before do
+        [article1, deleted_article].each do |article|
+          create(:article_course_user_wiki_timeslice, course: acuwt_course, wiki: enwiki,
+                 article:, user_id: 1)
+        end
+        create(:article_course_timeslice, course: acuwt_course, article: deleted_article)
+        described_class.new(acuwt_course).delete_timeslices_for_purge
+      end
+
+      it 'keeps only the ACUWT records of deleted articles' do
+        expect(ArticleCourseUserWikiTimeslice.where(course: acuwt_course).pluck(:article_id))
+          .to eq([deleted_article.id])
+        expect(ArticleCourseTimeslice.where(course: acuwt_course)).to be_empty
+      end
+    end
+
+    context 'when the course uses ACUWT and has no ACT records' do
+      let(:acuwt_course) do
+        create(:course, slug: 'Acuwt/Course_(Term)', flags: { use_acuwt: true })
+      end
+
+      before do
+        create(:article_course_user_wiki_timeslice, course: acuwt_course, wiki: enwiki,
+               article: deleted_article, user_id: 1)
+        described_class.new(acuwt_course).delete_timeslices_for_purge
+      end
+
+      it 'still finds the deleted articles through ACUWT' do
+        expect(ArticleCourseUserWikiTimeslice.where(course: acuwt_course).pluck(:article_id))
+          .to eq([deleted_article.id])
+      end
     end
   end
 

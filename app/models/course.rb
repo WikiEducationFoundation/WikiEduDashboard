@@ -408,10 +408,12 @@ class Course < ApplicationRecord
       assigned_article_page_ids(wiki).include?(mw_page_id)
   end
 
-  # Returns article course timeslices for scoped articles only.
+  # Returns the article timeslices for scoped articles only: ACUWT records for ACUWT
+  # courses, ACT records otherwise.
   def scoped_article_timeslices
-    return article_course_timeslices unless only_scoped_articles_course?
-    article_course_timeslices.where(article_id: scoped_article_ids)
+    timeslices = use_acuwt? ? article_course_user_wiki_timeslices : article_course_timeslices
+    return timeslices unless only_scoped_articles_course?
+    timeslices.where(article_id: scoped_article_ids)
   end
 
   # A Set rather than a uniq'd Array because scoped_article? looks a title up once per
