@@ -35,19 +35,24 @@ class CourseArticlesCsvBuilder
   # rubocop:disable Metrics/AbcSize
   def set_articles_edited
     @articles_edited = {}
-    @course.scoped_article_timeslices.includes(article: :wiki).find_each do |act|
-      next unless valid_timeslice(act)
+    @course.scoped_article_timeslices.includes(article: :wiki).find_each do |timeslice|
+      next unless valid_timeslice(timeslice)
 
-      article_edits = @articles_edited[act.article_id] || new_article_entry(act)
-      article_edits[:characters] += act.character_sum
-      article_edits[:revisions] += act.revision_count
-      article_edits[:references] += act.references_count
-      article_edits[:new_article] = true if act.new_article
-      article_edits[:usernames] += act.user_ids
-      @articles_edited[act.article_id] = article_edits
+      article_edits = @articles_edited[timeslice.article_id] || new_article_entry(timeslice)
+      article_edits[:characters] += timeslice.character_sum
+      article_edits[:revisions] += timeslice.revision_count
+      article_edits[:references] += timeslice.references_count
+      article_edits[:new_article] = true if timeslice.new_article
+      article_edits[:usernames] += timeslice_user_ids(timeslice)
+      @articles_edited[timeslice.article_id] = article_edits
     end
   end
   # rubocop:enable Metrics/AbcSize
+
+  # ACUWT records have one user each, ACT records a list of them.
+  def timeslice_user_ids(timeslice)
+    @course.use_acuwt? ? [timeslice.user_id] : timeslice.user_ids
+  end
 
   # Finalized courses keep timeslices only for deleted articles (which have no
   # articles_courses records), so the rows of the other articles come from
@@ -115,10 +120,11 @@ class CourseArticlesCsvBuilder
   end
   # rubocop:enable Metrics/AbcSize
 
-  # If the Article record is missing or the ACT is empty or it's untracked
-  # then we don't want to take that ACT into account for the report.
-  def valid_timeslice(act)
-    act.article && act.revision_count.positive? && act.tracked && reported_namespace?(act.article)
+  # If the Article record is missing or the timeslice is empty or it's untracked
+  # then we don't want to take that timeslice into account for the report.
+  def valid_timeslice(timeslice)
+    timeslice.article && timeslice.revision_count.positive? && timeslice.tracked &&
+      reported_namespace?(timeslice.article)
   end
 
   # Finalized courses only report articles in tracked namespaces, as their other rows come
