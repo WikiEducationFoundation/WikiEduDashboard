@@ -260,6 +260,8 @@ class CoursesController < ApplicationController
   def needs_update
     @course = find_course_by_slug(params[:id])
     require_update_permission
+    # A full update rebuilds the course's timeslices, so it also moves legacy courses to ACUWT.
+    @course.flags[:use_acuwt] = true
     @course.update(needs_update: true)
     render json: { result: I18n.t('courses.creator.update_scheduled') },
            status: :ok

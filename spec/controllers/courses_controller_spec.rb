@@ -960,10 +960,17 @@ describe CoursesController, type: :request do
       expect(course.reload.needs_update).to eq(true)
     end
 
+    it 'also sets the use_acuwt flag' do
+      login_as student
+      put path, params: { id: course.slug }
+      expect(course.reload.use_acuwt?).to eq(true)
+    end
+
     it 'refuses a logged-out visitor' do
       put path, params: { id: course.slug }
       expect(response.status).to eq(401)
       expect(course.reload.needs_update).to eq(false)
+      expect(course.use_acuwt?).to eq(false)
     end
 
     it 'refuses a signed-in user who is not in the course' do
