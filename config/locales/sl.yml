@@ -133,6 +133,8 @@ sl:
     email:
       view_report: Ogled poročila
     feedback:
+      heading: Iskanje povratnih informacij
+      accurate_question: je ta ugotovitev točna?
       accurate_options:
         "yes": Da
         partly: Delno
@@ -145,7 +147,10 @@ sl:
       comment: Komentar
       save: Shrani
       saved: Shranjeno
+      responses: Odgovori
       finding: Iskanje
+      severity: Resnost
+      user: Uporabnik
   article_statuses:
     not_yet_started: Prvi koraki
     in_progress: Delo v peskovniku
@@ -610,6 +615,7 @@ sl:
   metrics:
     active_editors: Aktivni urejevalci
     edits: Urejanja
+    editors_doc: Število edinstvenih vpisanih urejevalcev
     last_update: Zadnja posodobitev statistike
     last_articles_update: Zadnja posodobitev članka
     are_trained: je posodobljenih z izobraževanjem
@@ -629,6 +635,8 @@ sl:
     references_doc: Neto število oznak sklicev in skrajšanih predlog sprotnih opomb,
       ki so bile dodane/odstranjene v glavnem imenskem prostoru (kar lahko vključuje
       več sklicev na isti vir). Podatki izvirajo iz API-ja Toolforge za števec sklicev.
+    references_doc_wikidata: Število sklicev, dodanih predmetom, zmanjšano za število
+      odstranjenih sklicev.
     wikidata_stats_info: Število tega, kar je opravilo vsako urejanje. Ustvarjeno
       vključuje predmete, ki so bili pozneje izbrisani, od dodanih sklicev pa niso
       odšteti odstranjeni sklici.

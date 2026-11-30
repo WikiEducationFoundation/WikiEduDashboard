@@ -190,6 +190,17 @@ se:
   training_status:
     continue: Joatkke
     view: Čájet
+  news:
+    post_confirmation:
+      confirmation: Nanne
+    delete_confirmation:
+      confirmation: Nanne
+    options:
+      news_content:
+        confirm_delete: Nanne
   notes:
     save_note: Ruõkk
+  lti:
+    beta_feedback:
+      link: Atte máhcahaga
 ...

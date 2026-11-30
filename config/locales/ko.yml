@@ -306,10 +306,8 @@ ko:
     tools: 평가 도구
     view: 문서 보기
     view_all: 모두 보기
-    view_doc: |-
-      문서가 처음 편집된 이후 최근까지의 대략적인 조회수를 보여줍니다.
-
-      페이지뷰 도구를 통해 정확한 조회수를 확인할 수 있습니다.
+    view_doc: 첫 학생이 처음 편집한 시점부터 오늘까지의 예상 조회수입니다. 정확한 문서 조회수 데이터는 pageviews.toolforge.org에서
+      확인하세요.
     view_on_wiki: 위키에서 보기
     views_added: '%{title}에 대한 새로운 조회수가 %{count}회 추가됨'
     article_size: 문서 크기
@@ -353,10 +351,8 @@ ko:
     search: 위키데이터에서 항목 검색
     tracked_doc: 추적된 항복만 이 프로그램에 통계에 기여합니다. 문서가 추적되지 않음으로 표시되면 다음 데이터 업데이트 중에 통계에서
       제거됩니다.
-    view_doc: |-
-      항목이 처음 편집된 이후 최근까지의 대략적인 조회수를 보여줍니다.
-
-      페이지뷰 도구를 통해 정확한 조회수를 확인할 수 있습니다.
+    view_doc: 첫 학생이 처음 편집한 시점부터 오늘까지의 예상 조회수입니다. 정확한 문서 조회수 데이터는 pageviews.toolforge.org에서
+      확인하세요.
     title_example: 항목 제목
   articles_wikidata:
     articles_short: 항목
@@ -505,7 +501,7 @@ ko:
     data_editor_usernames: 편집자 사용자 이름
     data_editor_usernames_info: 편집자 사용자 이름 목록 (한 줄에 하나씩)
     data_wikidata: 위키데이터 통계
-    data_wikidata_info: 편집 요약에 기반을 둔 위키데이터 활동의 자세한 내용입니다
+    data_wikidata_info: 위키데이터 활동의 상세 분석
     default_course_type: 기본 과정 유형
     default_passcode: 기본 비밀번호
     default_passcode_explanation: '기본적으로 이 캠페인의 새 프로그램은 다음과 같은 기능을 갖추어야 합니다:'
@@ -736,7 +732,7 @@ ko:
     data_revisions: 수정내역 데이터
     data_uploads_info: 위키미디어 공용 업로드 데이터는 각 미디어 파일의 이름과 사용 횟수를 표시합니다.
     data_wikidata: 위키데이터 통계
-    data_wikidata_info: 편집 요약을 기준으로 한 위키데이터 활동의 상세 분석
+    data_wikidata_info: 위키데이터 활동의 상세 분석
     dates_too_long: 최대 길이는 1년입니다.
     delete_course: 과정 삭제
     delete_suggestion: 삭제
@@ -939,7 +935,7 @@ ko:
     user_suggestions_prompt: 문서 편집자를 위한 제안 사항
     view_other: 다른 캠페인 보기
     view: 과정 보기
-    view_doc: 등록된 편집자가 각 문서를 처음 편집한 이후 편집한 문서의 예상 조회 수
+    view_doc: 각 문서에 대한 최초 추적된 편집일 이후 편집된 문서의 예상 조회 수
     view_page: 과정 문서 보기
     view_wiki: 위키백과에서 보기
     volunteer:
@@ -1147,7 +1143,7 @@ ko:
       content: 문서를 할당하거나 할당된 문서를 확인하기
       content_wikidata: 항목 과제를 할당하고 보기 위해
   metrics:
-    editors_doc: 해당 과목에서 문서을 편집한 고유 사용자 수입니다.
+    editors_doc: 등록된 고유 편집자 수
     program_date_doc: 프로그램의 날짜입니다.
     label: 과목 활동
     last_update: 최근 통계 업데이트
@@ -1195,10 +1191,9 @@ ko:
       오류가 발생했습니다.
     revisions: 최신 편집
     references_count: 각주 추가됨
-    references_doc: 문서에 추가된 각주 태그와 단축된 각주 틀의 수이며, 같은 출처를 여러 번 인용한 것을 포함합니다. 이 데이터는
-      각주를 세는 툴포지 API에 따라 제공됩니다.
-    references_doc_wikidata: 이것은 항목에 추가된 각주 태그의 수이며, 같은 출처를 여러 번 인용한 것을 포함합니다. 이 데이터는
-      ORES 품질 모델에 따라 제공되며 일부 언어에서만 지원됩니다.
+    references_doc: 일반 이름공간에 추가/삭제된 각주 태그 및 축약 각주 틀의 순 개수(동일 출처에 대한 여러 각주 포함 가능)입니다.
+      이 데이터는 Toolforge의 각주 카운터 API에서 가져온 것입니다.
+    references_doc_wikidata: 항목에 추가된 각주 수에서 제거된 각주 수를 뺀 값입니다.
     replag_info: 대시보드는 WMF 클라우드 레플리카 데이터베이스에서 편집 데이터를 가져옵니다. 때때로 복제 지연(replag)으로 인해
       이러한 데이터베이스에 최근 편집 내용이 누락될 수 있습니다. 이러한 경우 누락된 편집 내용은 나중에 표시됩니다.
     replag_link: replag 확인
@@ -1670,7 +1665,7 @@ ko:
     uploaded_by: 올린이
     uploaded_on: 올린 곳
     usage_count: 사용량 값
-    usage_doc: 이 그림이 표시되는 위키백과 문서의 수입니다.
+    usage_doc: 이 파일을 사용하는 위키미디어 프로젝트의 일반 이름공간 문서 수
     usage_count_gallery_tile: '%{count}개 문서에 사용됨'
     usages: 사용
     gallery_view: 갤러리 보기
