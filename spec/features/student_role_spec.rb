@@ -283,6 +283,7 @@ describe 'Student users', type: :feature, js: true do
       # Claiming an available article syncs the talk page and course page.
       stub_oauth_edit
       stub_raw_action
+      stub_current_page_content
       create(:courses_user,
              course:,
              user:,
