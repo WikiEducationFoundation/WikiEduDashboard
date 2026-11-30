@@ -58,7 +58,9 @@ describe CoursesController, type: :request do
     before do
       stub_const('CoursesController::DEFAULT_ARTICLES_LIMIT', 2)
       stub_const('CoursesController::MAX_ARTICLES_LIMIT', 3)
-      create_list(:article, 4).each do |article|
+      # Added to the course in reverse, so that articles_courses.id order is the
+      # opposite of article id order and the specs can tell the two apart.
+      create_list(:article, 4).reverse_each do |article|
         create(:articles_course, course_id: course.id, article_id: article.id)
       end
     end
@@ -93,41 +95,45 @@ describe CoursesController, type: :request do
       JSON.parse(response.body)['course']['articles']
     end
 
-    it 'returns articles in a stable order' do
-      ids = articles_page(limit: 3).pluck('articles_course_id')
-      expect(ids).to eq(ids.sort)
+    it 'returns articles in article id order' do
+      ids = articles_page(limit: 3).pluck('id')
+      expect(ids).to eq(course.articles.order(:id).limit(3).pluck(:id))
     end
 
-    it 'returns the next page after a given id, without overlap' do
+    it 'returns the next page after a given article id, without overlap' do
       first_page = articles_page(limit: 2)
-      second_page = articles_page(limit: 2, after_id: first_page.last['articles_course_id'])
+      second_page = articles_page(limit: 2, after_article_id: first_page.last['id'])
 
       expect(second_page.length).to eq(2)
-      expect(first_page.pluck('articles_course_id') & second_page.pluck('articles_course_id'))
-        .to be_empty
+      expect(first_page.pluck('id') & second_page.pluck('id')).to be_empty
     end
 
     it 'covers every article across all pages' do
       seen = []
-      after_id = nil
+      after_article_id = nil
       10.times do
-        page = articles_page({ limit: 2, after_id: }.compact)
+        page = articles_page({ limit: 2, after_article_id: }.compact)
         break if page.empty?
-        seen += page.pluck('articles_course_id')
-        after_id = page.last['articles_course_id']
+        seen += page.pluck('id')
+        after_article_id = page.last['id']
       end
 
-      expect(seen).to eq(course.articles_courses.order(:id).pluck(:id))
+      expect(seen).to eq(course.articles.order(:id).pluck(:id))
     end
 
     it 'returns an empty page after the last article' do
-      last_id = course.articles_courses.maximum(:id)
-      expect(articles_page(after_id: last_id)).to be_empty
+      last_id = course.articles.maximum(:id)
+      expect(articles_page(after_article_id: last_id)).to be_empty
     end
 
-    it 'ignores an after_id that is not a positive number' do
-      expect(articles_page(after_id: 'abc').length).to eq(2)
-      expect(articles_page(after_id: -5).length).to eq(2)
+    it 'ignores an after_article_id that is not a positive number' do
+      expect(articles_page(after_article_id: 'abc').length).to eq(2)
+      expect(articles_page(after_article_id: -5).length).to eq(2)
+    end
+
+    it 'returns the first page for the old after_id cursor' do
+      first_page = articles_page
+      expect(articles_page(after_id: course.articles_courses.maximum(:id))).to eq(first_page)
     end
   end
 

@@ -8,8 +8,8 @@ import { DONE_REFRESHING_DATA } from '../constants';
 // than that at once is what used to make large courses hit the article cap.
 const ARTICLES_PAGE_SIZE = 500;
 
-const fetchArticlesPage = (courseId, pageSize, afterId) => {
-  const afterParam = afterId ? `&after_id=${afterId}` : '';
+const fetchArticlesPage = (courseId, pageSize, afterArticleId) => {
+  const afterParam = afterArticleId ? `&after_article_id=${afterArticleId}` : '';
   return request(`/courses/${courseId}/articles.json?limit=${pageSize}${afterParam}`)
     .then((res) => {
       if (res.ok && res.status === 200) {
@@ -23,15 +23,15 @@ const fetchArticlesPage = (courseId, pageSize, afterId) => {
     });
 };
 
-// Loads up to `limit` articles one page at a time, using the articles_course_id
+// Loads up to `limit` articles one page at a time, using the article id
 // of the last article received as the cursor for the next page.
 const fetchArticlesPromise = async (courseId, limit) => {
   let articles = [];
   let response = { course: {} };
   while (articles.length < limit) {
     const pageSize = Math.min(ARTICLES_PAGE_SIZE, limit - articles.length);
-    const afterId = articles.length ? articles[articles.length - 1].articles_course_id : null;
-    const pageResponse = await fetchArticlesPage(courseId, pageSize, afterId);
+    const afterArticleId = articles.length ? articles[articles.length - 1].id : null;
+    const pageResponse = await fetchArticlesPage(courseId, pageSize, afterArticleId);
     const page = pageResponse?.course?.articles;
     // A failed request resolves to the error, which the caller already handles.
     if (!page) { return pageResponse; }
@@ -70,13 +70,13 @@ export const fetchArticles = (courseId, limit, refresh = false) => {
 };
 
 // Loads the next page of articles after the ones already loaded. The cursor is
-// the highest articles_course_id loaded, not the last row of the list, because
+// the highest article id loaded, not the last row of the list, because
 // the user can sort the list in any order.
 export const fetchMoreArticles = (courseId) => {
   return (dispatch, getState) => {
     const loaded = getState().articles.articles;
-    const afterId = loaded.reduce((max, article) => Math.max(max, article.articles_course_id || 0), 0);
-    return fetchArticlesPage(courseId, ARTICLES_PAGE_SIZE, afterId)
+    const afterArticleId = loaded.reduce((max, article) => Math.max(max, article.id || 0), 0);
+    return fetchArticlesPage(courseId, ARTICLES_PAGE_SIZE, afterArticleId)
       .then((resp) => {
         const page = resp?.course?.articles;
         if (!page) { throw resp; }

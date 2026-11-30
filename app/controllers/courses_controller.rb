@@ -118,7 +118,7 @@ class CoursesController < ApplicationController
   def articles
     set_course
     set_limit
-    set_after_id
+    set_after_article_id
   end
 
   def users
@@ -589,11 +589,14 @@ class CoursesController < ApplicationController
     @limit = [limit, MAX_ARTICLES_LIMIT].min
   end
 
-  # Cursor for paging through articles.json: only articles_courses with an id
-  # greater than this are returned. A missing or invalid value means the first page.
-  def set_after_id
-    after_id = params[:after_id].to_i
-    @after_id = after_id if after_id.positive?
+  # Cursor for paging through articles.json: only articles with an id greater
+  # than this are returned. A missing or invalid value means the first page.
+  # This replaced an after_id cursor on articles_courses.id; the new name means a
+  # client still sending that old cursor gets the first page again instead of
+  # skipping articles.
+  def set_after_article_id
+    after_article_id = params[:after_article_id].to_i
+    @after_article_id = after_article_id if after_article_id.positive?
   end
 
   # If the user could make an edit to the course, this verifies that
