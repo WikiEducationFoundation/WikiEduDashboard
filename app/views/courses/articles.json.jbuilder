@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 json.course do
-  articles_courses = @course.articles_courses.includes(article: :wiki).order(:id)
-  # Always apply the cursor (0 for the first page): it keeps the query on the course index.
-  articles_courses = articles_courses.where('articles_courses.id > ?', @after_id || 0)
+  # Page by article_id so the query walks the unique (course_id, article_id) index
+  # and stops at the limit. Ordering by articles_courses.id instead made MariaDB
+  # scan the primary key across every course, which took seconds on large courses.
+  articles_courses = @course.articles_courses.includes(article: :wiki).order(:article_id)
+  articles_courses = articles_courses.where('articles_courses.article_id > ?',
+                                            @after_article_id || 0)
   json.articles articles_courses.limit(@limit) do |ac|
     article = ac.article
     json.articles_course_id ac.id
