@@ -85,7 +85,8 @@ class ScoreAiDetectionSample
     log "#{detector.key}: unit #{unit.id} max #{parser.max_ai_likelihood&.round(4).inspect}"
   rescue *AiDetector.model_mismatch_errors
     raise
-  rescue *AiDetector.recoverable_errors => e
+  # A result too large for the details column fails that text, not the whole run.
+  rescue *AiDetector.recoverable_errors, ActiveRecord::ValueTooLong => e
     record_failure(detector, unit, stats, e)
   end
 

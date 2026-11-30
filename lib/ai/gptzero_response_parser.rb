@@ -14,6 +14,8 @@ require_dependency "#{Rails.root}/lib/ai/detector_summary"
 #                              { human, ai, paraphrased }, highlight_sentence_for_ai }]
 #   paragraphs                 [{ start_sentence_index, num_sentences, completely_generated_prob }]
 #   inputText                  the submitted text
+# Stored responses replace sentences and paragraphs with sentence_scores and
+# paragraph_scores (see #clean_result).
 # GPTZero scores sentences, which appear here as windows. class_probabilities are
 # probabilities of each class, not shares of the text, so the summary's fraction_*
 # fields stay empty.
@@ -23,6 +25,12 @@ class GptzeroResponseParser
   # Verdicts in the spelling the rest of the comparison uses. Classes GPTZero
   # adds later pass through unchanged, so they still count as detections.
   LABELS = { 'human' => 'Human', 'mixed' => 'Mixed', 'ai' => 'AI' }.freeze
+  # Enough to keep near-zero scores on human texts in order, as thresholds at a low
+  # false-positive rate need.
+  SIGNIFICANT_DIGITS = 6
+  # Thresholds that are the same for every response, a copy of class_probabilities,
+  # and an empty object.
+  CONSTANT_FIELDS = %w[confidence_thresholds_raw confidence_scores_raw writing_stats].freeze
 
   def initialize(version, response)
     @version = version
@@ -62,33 +70,63 @@ class GptzeroResponseParser
     window_scores.sum.fdiv(window_scores.count)
   end
 
-  def sentences
-    Array(document['sentences'])
+  # Per-sentence scores as parallel arrays. A live response lists sentences; a
+  # stored one keeps only these arrays (see #clean_result).
+  def sentence_scores
+    @sentence_scores ||= document['sentence_scores'] || compact_sentences(document)
   end
 
   def window_scores
-    sentences.map { |sentence| sentence['generated_prob'] }
+    sentence_scores['generated_prob']
   end
 
   # Probability per sentence that it is AI text passed through a paraphraser or
   # humanizer, GPTZero's nearest equivalent to Pangram's humanizer score.
   def paraphrased_scores
-    sentences.filter_map { |sentence| sentence.dig('class_probabilities', 'paraphrased') }
+    sentence_scores['paraphrased'].compact
   end
 
-  # Deletes text fields from the response to avoid storing them in the db.
+  # Removes the submitted text, sentence texts and constant or duplicate fields
+  # before storage, and stores sentence and paragraph scores as parallel arrays
+  # rounded to SIGNIFICANT_DIGITS. A full response takes about 490 bytes per
+  # sentence, which overflows the 64 KB details column at about 2,800 words.
   # Does not modify the original response.
   def clean_result
     result = @response.deep_dup
     result['documents'] = result['documents'].map do |doc|
-      doc.except('inputText').merge('sentences' => Array(doc['sentences']).map do |sentence|
-        sentence.except('sentence')
-      end)
+      doc.except('inputText', 'sentences', 'paragraphs', *CONSTANT_FIELDS)
+         .merge('sentence_scores' => doc['sentence_scores'] || compact_sentences(doc),
+                'paragraph_scores' => doc['paragraph_scores'] || compact_paragraphs(doc))
     end
     result
   end
 
   private
+
+  def compact_sentences(doc)
+    sentences = Array(doc['sentences'])
+    { 'generated_prob' => sentences.map { |sentence| significant(sentence['generated_prob']) },
+      'paraphrased' => sentences.map do |sentence|
+        significant(sentence.dig('class_probabilities', 'paraphrased'))
+      end,
+      'highlight_sentence_for_ai' => sentences.pluck('highlight_sentence_for_ai') }
+  end
+
+  # Paragraphs as consecutive runs of sentences: start_sentence_index is the
+  # running total of num_sentences, so only the counts are kept.
+  def compact_paragraphs(doc)
+    paragraphs = Array(doc['paragraphs'])
+    { 'num_sentences' => paragraphs.pluck('num_sentences'),
+      'completely_generated_prob' => paragraphs.map do |paragraph|
+        significant(paragraph['completely_generated_prob'])
+      end }
+  end
+
+  def significant(value)
+    return value unless value.is_a?(Float) && value.nonzero?
+
+    value.round(SIGNIFICANT_DIGITS - 1 - Math.log10(value.abs).floor)
+  end
 
   def summary_values
     { 'check_type' => @version, 'vendor' => 'gptzero', 'model_version' => model_version,
