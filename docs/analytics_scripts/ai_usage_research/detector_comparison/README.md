@@ -48,17 +48,23 @@ one credit per 100 words per check for both 5.0 models through the API (observed
 2026-11-17; their pricing page lists 5.0 Max at ten times that, but the 2026-11 core run
 billed Max the same as 5.0). ParaTrace bills one credit per started 512 tokens of each
 text (about 400 words by its docs, about 365 on our texts), at least one per text; the
-dry run estimates 1.4 tokens per word, as measured on 20 core texts. Always dry-run first.
+dry run estimates 1.4 tokens per word, as measured on 20 core texts. GPTZero bills one
+credit per word, counted as `word_count` counts them (14,065 credits for 14,063 words on 20
+core texts); our sponsored plan has 20 million. Always dry-run first.
 
 Detectors offered for comparison scoring are `AiDetector.keys`: Pangram 4.1, Originality
 5.0 and Originality 5.0 Max (since 2026-11), and ParaTrace v10 (`ParaTrace v10`, pinned to
-detector version `v10-ft-g`, strict operating point; since 2026-11-18). Retired detectors keep their stored rows:
+detector version `v10-ft-g`, strict operating point; since 2026-11-18), and GPTZero
+(`GPTZero 5.0b`, pinned to model `2026-11-04-base`, which the API reports as `neatVersion` 5.0b; since
+2026-11-30). GPTZero scores any text it detects as non-English with its multilingual model,
+whatever version is requested; the client fails that text (`GptzeroApi::LanguageRerouted`)
+rather than storing a multilingual result or stopping the run. Retired detectors keep their stored rows:
 Pangram 3 (API shut down 2026-09-30); comparison rows under `Pangram 4`, all scored as
 4.0 before Pangram moved `pangram-4` to 4.1 on 2026-10-19 (to be relabelled `Pangram 4.0`
 when the comparison page shows 4.0 and 4.1 side by side); and Originality's classic
 models and AI Allowance 15/40 (replaced by 5.0). `Pangram 4.1` refuses results from any other
 version, and scoring stops when Pangram or Originality answers with a different model
-than the key names (ParaTrace too). Production alerting keeps the `Pangram 4` key, which follows
+than the key names (ParaTrace and GPTZero too). Production alerting keeps the `Pangram 4` key, which follows
 whatever version Pangram serves (`details['version']` records it).
 
 ## 1. Build a sample
@@ -175,7 +181,7 @@ saying why in `status['message']`, when:
 - ten calls in a row fail, or 50 calls of one detector fail;
 - a vendor's credits spent since this start pass its cap. `max_credits` is one number
   for every vendor that bills credits, or a hash naming each one, such as
-  `max_credits: { originality: 40_000, paratrace: 900 }`;
+  `max_credits: { originality: 40_000, paratrace: 900, gptzero: 3_000_000 }`;
 - a credit-billed detector's first ten texts cost more than twice the estimate (added
   for 5.0 Max, whose listed price was ten times 5.0's).
 

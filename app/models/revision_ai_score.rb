@@ -54,6 +54,7 @@ class RevisionAiScore < ApplicationRecord
   ORIGINALITY_5_KEY = 'Originality 5.0'
   ORIGINALITY_5_MAX_KEY = 'Originality 5.0 Max'
   PARATRACE_V10_KEY = 'ParaTrace v10' # Refuses any detector version but v10-ft-g
+  GPTZERO_5_0B_KEY = 'GPTZero 5.0b' # Refuses any model but 2026-11-04-base (5.0b)
 
   # check_origin values
   COURSE_UPDATE_ORIGIN = 'course_update' # Production checks that can generate alerts
