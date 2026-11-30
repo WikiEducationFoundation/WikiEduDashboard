@@ -39,7 +39,7 @@ describe 'Course privacy mode screenshots', type: :feature, js: true,
   end
 
   it 'captures the privacy-mode checkbox and the resulting course page' do
-    click_link 'Create Course'
+    visit course_creator_path(privacy_mode: true)
     expect(page).to have_content 'Create a New Course'
     find('#course_title').set('Introduction to Biology')
     find('#course_school').set('State University')

@@ -128,6 +128,12 @@ const CourseCreator = createReactClass({
     }
   },
 
+  // Privacy mode is not offered by default. Wiki Ed staff share a creator link
+  // with ?privacy_mode to the instructors who want it.
+  privacyModeParam() {
+    return new URLSearchParams(window.location?.search).has('privacy_mode');
+  },
+
   saveCourse() {
     this.props.activateValidations();
     if (this.props.isValid && this.dateTimesAreValid()) {
@@ -507,6 +513,7 @@ const CourseCreator = createReactClass({
               previousWikiEd={this.hideCourseForm}
               tempCourseId={this.state.tempCourseId}
               firstErrorMessage={this.props.firstErrorMessage}
+              offerPrivacyMode={this.privacyModeParam()}
             />
             <CourseDates
               courseDateClass={courseDates}

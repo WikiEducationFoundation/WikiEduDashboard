@@ -169,9 +169,10 @@ const CourseForm = (props) => {
   // instructor identity become admin-only. The server replaces the submitted
   // title and school with obfuscated stand-ins, and the URL preview shows those
   // instead. Wiki Ed only: the P&E Dashboard has no admin workflow for the real
-  // values, and the stand-ins are English.
+  // values, and the stand-ins are English. Only offered when the creator was
+  // opened with ?privacy_mode (see CourseCreator#privacyModeParam).
   let confidentialCheckbox;
-  if (Features.wikiEd) {
+  if (Features.wikiEd && props.offerPrivacyMode) {
     confidentialCheckbox = (
       <CourseCheckbox
         checkboxFor="confidential"
