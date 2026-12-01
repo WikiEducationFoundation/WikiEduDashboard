@@ -27,9 +27,15 @@ class Replica # rubocop:disable Metrics/ClassLength
   # Given a list of users and a start and end date, return a nicely formatted
   # hash of page_ids and revisions made by those users between those dates.
   def get_revisions(users, rev_start, rev_end)
+    @wiki_skipped = false
     raw = get_revisions_raw(users, rev_start, rev_end)
     @data = {}
-    return @data unless raw.is_a?(Enumerable)
+    return @data if @wiki_skipped # see skip_replica_failure
+
+    # Raise so a failed fetch isn't recorded as an empty timeslice.
+    unless raw.is_a?(Enumerable)
+      raise RequestFailedError.new(nil, 'Replica revisions.php request failed after retries')
+    end
     raw.each { |revision| extract_revision_data(revision) }
 
     @data
@@ -125,7 +131,10 @@ class Replica # rubocop:disable Metrics/ClassLength
   rescue StandardError => e
     tries -= 1
     retry if back_off_if_rate_limited(e, tries)
-    sleep 2 && retry unless tries.zero?
+    unless tries.zero?
+      sleep 2
+      retry
+    end
     report_failure(e, { endpoint:, query:, language: @wiki.language, project: @wiki.project })
   end
 
@@ -172,7 +181,10 @@ class Replica # rubocop:disable Metrics/ClassLength
   rescue StandardError => e
     tries -= 1
     retry if back_off_if_rate_limited(e, tries)
-    sleep 2 && retry unless tries.zero?
+    unless tries.zero?
+      sleep 2
+      retry
+    end
     report_failure(e, post_error_extra(data, response))
   end
 
@@ -222,6 +234,7 @@ class Replica # rubocop:disable Metrics/ClassLength
       "Replica #{endpoint} cannot reach #{@wiki.language}.#{@wiki.project}: " \
       "#{parsed['error']} — skipping this wiki for this update cycle"
     )
+    @wiki_skipped = true
     nil
   end
 
@@ -325,13 +338,14 @@ class Replica # rubocop:disable Metrics/ClassLength
   end
 
   # Replica failures that should stop a course update. Callers rescue this base
-  # class; currently only RateLimitedError is raised.
+  # class. Raised as-is when revisions can't be fetched after retries (with no
+  # response), and as RateLimitedError on a 429.
   class RequestFailedError < StandardError
     attr_reader :status, :response_body
 
-    def initialize(response, message = nil)
-      @status = response.code.to_i
-      @response_body = response.body
+    def initialize(response = nil, message = nil)
+      @status = response&.code&.to_i
+      @response_body = response&.body
       super(message || "Replica request failed (HTTP #{@status})")
     end
 

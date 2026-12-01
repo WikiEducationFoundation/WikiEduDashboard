@@ -80,6 +80,10 @@ describe UpdateTimeslicesCourseUser do
       expect(course.articles.count).to eq(2)
       expect(course.articles_courses.count).to eq(2)
 
+      # The run also fetches revisions for user2, who joined after the last
+      # update. Keep that out of this example: they have none.
+      stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
+        .to_return(status: 200, body: '{ "success": true, "data": [] }')
       described_class.new(course).run
       # There is one user, one article and one wiki
       expect(course.course_wiki_timeslices.count).to eq(7)

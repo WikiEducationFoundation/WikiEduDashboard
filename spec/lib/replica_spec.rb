@@ -260,25 +260,29 @@ describe Replica do
     let(:rev_end) { 2014_12_31_003430 }
     let(:subject) { described_class.new(en_wiki).get_revisions(all_users, rev_start, rev_end) }
 
-    it 'handles timeout errors' do
+    before { allow_any_instance_of(described_class).to receive(:sleep) }
+
+    # A failed fetch must raise rather than return empty, which would record the
+    # timeslice as having no revisions.
+    it 'raises after logging timeout errors' do
       stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
         .to_raise(Errno::ETIMEDOUT)
       expect_any_instance_of(described_class).to receive(:log_error).once
-      expect(subject).to be_empty
+      expect { subject }.to raise_error(Replica::RequestFailedError)
     end
 
-    it 'handles connection refused errors' do
+    it 'raises after logging connection refused errors' do
       stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
         .to_raise(Errno::ECONNREFUSED)
       expect_any_instance_of(described_class).to receive(:log_error).once
-      expect(subject).to be_empty
+      expect { subject }.to raise_error(Replica::RequestFailedError)
     end
 
-    it 'handles failed queries' do
+    it 'raises after logging failed queries' do
       stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
         .to_return(status: 200, body: '{ "success": false, "data": [] }', headers: {})
       expect_any_instance_of(described_class).to receive(:log_error).once
-      expect(subject).to be_empty
+      expect { subject }.to raise_error(Replica::RequestFailedError)
     end
 
     it 'skips a wiki whose replica DB is unreachable without reporting to Sentry' do
@@ -291,11 +295,21 @@ describe Replica do
       expect(subject).to be_empty
     end
 
-    it 'handles server errors' do
+    it 'raises after logging server errors' do
       stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
         .to_return(status: 500, body: '', headers: {})
       expect_any_instance_of(described_class).to receive(:log_error).once
-      expect(subject).to be_empty
+      expect { subject }.to raise_error(Replica::RequestFailedError)
+    end
+
+    it 'waits between retries of a server error' do
+      replica = described_class.new(en_wiki)
+      stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
+        .to_return(status: 500, body: '', headers: {})
+      allow(replica).to receive(:log_error)
+      expect(replica).to receive(:sleep).with(2).twice
+      expect { replica.get_revisions(all_users, rev_start, rev_end) }
+        .to raise_error(Replica::RequestFailedError)
     end
 
     it 'handles successful empty responses' do
@@ -446,12 +460,16 @@ describe Replica do
         allow(Sentry).to receive(:capture_exception)
       end
 
+      def fetch_with_update_service
+        described_class.new(en_wiki, update_service).get_revisions(all_users, rev_start, rev_end)
+      end
+
       it 'sends only the first identical failure in an update to Sentry, counting the rest' do
         stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
           .to_return(status: 500, body: '', headers: {})
 
         2.times do
-          described_class.new(en_wiki, update_service).get_revisions(all_users, rev_start, rev_end)
+          expect { fetch_with_update_service }.to raise_error(Replica::RequestFailedError)
         end
 
         expect(Sentry).to have_received(:capture_exception).once
@@ -466,7 +484,7 @@ describe Replica do
                      { status: 503, body: '' })
 
         2.times do
-          described_class.new(en_wiki, update_service).get_revisions(all_users, rev_start, rev_end)
+          expect { fetch_with_update_service }.to raise_error(Replica::RequestFailedError)
         end
 
         expect(Sentry).to have_received(:capture_exception).twice
@@ -476,7 +494,10 @@ describe Replica do
         stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
           .to_return(status: 500, body: '', headers: {})
 
-        2.times { described_class.new(en_wiki).get_revisions(all_users, rev_start, rev_end) }
+        2.times do
+          expect { described_class.new(en_wiki).get_revisions(all_users, rev_start, rev_end) }
+            .to raise_error(Replica::RequestFailedError)
+        end
 
         expect(Sentry).to have_received(:capture_exception).twice
       end
