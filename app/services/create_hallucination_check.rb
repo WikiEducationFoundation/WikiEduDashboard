@@ -17,6 +17,8 @@ class CreateHallucinationCheck
   attr_reader :check, :error
 
   NO_TEXT_ERROR = 'No checkable text found'
+  OVER_LIMIT_ERROR = '[PLACEHOLDER - error when a check would cost more than ' \
+                     'HallucinationCheck::MAX_ESTIMATED_CREDITS]'
 
   def initialize(requester:, url: nil, plain_text: nil)
     @requester = requester
@@ -30,6 +32,7 @@ class CreateHallucinationCheck
   def perform
     attributes = @plain_text.present? ? pasted_text_attributes : wiki_attributes
     return if attributes.nil?
+    return over_limit if over_limit?(attributes)
 
     @check = HallucinationCheck.create!(requester: @requester, **attributes)
     HallucinationCheckWorker.perform_async(@check.id)
@@ -78,6 +81,19 @@ class CreateHallucinationCheck
 
   def no_text
     @error = NO_TEXT_ERROR
+    nil
+  end
+
+  # Pasted text's references aren't counted, so its words alone are held to the
+  # limit.
+  def over_limit?(attributes)
+    credits = HallucinationCheck.credits_for(word_count: attributes[:word_count],
+                                             reference_count: attributes[:reference_count])
+    credits > HallucinationCheck::MAX_ESTIMATED_CREDITS
+  end
+
+  def over_limit
+    @error = OVER_LIMIT_ERROR
     nil
   end
 end

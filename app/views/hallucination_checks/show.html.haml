@@ -12,7 +12,7 @@
       %p= link_to @check.url, @check.url, target: '_blank', rel: 'noopener'
     - else
       %p Pasted text
-    %p Status: #{@check.status}
+    %p Status: #{@check.display_status}
     %p Requested: #{@check.created_at.to_fs(:db)} by #{@check.requester&.username}
     - if @check.completed_at
       %p Finished: #{@check.completed_at.to_fs(:db)}

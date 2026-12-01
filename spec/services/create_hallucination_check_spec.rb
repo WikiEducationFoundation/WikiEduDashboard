@@ -61,4 +61,29 @@ describe CreateHallucinationCheck do
     expect(creator.check).to be_nil
     expect(creator.error).to eq(described_class::NO_TEXT_ERROR)
   end
+
+  it 'refuses an article whose references take the estimate over the limit' do
+    # 4 words and 501 references: 200,416 credits.
+    entries = Array.new(501) { |i| "<li id=\"cite_note-#{i}\">Source.</li>" }.join
+    revision = instance_double(GetRevisionHtmlWithCitations,
+                               html: "<p>Claim.</p><ol class=\"references\">#{entries}</ol>")
+    allow(GetRevisionHtmlWithCitations).to receive(:new).and_return(revision)
+    url = 'https://en.wikipedia.org/w/index.php?title=River&oldid=123'
+    creator = described_class.new(requester: admin, url:)
+
+    expect(creator.check).to be_nil
+    expect(creator.error).to eq(described_class::OVER_LIMIT_ERROR)
+    expect(HallucinationCheck.count).to eq(0)
+    expect(HallucinationCheckWorker).not_to have_received(:perform_async)
+  end
+
+  it 'holds pasted text to the limit by its words alone' do
+    words_at_limit = HallucinationCheck::MAX_ESTIMATED_CREDITS / HallucinationCheck::CREDITS_PER_WORD
+
+    expect(described_class.new(requester: admin, plain_text: 'word ' * words_at_limit).check)
+      .to be_present
+    over = described_class.new(requester: admin, plain_text: 'word ' * (words_at_limit + 1))
+    expect(over.check).to be_nil
+    expect(over.error).to eq(described_class::OVER_LIMIT_ERROR)
+  end
 end

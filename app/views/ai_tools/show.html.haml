@@ -72,7 +72,7 @@
           - @hallucination_checks.each do |check|
             %tr
               %td= link_to "##{check.id}", hallucination_check_path(check)
-              %td= check.status
+              %td= check.display_status
               %td= check.url || 'Pasted text'
               %td= check.word_count
               %td= check.reference_count

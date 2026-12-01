@@ -102,5 +102,33 @@ describe HallucinationChecksController, type: :request do
 
       expect(response.body).to include('GPTZero API returned HTTP 429')
     end
+
+    it 'stops refreshing a check whose job was lost' do
+      check = HallucinationCheck.create!(document: 'Text.', requester: admin,
+                                         status: HallucinationCheck::RUNNING,
+                                         started_at: 1.hour.ago)
+      login_as(admin)
+      get "/ai_tools/hallucination_checks/#{check.id}"
+
+      expect(response.body).not_to match(/http-equiv=.refresh./)
+      expect(response.body).to include('Status: lost')
+    end
+
+    it 'links only web URLs among the sources GPTZero found' do
+      sources = [
+        { 'id' => 0, 'claim_id' => 0, 'title' => 'Web page', 'url' => 'https://example.com/a' },
+        { 'id' => 1, 'claim_id' => 0, 'title' => 'Script', 'url' => 'javascript:alert(1)' }
+      ]
+      check = HallucinationCheck.create!(document: 'Text.', requester: admin,
+                                         status: HallucinationCheck::COMPLETE,
+                                         result: { 'claims' => [{ 'id' => 0, 'text' => 'Claim.' }],
+                                                   'sources' => sources })
+      login_as(admin)
+      get "/ai_tools/hallucination_checks/#{check.id}"
+
+      expect(response.body).to include('href="https://example.com/a"')
+      expect(response.body).to include('Script')
+      expect(response.body).not_to include('javascript:')
+    end
   end
 end
