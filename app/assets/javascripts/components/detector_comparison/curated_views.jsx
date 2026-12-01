@@ -4,7 +4,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { selectionParams, showsSelection } from './selection';
-import { datasetPath, INDEX_PATH } from './data';
+import { datasetPath, EDITION_PARAM, editionPath, INDEX_PATH } from './data';
 
 export const TABLE_ID = 'detector-comparison-table';
 export const LIST_ID = 'detector-comparison-conclusions';
@@ -34,19 +34,24 @@ const Gloss = ({ html }) => {
 };
 Gloss.propTypes = { html: PropTypes.string.isRequired };
 
-// A view's dataset page with its selection applied.
-const viewPath = view => `${datasetPath(view.dataset)}?${selectionParams(view.selection)}`;
+// A view's dataset page with its selection applied, naming the edition the view belongs to
+// unless it is the newest.
+const viewPath = (view, edition) => {
+  const params = selectionParams(view.selection);
+  if (edition) params.set(EDITION_PARAM, edition);
+  return `${datasetPath(view.dataset)}?${params}`;
+};
 
 // The operator's conclusions on the index: each card opens its dataset's table with a saved
 // selection. The whole card is clickable; the title is the link for keyboard and screen-reader
 // use, and links in the gloss work as links.
-const CuratedViews = ({ views }) => {
+const CuratedViews = ({ views, edition }) => {
   const navigate = useNavigate();
   if (!views.length) return null;
 
   const onCardClick = (event, view) => {
     if (event.target.closest('a')) return;
-    navigate(viewPath(view));
+    navigate(viewPath(view, edition));
   };
 
   return (
@@ -56,7 +61,7 @@ const CuratedViews = ({ views }) => {
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
         <li key={view.key} onClick={event => onCardClick(event, view)} className="detector-comparison__view">
           <h3 className="detector-comparison__view-heading">
-            <Link className="detector-comparison__view-button" to={viewPath(view)}>{view.title}</Link>
+            <Link className="detector-comparison__view-button" to={viewPath(view, edition)}>{view.title}</Link>
           </h3>
           <Gloss html={view.description_html} />
           <p className="detector-comparison__view-cue" aria-hidden="true">{CUES[view.dataset] || CUES.topics}</p>
@@ -66,7 +71,7 @@ const CuratedViews = ({ views }) => {
   );
 };
 
-CuratedViews.propTypes = { views: PropTypes.array.isRequired };
+CuratedViews.propTypes = { views: PropTypes.array.isRequired, edition: PropTypes.string };
 
 // The conclusion a dataset's table is showing, above the table so its text sits next to the data.
 export const ActiveView = ({ views, dataset }) => {
@@ -78,7 +83,7 @@ export const ActiveView = ({ views, dataset }) => {
       <p className="detector-comparison__view-cue">Showing</p>
       <h2 className="detector-comparison__view-heading">{active.title}</h2>
       <Gloss html={active.description_html} />
-      <p><Link to={`${INDEX_PATH}#${LIST_ID}`}>All conclusions</Link></p>
+      <p><Link to={`${editionPath(params.get(EDITION_PARAM))}#${LIST_ID}`}>All conclusions</Link></p>
     </section>
   );
 };

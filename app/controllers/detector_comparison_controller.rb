@@ -4,7 +4,8 @@ require_dependency "#{Rails.root}/app/services/publish_detector_comparison"
 require_dependency "#{Rails.root}/app/services/render_detector_comparison_intro"
 
 # Public pages presenting the AI detector comparison data: an index with the
-# operator's introduction and conclusions, the 16-topic dataset (generated and
+# operator's introduction and conclusions (the newest edition, or an older one
+# at /detector_comparison/editions/YYYY-MM), the 16-topic dataset (generated and
 # Agpedia texts with the human texts they are paired with), the known-human
 # dataset, and every detector's results. Wiki Education Dashboard only, where
 # the comparison samples are collected. The data is served from the files
@@ -15,14 +16,16 @@ class DetectorComparisonController < ApplicationController
   before_action :require_wiki_ed
 
   def index
+    intro = RenderDetectorComparisonIntro.new(edition: params[:edition]).result
     respond_to do |format|
-      format.html
+      format.html { render :index }
       format.json do
         manifest = PublishDetectorComparison.manifest || {}
-        render json: { intro: RenderDetectorComparisonIntro.new.result,
-                       counts: manifest['counts'], published_at: manifest['published_at'] }
+        render json: { intro:, counts: manifest['counts'], published_at: manifest['published_at'] }
       end
     end
+  rescue RenderDetectorComparisonIntro::UnknownEdition
+    raise ActionController::RoutingError, 'Not Found'
   end
 
   def topics

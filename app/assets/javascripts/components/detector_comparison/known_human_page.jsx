@@ -3,9 +3,9 @@
 // Claude Code at Sage Ross's direction (2026-10-13).
 import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { DETECTORS, EXPLANATIONS_AUTHORSHIP_NOTE } from './descriptions';
-import { BAR_DETECTORS, fetchKnownHuman, formatScore, verdictFor } from './data';
+import { BAR_DETECTORS, EDITION_PARAM, fetchKnownHuman, formatScore, verdictFor } from './data';
 import { useSelection } from './selection';
 import { ActiveView, TABLE_ID } from './curated_views';
 import { DetectorList } from './explanations';
@@ -205,9 +205,11 @@ const KnownHumanPage = () => {
   const [failed, setFailed] = useState(false);
   const options = useMemo(() => ({ models: [], strategies: [], topics: [], detectors: BAR_DETECTORS.map(detector => detector.id) }), []);
   const { selection, toggle } = useSelection(options);
+  const [params] = useSearchParams();
+  const edition = params.get(EDITION_PARAM);
   useEffect(() => {
-    fetchKnownHuman().then(setData).catch(() => setFailed(true));
-  }, []);
+    fetchKnownHuman(edition).then(setData).catch(() => setFailed(true));
+  }, [edition]);
 
   if (failed) return <div className="container detector-comparison"><p>The comparison data could not be loaded.</p></div>;
   if (!data) return <div className="container detector-comparison"><DatasetHeader current="known_human" /><p>Loading…</p></div>;

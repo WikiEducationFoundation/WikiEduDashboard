@@ -2,9 +2,9 @@
 // English-only research page: no i18n, by decision (see descriptions.js).
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { DETECTORS, EXPLANATIONS_AUTHORSHIP_NOTE, FAMILIES } from './descriptions';
-import { detectorsIn, fetchOverview, isGenerated, isHuman, pairedIdsOf, percent, referenceKey, shade, tally } from './data';
+import { detectorsIn, EDITION_PARAM, fetchOverview, isGenerated, isHuman, pairedIdsOf, percent, referenceKey, shade, tally } from './data';
 import TopicMatrix from './topic_matrix';
 import { ActiveView, TABLE_ID } from './curated_views';
 import Explanations from './explanations';
@@ -66,9 +66,11 @@ GroupTable.propTypes = { units: PropTypes.array.isRequired };
 const TopicsDataset = () => {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [params] = useSearchParams();
+  const edition = params.get(EDITION_PARAM);
   useEffect(() => {
-    fetchOverview().then(setData).catch(() => setFailed(true));
-  }, []);
+    fetchOverview(edition).then(setData).catch(() => setFailed(true));
+  }, [edition]);
   // In-page links such as #open-weight-ladder in a view's description: the router does not
   // scroll to them, so scroll once the page has rendered.
   const { hash } = useLocation();

@@ -339,8 +339,11 @@ PublishDetectorComparison.new.counts
 
 Each publication is a directory under `detector_comparison_snapshots/` (a shared directory
 on the server), and `current` points to the newest; the last three are kept. The
-introduction and conclusions in `config/detector_comparison_page.yml` are read on each
-request, so they change on deploy without publishing.
+introduction and conclusions are read on each request, so they change on deploy without
+publishing. Each round is an edition, `config/detector_comparison/YYYY-MM.yml`: the newest
+is the page's default, and earlier ones stay at `/detector_comparison/editions/YYYY-MM`.
+Their conclusions open the current data, so a selection must keep naming what its text
+describes (October's `detectors: all` was pinned to its five detectors for this reason).
 
 ## 4. Analyze
 

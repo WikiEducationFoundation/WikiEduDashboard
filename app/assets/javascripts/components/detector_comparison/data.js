@@ -15,6 +15,9 @@ export const BAR_DETECTORS = [
 
 export const INDEX_PATH = '/detector_comparison';
 export const datasetPath = key => `${INDEX_PATH}/${key === 'known_human' ? 'known_human' : 'topics'}`;
+// An edition of the introduction and conclusions; the newest is the index itself.
+export const EDITION_PARAM = 'edition';
+export const editionPath = edition => (edition ? `${INDEX_PATH}/editions/${edition}` : INDEX_PATH);
 
 // Each dataset's data is large and the same for every view, so it is fetched once per page load.
 const fetched = {};
@@ -27,12 +30,14 @@ const fetchOnce = (url, what) => {
   }
   return fetched[url];
 };
-export const fetchIndex = () => fetchOnce(`${INDEX_PATH}.json`, 'detector comparison');
+export const fetchIndex = edition => fetchOnce(`${editionPath(edition)}.json`, 'detector comparison');
 // A dataset is a published snapshot; the operator's introduction, which its views come from, is
-// served live with the index.
-const withIntro = dataset => Promise.all([dataset, fetchIndex()]).then(([data, index]) => ({ ...data, intro: index.intro }));
-export const fetchOverview = () => withIntro(fetchOnce(`${datasetPath('topics')}.json`, 'detector comparison topics'));
-export const fetchKnownHuman = () => withIntro(fetchOnce(`${datasetPath('known_human')}.json`, 'detector comparison known human'));
+// served live with the index. A dataset page opened from an earlier edition's conclusion uses
+// that edition's views, or the newest ones if the edition is unknown.
+const introFor = edition => (edition ? fetchIndex(edition).catch(() => fetchIndex()) : fetchIndex());
+const withIntro = (dataset, edition) => Promise.all([dataset, introFor(edition)]).then(([data, index]) => ({ ...data, intro: index.intro }));
+export const fetchOverview = edition => withIntro(fetchOnce(`${datasetPath('topics')}.json`, 'detector comparison topics'), edition);
+export const fetchKnownHuman = edition => withIntro(fetchOnce(`${datasetPath('known_human')}.json`, 'detector comparison known human'), edition);
 
 export const fetchUnit = id => request(`/detector_comparison/units/${id}.json`)
   .then(response => ensureOk(response, 'detector comparison unit'))

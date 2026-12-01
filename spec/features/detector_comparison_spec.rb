@@ -24,20 +24,26 @@ describe 'AI detector comparison page', type: :feature, js: true do
     end
   end
 
+  # Page content from these editions ({ 'YYYY-MM' => YAML }) instead of the shipped ones.
+  def with_editions(editions)
+    dir = Rails.root.join('tmp/detector_comparison_feature_spec')
+    FileUtils.mkdir_p(dir)
+    editions.each { |key, yaml| File.write(dir.join("#{key}.yml"), yaml) }
+    stub_const('RenderDetectorComparisonIntro::CONTENT_DIR', dir)
+    yield
+  ensure
+    FileUtils.rm_rf(dir)
+  end
+
   # A conclusion whose description links to a section of the 16-topic page's explanations.
-  def with_ladder_link_view
-    content = Rails.root.join('tmp/detector_comparison_feature_spec.yml')
-    File.write(content, <<~YAML)
+  def with_ladder_link_view(&)
+    with_editions('2026-10' => <<~YAML, &)
       views:
         - key: one
           title: First view
           description: See [the ladder](/detector_comparison/topics#open-weight-ladder).
           selection: { detectors: [a40], topics: all }
     YAML
-    stub_const('RenderDetectorComparisonIntro::CONTENT_PATH', content)
-    yield
-  ensure
-    FileUtils.rm_f(content)
   end
 
   describe 'for a visitor who is not logged in' do
@@ -144,6 +150,42 @@ describe 'AI detector comparison page', type: :feature, js: true do
       find("h1 a[href='#detector-comparison-credits']", text: '†').click
       expect(page).to have_css '#detector-comparison-credits',
                                text: 'donated credits from Pangram and originality.ai'
+    end
+
+    it "keeps earlier editions' conclusions at their own address, opening the current data" do
+      with_editions('2026-10' => <<~OCTOBER, '2026-12' => <<~DECEMBER) do
+        preamble: The first round.
+        views:
+          - key: old
+            title: Allowance 40 in October
+            selection: { detectors: [a40], topics: all }
+      OCTOBER
+        preamble: The second round.
+        views:
+          - key: new
+            title: Pangram in December
+            selection: { detectors: [p4], topics: all }
+      DECEMBER
+        visit '/detector_comparison'
+        expect(page).to have_content 'The second round.'
+        expect(page).not_to have_css '.detector-comparison__edition-notice'
+        within('.detector-comparison__editions') { click_link 'October 2026' }
+
+        expect(page).to have_current_path('/detector_comparison/editions/2026-10')
+        expect(page).to have_css '.detector-comparison__edition-notice',
+                                 text: 'October 2026 conclusions'
+        expect(page).to have_content 'The first round.'
+        click_link 'Allowance 40 in October'
+        expect(page).to have_current_path(/edition=2026-10/)
+        within('.detector-comparison__active-view') do
+          expect(page).to have_content 'Allowance 40 in October'
+          click_link 'All conclusions'
+        end
+        expect(page).to have_current_path('/detector_comparison/editions/2026-10')
+
+        click_link 'Latest edition'
+        expect(page).to have_content 'The second round.'
+      end
     end
 
     it 'follows a link in a view description to a section of the explanations' do

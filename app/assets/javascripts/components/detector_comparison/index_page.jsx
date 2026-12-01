@@ -1,19 +1,46 @@
 /* eslint-disable i18next/no-literal-string */
 // English-only research page: no i18n, by decision (see descriptions.js).
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import PropTypes from 'prop-types';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { DATASETS, INDEX_AUTHORSHIP_NOTE } from './descriptions';
-import { datasetPath, fetchIndex } from './data';
+import { datasetPath, editionPath, fetchIndex } from './data';
 import { SELECTION_KEYS } from './selection';
 import CuratedViews from './curated_views';
 import AuthorshipNote, { AuthorshipDagger, CreditsDagger } from './authorship_note';
 
-// The index: the operator's preamble and conclusions, then a way into each dataset.
+// Every edition of the conclusions, newest first, with the one shown marked.
+const Editions = ({ editions, current }) => {
+  if (editions.length < 2) return null;
+  return (
+    <section className="detector-comparison__editions">
+      <h2>Editions</h2>
+      <ul>
+        {editions.map((edition, index) => (
+          <li key={edition.key}>
+            {edition.key === current
+              ? <strong aria-current="page">{edition.label}</strong>
+              : <Link to={editionPath(index === 0 ? null : edition.key)}>{edition.label}</Link>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
+
+Editions.propTypes = {
+  editions: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string, label: PropTypes.string })).isRequired,
+  current: PropTypes.string,
+};
+
+// The index: the operator's preamble and conclusions (the newest edition, or an earlier one at
+// /detector_comparison/editions/YYYY-MM), then a way into each dataset.
 const IndexPage = () => {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const { hash, search } = useLocation();
   const navigate = useNavigate();
+  const { edition } = useParams();
 
   // A table selection in the address comes from a link made before the 16-topic table had a
   // page of its own; send it there.
@@ -23,8 +50,9 @@ const IndexPage = () => {
   }, [legacySelection]);
 
   useEffect(() => {
-    fetchIndex().then(setData).catch(() => setFailed(true));
-  }, []);
+    setData(null);
+    fetchIndex(edition).then(setData).catch(() => setFailed(true));
+  }, [edition]);
   // Links such as "All conclusions" name a section: scroll to it once the page has rendered.
   useEffect(() => {
     if (data && hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
@@ -33,13 +61,21 @@ const IndexPage = () => {
   if (failed) return <div className="container detector-comparison"><p>The comparison data could not be loaded.</p></div>;
   if (!data || legacySelection) return <div className="container detector-comparison"><p>Loading…</p></div>;
 
-  const intro = data.intro || { preamble_html: '', views: [] };
+  const intro = data.intro || { preamble_html: '', views: [], editions: [] };
+  const earlier = intro.latest === false;
+  const label = intro.editions?.find(item => item.key === intro.edition)?.label;
   return (
     <div className="container detector-comparison">
       <h1>AI detector comparison<CreditsDagger /></h1>
+      {earlier && (
+        <p className="detector-comparison__edition-notice">
+          <strong>{label} conclusions</strong> <Link to={editionPath(null)}>Latest edition</Link>
+        </p>
+      )}
       {/* Operator-written Markdown rendered with HTML escaped (RenderDetectorComparisonIntro). */}
       <div className="detector-comparison__preamble" dangerouslySetInnerHTML={{ __html: intro.preamble_html }} />
-      <CuratedViews views={intro.views} />
+      <CuratedViews views={intro.views} edition={earlier ? intro.edition : undefined} />
+      <Editions editions={intro.editions || []} current={intro.edition} />
 
       <section className="detector-comparison__datasets">
         <h2>Datasets<AuthorshipDagger /></h2>

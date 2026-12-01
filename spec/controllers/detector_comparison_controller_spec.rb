@@ -20,6 +20,21 @@ describe DetectorComparisonController, type: :request do
       expect(response.parsed_body['published_at']).to be_present
     end
 
+    it 'serves an earlier edition of the introduction at its own address' do
+      get '/detector_comparison/editions/2026-10'
+      expect(response.body).to include('react_root')
+
+      get '/detector_comparison/editions/2026-10.json'
+      intro = response.parsed_body['intro']
+      expect(intro['edition']).to eq('2026-10')
+      expect(intro['editions'].map { |edition| edition['key'] }).to include('2026-10')
+    end
+
+    it 'answers not found for an edition that does not exist' do
+      get '/detector_comparison/editions/2019-01.json'
+      expect(response).to have_http_status(:not_found)
+    end
+
     it 'serves the published 16-topic data' do
       get '/detector_comparison/topics.json'
       ids = response.parsed_body['units'].map { |unit| unit['id'] }
