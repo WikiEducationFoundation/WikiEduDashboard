@@ -7,6 +7,8 @@ Sections follow the analysis plan (.claude/notes/detector_comparison_analysis_pl
   q4  Every detector on the same footing: AUC, recall at fixed false-positive rates.
   q5  October conclusions re-tested.
   q6  ParaTrace v10 (scored 2026-11-19): verdicts by group, its false positives and misses.
+  q7  GPTZero 5.0b (scored 2026-11-30): verdicts by group, false positives, misses, and its
+      per-sentence paraphrase signal.
 
 Detection rule as on the comparison page: any verdict short of human counts. Rates carry exact
 (Clopper-Pearson) 95% intervals.
@@ -27,6 +29,7 @@ from readout import clopper_pearson  # noqa: E402
 
 P40, P41 = 'Pangram 4', 'Pangram 4.1'
 PT = 'ParaTrace v10'
+GZ = 'GPTZero 5.0b'
 GROUPS = ['known_human', 'article_version', 'base_prompts', 'other_strategies', 'open_weight_ladder',
           'agpedia']
 LABELS = ['Human', 'Mixed', 'AI']
@@ -181,7 +184,7 @@ def q3(df):
         print()
 
 
-DETECTORS = ['Pangram 4', 'Pangram 4.1', A40, A15, O5, O5MAX, PT, 'Open Pangram EditLens Llama',
+DETECTORS = ['Pangram 4', 'Pangram 4.1', A40, A15, O5, O5MAX, PT, GZ, 'Open Pangram EditLens Llama',
              'Open Pangram EditLens RoBERTa', 'Desklib v1.01']
 AI_GROUPS = ['base_prompts', 'other_strategies', 'agpedia']
 FPRS = [0.005, 0.01, 0.02]
@@ -249,7 +252,7 @@ def q4(df):
 
     print('\n### Pairwise disagreement on AI texts scored by both (vendor verdicts)\n')
     pairs = [('Pangram 4.1', O5), ('Pangram 4.1', A40), (O5, A15), ('Pangram 4.1', 'Desklib v1.01'),
-             ('Pangram 4.1', PT), (O5, PT)]
+             ('Pangram 4.1', PT), (O5, PT), ('Pangram 4.1', GZ), (O5, GZ), (PT, GZ)]
     rows = []
     for a_key, b_key in pairs:
         both = paired(df, a_key, b_key)
@@ -262,7 +265,7 @@ def q4(df):
     print(pd.DataFrame(rows).to_markdown(index=False))
 
 
-MAIN = ['Pangram 4', 'Pangram 4.1', O5, O5MAX, PT]
+MAIN = ['Pangram 4', 'Pangram 4.1', O5, O5MAX, PT, GZ]
 STRATEGIES = ['one_line', 'detailed', 'one_line_web', 'detailed_web', 'assignment', 'assignment_web',
               'chatgpt_prompt_web']
 WEB_STRATEGIES = ['one_line_web', 'detailed_web', 'assignment_web', 'chatgpt_prompt_web']
@@ -348,7 +351,9 @@ def q5(df):
     p41 = gen[gen.check_type == 'Pangram 4.1'].groupby('topic').score.mean()
     p40 = gen[gen.check_type == 'Pangram 4'].groupby('topic').score.mean()
     o5 = gen[gen.check_type == O5].groupby('topic').score.mean()
-    print(f'\nTopic-mean correlation: P4.0 vs P4.1 {p40.corr(p41):.2f}; P4.1 vs O5 {p41.corr(o5):.2f}')
+    gz = gen[gen.check_type == GZ].groupby('topic').score.mean()
+    print(f'\nTopic-mean correlation: P4.0 vs P4.1 {p40.corr(p41):.2f}; P4.1 vs O5 {p41.corr(o5):.2f}; '
+          f'P4.1 vs GPTZero {p41.corr(gz):.2f}')
 
     print('\n### (c) Capability: by model, every strategy\n')
     rows = []
@@ -385,7 +390,7 @@ def q5(df):
     for group in ['base_prompts', 'other_strategies', 'open_weight_ladder', 'agpedia']:
         g = df[df.group == group]
         row = {'group': group}
-        for key in ['Pangram 4', 'Pangram 4.1', A40, O5, PT, 'Open Pangram EditLens Llama',
+        for key in ['Pangram 4', 'Pangram 4.1', A40, O5, PT, GZ, 'Open Pangram EditLens Llama',
                     'Open Pangram EditLens RoBERTa']:
             k = g[g.check_type == key]
             row[key.replace('Open Pangram EditLens', 'OP').replace('Originality ', '')] = \
@@ -449,7 +454,88 @@ def q6(df):
     print(pd.DataFrame(rows).to_markdown(index=False))
 
 
-SECTIONS = {'q1': q1, 'q3': q3, 'q4': q4, 'q5': q5, 'q6': q6}
+def q7(df):
+    gz = df[df.check_type == GZ]
+    print(f'## GPTZero 5.0b on {len(gz)} core texts\n')
+    print('### Verdicts by group\n')
+    rows = []
+    for group in GROUPS:
+        g = gz[gz.group == group]
+        row = {'group': group, 'n': len(g)}
+        for label in LABELS:
+            row[label] = int((g.label == label).sum())
+        row['flagged'] = rate(g.flagged)
+        row['AI label'] = rate(g.label == 'AI')
+        rows.append(row)
+    print(pd.DataFrame(rows).to_markdown(index=False))
+
+    print('\n### Whole-text score (completely_generated_prob) and sentence scores by group\n')
+    rows = []
+    for group in GROUPS:
+        g = gz[gz.group == group]
+        rows.append({'group': group, 'median doc score': round(g.document_score.median(), 4),
+                     'max doc score': round(g.document_score.max(), 4),
+                     'median max sentence': round(g.max_score.median(), 4),
+                     'texts with a sentence > 0.9': rate(g.max_score > 0.9),
+                     'median sentences': g.window_count.median()})
+    print(pd.DataFrame(rows).to_markdown(index=False))
+
+    others = [P41, O5, PT]
+    verdicts = df[df.check_type.isin(others)].pivot(index='unit_id', columns='check_type',
+                                                    values='label')
+    columns = ['unit_id', 'sample_name', 'word_count', 'window_count', 'label', 'document_score',
+               'max_score']
+    print('\n### Known-human texts GPTZero flags, with the other vendors\' verdicts\n')
+    flagged = gz[(gz.group == 'known_human') & gz.flagged][columns].join(verdicts, on='unit_id')
+    print(flagged.round(3).to_markdown(index=False))
+
+    print('\n### AI texts GPTZero calls human, by group, strategy and model\n')
+    missed = gz[gz.group.isin(AI_GROUPS + ['open_weight_ladder']) & ~gz.flagged]
+    for column in ['group', 'condition', 'model']:
+        counts = missed.groupby(column).size()
+        totals = gz[gz.group.isin(AI_GROUPS + ['open_weight_ladder'])].groupby(column).size()
+        table = pd.DataFrame({'missed': counts, 'of': totals}).fillna(0).astype(int)
+        table = table[table.missed > 0].sort_values('missed', ascending=False)
+        print(table.to_markdown())
+        print()
+    print(f'Word count of misses: median {missed.word_count.median():.0f}, '
+          f'range {missed.word_count.min()}-{missed.word_count.max()}; '
+          f'of every AI text: median {gz[gz.group.isin(AI_GROUPS)].word_count.median():.0f}\n')
+    caught = missed[['unit_id']].join(verdicts, on='unit_id')
+    print('Other vendors on GPTZero\'s misses (texts each flags):')
+    for key in others:
+        print(f'- {key}: {int(caught[key].isin(["Mixed", "AI"]).sum())}/{len(caught)}')
+
+    print('\n### AI texts other detectors call human, that GPTZero flags\n')
+    ai_ids = set(df[df.group.isin(AI_GROUPS)].unit_id)
+    rows = []
+    for key in others:
+        k = df[(df.check_type == key) & df.unit_id.isin(ai_ids) & ~df.flagged]
+        hit = gz[gz.unit_id.isin(k.unit_id)]
+        rows.append({'detector': key, 'misses': len(k), 'GPTZero flags': rate(hit.flagged)})
+    print(pd.DataFrame(rows).to_markdown(index=False))
+    flags = df[df.unit_id.isin(ai_ids) & df.check_type.isin([GZ, O5, PT, P41])]
+    by_unit = flags.pivot(index='unit_id', columns='check_type', values='flagged')
+    print(f'\nAI texts flagged by none of P4.1, O5, ParaTrace, GPTZero: '
+          f'{int((~by_unit.fillna(False).astype(bool)).all(axis=1).sum())} of {len(by_unit)}')
+
+    print('\n### Paraphrase signal (sentences with paraphrased probability > 0.5)\n')
+    rows = []
+    for group in GROUPS:
+        g = gz[gz.group == group]
+        rows.append({'group': group, 'n': len(g),
+                     'texts with any': rate(g.humanized_window_count > 0),
+                     'max paraphrased prob': round(g.max_humanizer_score.max(), 4),
+                     'median max': round(g.max_humanizer_score.median(), 4)})
+    print(pd.DataFrame(rows).to_markdown(index=False))
+    gen = generated(df)
+    g = gen[gen.check_type == GZ]
+    print('\nBy strategy (current models): texts with any paraphrased sentence\n')
+    print(g.groupby('condition').apply(lambda x: rate(x.humanized_window_count > 0),
+                                       include_groups=False).to_markdown())
+
+
+SECTIONS = {'q1': q1, 'q3': q3, 'q4': q4, 'q5': q5, 'q6': q6, 'q7': q7}
 
 
 def main():
