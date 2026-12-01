@@ -11,6 +11,8 @@ describe 'campaign programs search', type: :feature, js: true do
                     slug: 'State_University/Biology_101_(Fall_2024)',
                     school: 'State University',
                     term: 'Fall 2024',
+                    created_at: Time.zone.parse('2024-09-01'),
+                    start: Date.new(2024, 9, 15),
                     user_count: 25,
                     character_sum: 15000,
                     references_count: 100,
@@ -23,6 +25,8 @@ describe 'campaign programs search', type: :feature, js: true do
                     slug: 'Tech_Institute/Computer_Science_201_(Spring_2024)',
                     school: 'Tech Institute',
                     term: 'Spring 2024',
+                    created_at: Time.zone.parse('2024-01-15'),
+                    start: Date.new(2024, 2, 1),
                     user_count: 15,
                     character_sum: 8000,
                     references_count: 45,
@@ -35,6 +39,8 @@ describe 'campaign programs search', type: :feature, js: true do
                     slug: 'Arts_College/History_of_Art_(Winter_2024)',
                     school: 'Arts College',
                     term: 'Winter 2024',
+                    created_at: Time.zone.parse('2023-12-01'),
+                    start: Date.new(2024, 1, 10),
                     user_count: 10,
                     character_sum: 3000,
                     references_count: 20,
@@ -115,6 +121,24 @@ describe 'campaign programs search', type: :feature, js: true do
       login_as(admin, scope: :user)
       visit "/campaigns/#{campaign.slug}/programs"
       click_button 'toggle_advanced_search'
+    end
+
+    it 'filters by creation date start and end' do
+      find('#creation_start + input', visible: true).set('08/01/2024').send_keys(:enter)
+      find('#creation_end + input', visible: true).set('09/30/2024').send_keys(:enter)
+      click_button I18n.t('campaign.search')
+      expect(page).to have_content('Biology 101')
+      expect(page).not_to have_content('Computer Science')
+      expect(page).not_to have_content('History of Art')
+    end
+
+    it 'filters by program date start and end' do
+      find('#start_date_start + input', visible: true).set('01/20/2024').send_keys(:enter)
+      find('#start_date_end + input', visible: true).set('02/28/2024').send_keys(:enter)
+      click_button I18n.t('campaign.search')
+      expect(page).to have_content('Computer Science 201')
+      expect(page).not_to have_content('Biology 101')
+      expect(page).not_to have_content('History of Art')
     end
 
     it 'filters by revisions range' do

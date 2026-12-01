@@ -36,35 +36,43 @@ document.addEventListener('DOMContentLoaded', () => {
   const currentLocale = locale.split('-')[0];
   const dateFormat = isLatin ? 'd/m/Y' : 'm/d/Y';
 
-  const setupRangePicker = (rangeSelector, startSelector, endSelector) => {
+  const setupDateRangePickers = (startSelector, endSelector) => {
     const startInput = document.querySelector(startSelector);
     const endInput = document.querySelector(endSelector);
-    const startVal = startInput.value;
-    const endVal = endInput.value;
-    const defaultDate = (startVal && endVal) ? [startVal, endVal] : null;
+    if (!startInput || !endInput) return;
 
-    flatpickr(rangeSelector, {
-      mode: 'range',
+    const baseConfig = {
       altInput: true,
       altFormat: dateFormat,
       dateFormat: 'Y-m-d',
-      defaultDate,
       locale: isLatin ? currentLocale : 'default',
-      allowInput: true,
-      onClose(selectedDates, dateStr, instance) {
-        if (selectedDates.length === 2) {
-          startInput.value = instance.formatDate(selectedDates[0], 'Y-m-d');
-          endInput.value = instance.formatDate(selectedDates[1], 'Y-m-d');
-        } else {
-          startInput.value = '';
-          endInput.value = '';
+      allowInput: true
+    };
+
+    let endPicker;
+    const startPicker = flatpickr(startInput, {
+      ...baseConfig,
+      defaultDate: startInput.value || null,
+      maxDate: endInput.value || null,
+      onChange(selectedDates) {
+        if (endPicker) {
+          endPicker.set('minDate', selectedDates[0] || null);
         }
+      }
+    });
+
+    endPicker = flatpickr(endInput, {
+      ...baseConfig,
+      defaultDate: endInput.value || null,
+      minDate: startInput.value || null,
+      onChange(selectedDates) {
+        startPicker.set('maxDate', selectedDates[0] || null);
       }
     });
   };
 
-  setupRangePicker('#creation_date_range', '#creation_start', '#creation_end');
-  setupRangePicker('#start_date_range', '#start_date_start', '#start_date_end');
+  setupDateRangePickers('#creation_start', '#creation_end');
+  setupDateRangePickers('#start_date_start', '#start_date_end');
 
   document.querySelector('#clear_filters')?.addEventListener('click', () => {
     const form = document.getElementById('campaign_search_form');
