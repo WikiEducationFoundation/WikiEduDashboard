@@ -216,8 +216,49 @@ each paired with an AI edit of the same article. Its samples go below the 500-ch
 of production alerting, so they're built with `min_text_length:`; production alerting keeps
 its floor. Originality refuses texts under 50 words, so it has no result there.
 
-Build a sample from rows in a production console, then score it with the core job, a small
-pilot first:
+### Student edits (`BuildAiDetectionSampleFromShortStudentEdits`)
+
+In a production console. It takes single article edits by students in pre-ChatGPT Wiki Ed
+courses and fills 200 texts per sentence band (1, 2–3, 4–6, 7–12, 13+ up to 300 words),
+half additions and half edits of existing text. In short:
+- **Students:** each student once, in a random order fixed by the seed, with the article
+  edits from all their pre-ChatGPT English Wikipedia courses (`usercontribs`, within course
+  dates and never after ChatGPT's release on 2022-11-30) in their own seeded order. At most 10
+  edits are fetched per student, and at most 2 units kept, 1 per page. A student whose edit
+  listing fails is tried again on the next run; visited students are remembered in a
+  `Setting`.
+- **Left out:** the student's own reverts; every page behind the core comparison's texts, and
+  any unit whose text is a core text; page creations; edits whose diff marks moved text;
+  edits that changed more than one place in the article; edits with no prose or over 300
+  words.
+- **Text:** each unit is the text `GetRevisionPlaintext` extracts from the edit, counted in
+  prose sentences (`ProseSentences`).
+- **Edit type** (`DiffEditSummary`): an edit that rewrote a line, or deleted prose and added
+  new lines in the same place, is an edit; one that only added lines or whole sentences is
+  an addition.
+- **Copyedits:** an edit must have written at least 15% of its unit's prose words
+  (`changed_fraction`, counted with `WikitextProse`, so a link or reference change isn't
+  writing). Below that it's a copyedit that brings someone else's paragraph along.
+- **Metadata** keeps what generating the AI partner needs (page, parent revision, the line
+  where the edit landed, the text it replaced) and the edit's new prose words and
+  `changed_fraction`.
+
+```ruby
+terms = %w[fall_2019 spring_2020 summer_2020 fall_2020 spring_2021 summer_2021 fall_2021 spring_2022]
+builder = BuildAiDetectionSampleFromShortStudentEdits.new(sample_name: 'short_student_edits_2026_12', terms:)
+builder.report  # units per band and type, what the run fetched and skipped
+```
+
+A run stops when every band and type is full or after `max_fetches:` (10,000) edit texts. The
+same call again continues where it stopped. In a 479-fetch trial on a local copy of Wiki Ed's
+database (2 units per band and type), about a third of fetched edits qualified; the rest had
+no prose (111), were copyedits (73), changed several places (73), moved text (41), were over
+300 words (21), or were page creations (11).
+
+### Scoring
+
+Build the AI partners' sample from rows in a production console, then score both samples with
+the core job, a small pilot first:
 
 ```ruby
 BuildAiDetectionSampleFromRows.new(sample_name: 'short_ai_edits_2026_12', rows:, min_text_length: 1).summary
