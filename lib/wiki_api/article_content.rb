@@ -120,6 +120,17 @@ class WikiApi
 
     # ---- Diffs ----
 
+    # Returns a diff table comparing a revision with wikitext that was never saved, in the
+    # same shape as #revision_diff, for seeing what the Dashboard would extract from an edit.
+    def proposed_edit_diff(from_rev, wikitext)
+      params = { fromrev: from_rev, toslots: 'main', 'totext-main': wikitext,
+                 'tocontentmodel-main': 'wikitext', difftype: 'table' }
+      resp = @wiki_api.action('compare', params, &BUBBLE_API_ERRORS)
+      return if resp.nil?
+
+      { diff_html: resp.data['*'], title: resp.data['fromtitle'], page_id: resp.data['fromid'] }
+    end
+
     # Returns a diff table comparing two revisions.
     # Returns a hash: { diff_html:, title:, page_id: }
     # Returns nil if either revision's content has been suppressed/deleted

@@ -255,14 +255,70 @@ database (2 units per band and type), about a third of fetched edits qualified; 
 no prose (111), were copyedits (73), changed several places (73), moved text (41), were over
 300 words (21), or were page creations (11).
 
-### Scoring
+### AI partner edits (`exemplars/generate_short_edits.py`, `short_texts/extract_ai_edits.rb`)
 
-Build the AI partners' sample from rows in a production console, then score both samples with
-the core job, a small pilot first:
+Each student edit gets one AI partner from the six current models, which take turns within
+each band and edit type. The model sees the whole article as it stood just before the
+student's edit, has web access, and is asked for the same kind of edit in the same place and
+of about the same size, with nothing about what the student wrote:
+- an addition: "Add about N sentences of new information to the "S" section", or "Add a new
+  section … after the "S" section" when the student's addition began with a heading;
+- an edit of existing text: "Improve this passage from the "S" section: <the passage before
+  the student's edit> … The result should be about W words."
+
+The prompts are in the script (drafted by Claude Code, approved by Sage, 2026-12-01). First
+export the human sample's units in a production console and copy the file here:
 
 ```ruby
-BuildAiDetectionSampleFromRows.new(sample_name: 'short_ai_edits_2026_12', rows:, min_text_length: 1).summary
+File.write('/home/sage/student_edits.json', AiDetectionSample.where(sample_name: 'short_student_edits_2026_12').map(&:attributes).to_json)
+```
 
+Then, on a workstation (the generator uses the local Claude Code, Codex and Gemini API set-up
+described under Building exemplars):
+
+```sh
+python exemplars/generate_short_edits.py --units ~/detector_short_texts/student_edits.json \
+  --store ~/detector_short_texts/ai_edits
+python exemplars/generate_short_edits.py --units ~/detector_short_texts/student_edits.json \
+  --store ~/detector_short_texts/ai_edits --assemble ~/detector_short_texts/ai_edits.jsonl
+bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/short_texts/extract_ai_edits.rb \
+  ~/detector_short_texts/ai_edits.jsonl ~/detector_short_texts/ai_edit_rows.jsonl
+```
+
+The model assignments are saved in the store (`schedule.json`), so a later or larger units
+file keeps them. An edit whose passage can't be placed in the parent article (missing, repeated,
+or in pieces with other text between them) is skipped before any call. Each pair gets at most two
+model calls (`attempts.json`), whether a call fails or its reply is unusable; a parent article
+that can't be fetched just skips the pair for that run.
+Prompts go to the Claude and Codex CLIs on stdin, since a whole article can be longer than the
+128 KiB Linux allows for one command-line argument. `--assemble` cleans each reply and applies
+it to the parent revision's wikitext: an addition goes in where the student's edit went (after
+the paragraph, when the student inserted sentences into one), an edit replaces the passage.
+Replies that can't be used are marked with a reason and tried again while the pair has a call
+left: empty, a refusal, far longer than asked (a whole article), or copied, meaning more than 20%
+of the reply's 8-word runs are already in the article or in the student's edit (which is on the
+live article, where web access can reach it).
+`extract_ai_edits.rb` diffs each proposed article against the parent revision with
+`GetProposedEditPlaintext` and extracts it exactly as `GetRevisionPlaintext` extracts a real
+edit; nothing is saved to Wikipedia. On the 20 demo student edits, applying each student's own
+saved revision this way reproduced the real extraction exactly (20/20). Rows are `ai` for
+additions and `ai_assisted` for edits (the passage revised was a student's), with the partner's
+revision id, the AI text's own band, and how much of it the AI wrote. As on the student side,
+AI edits that are copyedits (under 15% of their prose written), over 300 words, or without prose
+are left out. Pairs are lost on the AI side for these reasons, so the analysis should report the
+losses by model and band and compare matched pairs as well as the two whole samples. Build the sample in a
+production console:
+
+```ruby
+rows = File.readlines('/home/sage/ai_edit_rows.jsonl').map { |line| JSON.parse(line) }
+BuildAiDetectionSampleFromRows.new(sample_name: 'short_ai_edits_2026_12', rows:, min_text_length: 1).summary
+```
+
+### Scoring
+
+Score both samples with the core job, a small pilot first:
+
+```ruby
 detectors = [RevisionAiScore::PANGRAM_V4_1_KEY, RevisionAiScore::ORIGINALITY_5_KEY,
              RevisionAiScore::GPTZERO_5_0B_KEY, RevisionAiScore::PARATRACE_V10_KEY]
 samples = %w[short_student_edits_2026_12 short_ai_edits_2026_12]

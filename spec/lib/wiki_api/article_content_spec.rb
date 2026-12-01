@@ -227,6 +227,22 @@ describe WikiApi::ArticleContent do
     end
   end
 
+  describe '#proposed_edit_diff' do
+    it 'diffs a revision against unsaved wikitext in the main slot' do
+      response = double('response', data: { '*' => '<table>diff</table>',
+                                             'fromtitle' => 'Test Article', 'fromid' => 42 })
+      api_client = double('api_client')
+      allow_any_instance_of(WikiApi).to receive(:api_client).and_return(api_client)
+      allow(api_client).to receive(:send)
+        .with(:action, 'compare', { fromrev: 100, toslots: 'main', 'totext-main': 'New text.',
+                                    'tocontentmodel-main': 'wikitext', difftype: 'table' })
+        .and_return(response)
+
+      expect(subject.proposed_edit_diff(100, 'New text.'))
+        .to eq(diff_html: '<table>diff</table>', title: 'Test Article', page_id: 42)
+    end
+  end
+
   describe '#revision_history' do
     it 'returns all revisions handling continuation' do
       first_response_data = {
