@@ -20,7 +20,8 @@ class PerWikiCourseStats
   def wiki_stats(wiki)
     {
       "#{wiki.domain}_edits" => edits_by_wiki.fetch(wiki.id, 0),
-      "#{wiki.domain}_articles_edited" => @course.articles.where(wiki:).count,
+      "#{wiki.domain}_articles_edited" => @course.edited_articles_courses
+                                                 .where(articles: { wiki_id: wiki.id }).count,
       "#{wiki.domain}_articles_created" => @course.new_articles_on(wiki).count
     }
   end

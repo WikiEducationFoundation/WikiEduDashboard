@@ -127,5 +127,20 @@ describe IndividualStatisticsTimeslicePresenter do
         expect(subject.individual_article_count).to eq(2)
       end
     end
+
+    context 'when one of the articles is untracked in the course' do
+      before do
+        create(:courses_user, user_id: user.id, course_id: course1.id)
+        tracked_article = create(:article, title: 'Tracked')
+        untracked_article = create(:article, title: 'Untracked')
+        create(:articles_course, article: tracked_article, course: course1, user_ids: [user.id])
+        create(:articles_course, article: untracked_article, course: course1,
+                                 user_ids: [user.id], tracked: false)
+      end
+
+      it 'leaves the untracked article out' do
+        expect(subject.individual_article_count).to eq(1)
+      end
+    end
   end
 end
