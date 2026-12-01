@@ -571,4 +571,64 @@ describe CampaignsController, type: :request do
       expect(response.status).to eq(404)
     end
   end
+
+  describe '#users' do
+    let(:campaign) { create(:campaign) }
+    let(:course1) { create(:course, title: 'Biology 101', slug: 'State/Biology_101_(Fall_2024)') }
+    let(:course2) { create(:course, title: 'History of Art', slug: 'Arts/History_of_Art') }
+    let(:user1) { create(:user, username: 'AliceEditor') }
+    let(:user2) { create(:user, username: 'BobWriter') }
+
+    before do
+      campaign.courses << course1 << course2
+      create(:courses_user, course: course1, user: user1,
+                            role: CoursesUsers::Roles::STUDENT_ROLE, revision_count: 40)
+      create(:courses_user, course: course2, user: user2,
+                            role: CoursesUsers::Roles::STUDENT_ROLE, revision_count: 10)
+    end
+
+    it 'renders 200 and lists campaign users' do
+      get "/campaigns/#{campaign.slug}/users"
+      expect(response.status).to eq(200)
+      expect(response.body).to include('AliceEditor')
+      expect(response.body).to include('BobWriter')
+    end
+
+    it 'filters by username_query' do
+      get "/campaigns/#{campaign.slug}/users", params: { username_query: 'alice' }
+      expect(response.body).to include('AliceEditor')
+      expect(response.body).not_to include('BobWriter')
+    end
+
+    it 'filters by edit_count_min and edit_count_max' do
+      get "/campaigns/#{campaign.slug}/users", params: { edit_count_min: 20, edit_count_max: 50 }
+      expect(response.body).to include('AliceEditor')
+      expect(response.body).not_to include('BobWriter')
+    end
+
+    it 'filters by multiple programs' do
+      get "/campaigns/#{campaign.slug}/users", params: { program: [course2.id] }
+      expect(response.body).to include('BobWriter')
+      expect(response.body).not_to include('AliceEditor')
+
+      get "/campaigns/#{campaign.slug}/users", params: { program: [course1.id, course2.id] }
+      expect(response.body).to include('AliceEditor')
+      expect(response.body).to include('BobWriter')
+    end
+
+    it 'paginates 25 users per page on the backend' do
+      26.times do |i|
+        u = create(:user, username: "Student#{i}")
+        create(:courses_user, course: course1, user: u,
+                              role: CoursesUsers::Roles::STUDENT_ROLE, revision_count: 1)
+      end
+
+      get "/campaigns/#{campaign.slug}/users"
+      expect(assigns(:courses_users).length).to eq(25)
+      expect(assigns(:courses_users).total_entries).to eq(28)
+
+      get "/campaigns/#{campaign.slug}/users", params: { page: 2 }
+      expect(assigns(:courses_users).length).to eq(3)
+    end
+  end
 end
