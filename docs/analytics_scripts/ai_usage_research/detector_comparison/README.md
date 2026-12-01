@@ -285,15 +285,21 @@ bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/sh
   ~/detector_short_texts/ai_edits.jsonl ~/detector_short_texts/ai_edit_rows.jsonl
 ```
 
-`--assemble` cleans each reply and applies it to the parent revision's wikitext: an addition
-goes in where the student's edit went, an edit replaces the passage. A reply that can't be
-used (empty, or a passage it can't find) is tried once more on the next generation run.
+The model assignments are saved in the store (`schedule.json`), so a later or larger units
+file keeps them. An edit whose passage isn't in the parent article is skipped before any call,
+and a pair whose call fails is tried again on later runs, twice at most (`failures.json`).
+Prompts go to the Claude and Codex CLIs on stdin, since a whole article can be longer than the
+128 KiB Linux allows for one command-line argument. `--assemble` cleans each reply and applies
+it to the parent revision's wikitext: an addition goes in where the student's edit went (after
+the paragraph, when the student inserted sentences into one), an edit replaces the passage. An
+empty reply is tried once more on the next generation run.
 `extract_ai_edits.rb` diffs each proposed article against the parent revision with
 `GetProposedEditPlaintext` and extracts it exactly as `GetRevisionPlaintext` extracts a real
 edit; nothing is saved to Wikipedia. On the 20 demo student edits, applying each student's own
 saved revision this way reproduced the real extraction exactly (20/20). Rows are `ai` for
 additions and `ai_assisted` for edits (the passage revised was a student's), with the partner's
-revision id, the AI text's own band, and how much of it the AI wrote. Build the sample in a
+revision id, the AI text's own band, and how much of it the AI wrote. As on the student side,
+AI edits that are copyedits (under 15% of their prose written) or over 300 words are left out. Build the sample in a
 production console:
 
 ```ruby

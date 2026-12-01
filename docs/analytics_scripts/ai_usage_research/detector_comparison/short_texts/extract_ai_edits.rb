@@ -15,15 +15,17 @@
 # passage the AI revised was human-written). Each row keeps its partner's revision id, its own
 # band, how much of its text the AI wrote, and the prompt and reply. An AI edit is left out, as
 # a student's would be, when it wrote under the collector's MIN_CHANGED_FRACTION of its prose
-# (a copyedit), and so is any AI text identical to its partner's: the same text can't be in
-# both halves with opposite labels.
+# (a copyedit), or when its text is over the collector's MAX_WORDS, as a student's would be; and
+# so is any AI text identical to its partner's: the same text can't be in both halves with
+# opposite labels.
 require_dependency "#{Rails.root}/lib/ai/prose_sentences"
 require_dependency "#{Rails.root}/lib/ai/diff_edit_summary"
 
 class ExtractAiEdits
   GROUND_TRUTH = { 'short_addition' => AiDetectionSample::AI,
                    'short_edit' => AiDetectionSample::AI_ASSISTED }.freeze
-  BANDS = BuildAiDetectionSampleFromShortStudentEdits::BANDS
+  COLLECTOR = BuildAiDetectionSampleFromShortStudentEdits
+  BANDS = COLLECTOR::BANDS
   KEPT = %w[vendor tier section new_section requested_sentences requested_words prompt_task
             raw_output reply_wikitext models_used web_searches web_fetches tool_version generated_at
             attempt].freeze
@@ -61,10 +63,11 @@ class ExtractAiEdits
   def rejection(edit, plaintext)
     return 'no text' if plaintext.plain_text.blank? || plaintext.diff_extractor.nil?
     return 'same as partner' if plaintext.plain_text == edit['partner_text']
+    return 'over 300 words' if plaintext.plain_text.split.size > COLLECTOR::MAX_WORDS
 
     'copyedit' if edit['condition'] == 'short_edit' &&
                   DiffEditSummary.new(plaintext.diff_extractor).changed_fraction.to_f <
-                  BuildAiDetectionSampleFromShortStudentEdits::MIN_CHANGED_FRACTION
+                  COLLECTOR::MIN_CHANGED_FRACTION
   end
 
   def factors(edit, sentences)

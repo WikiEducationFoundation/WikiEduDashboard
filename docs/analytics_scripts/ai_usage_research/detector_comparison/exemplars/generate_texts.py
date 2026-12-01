@@ -154,9 +154,15 @@ def tool_version(command):
     return result.stdout.strip().splitlines()[0] if result.stdout else ''
 
 
-def run(command, workdir):
-    return subprocess.run(command, cwd=workdir, capture_output=True, text=True, stdin=subprocess.DEVNULL,
-                          timeout=TIMEOUT, check=False)
+# Linux caps a single command-line argument at 128 KiB, so prompts go to the Claude and Codex CLIs
+# on stdin; a whole article can be longer than that (seen 2026-12-01 with the short-edit prompts).
+MAX_ARGUMENT_BYTES = 131_072
+
+
+def run(command, workdir, stdin_text=None):
+    stdin = {'input': stdin_text} if stdin_text is not None else {'stdin': subprocess.DEVNULL}
+    return subprocess.run(command, cwd=workdir, capture_output=True, text=True, timeout=TIMEOUT, check=False,
+                          **stdin)
 
 
 def run_claude(model, turns, _spec, tools):
@@ -173,7 +179,7 @@ def run_claude(model, turns, _spec, tools):
                     session_args = ['--no-session-persistence']
                 else:
                     session_args = ['--session-id', session] if i == 0 else ['--resume', session]
-                response = json.loads(run(base + session_args + [prompt], workdir).stdout)
+                response = json.loads(run(base + session_args, workdir, stdin_text=prompt).stdout)
                 if response.get('is_error'):
                     raise RuntimeError(response.get('result'))
                 outputs.append(response['result'])
@@ -204,10 +210,10 @@ def run_codex(model, turns, spec, tools):
             output = Path(workdir, f'output{i}.txt')
             if i == 0:
                 command = ['codex', 'exec', '-m', model, '-s', 'read-only', *common,
-                           *(['--ephemeral'] if len(turns) == 1 else []), '-o', str(output), prompt]
+                           *(['--ephemeral'] if len(turns) == 1 else []), '-o', str(output), '-']
             else:
-                command = ['codex', 'exec', 'resume', *common, '-o', str(output), session, prompt]
-            result = run(command, workdir)
+                command = ['codex', 'exec', 'resume', *common, '-o', str(output), session, '-']
+            result = run(command, workdir, stdin_text=prompt)
             log = result.stdout + result.stderr
             if result.returncode != 0 or not output.exists():
                 raise RuntimeError(log[-2000:])
@@ -244,6 +250,9 @@ def run_agy(model, turns, _spec, tools):
                          + SYSTEM_PROMPT + '\n')
         conversation, outputs, usage = None, [], []
         for prompt in turns:
+            # agy takes its prompt only as an argument.
+            if len(prompt.encode()) >= MAX_ARGUMENT_BYTES:
+                raise ValueError(f'prompt of {len(prompt.encode())} bytes is too long for agy')
             resume = ['--conversation', conversation] if conversation else []
             result = run(['agy', '--agent', 'plain', '--model', model, '--output-format', 'json', *resume,
                           '-p', prompt], workdir)

@@ -15,8 +15,11 @@ N is the student's sentence count, W the word count of what the Dashboard extrac
 student's edit, S the section the edit landed in.
 
 The six current models take turns within each band and edit type, so each covers its share of
-every cell. Runs go through generate_texts.py's runners and neutral system prompt. Every call is
-saved as JSON under --store and skipped when it exists, so a run can stop and resume.
+every cell. The assignments are saved in the store (schedule.json): a later or larger units file
+keeps them and continues the turns for new units. Runs go through generate_texts.py's runners and
+neutral system prompt. Every call is saved as JSON under --store and skipped when it exists, so a
+run can stop and resume. An edit whose passage isn't in the parent article is skipped before any
+call; a pair whose call fails is tried again on later runs, up to MAX_ATTEMPTS times (failures.json).
 
 --assemble cleans each reply (a fenced block if there is one, else the reply without chat
 framing), applies it to the parent revision's wikitext (an addition is inserted where the
@@ -126,17 +129,28 @@ def build_prompt(unit, wikitext):
                           'requested_sentences': n, 'requested_words': unit['word_count']}
 
 
-def schedule(units):
+def cell_of(unit):
+    return unit['factors']['band'], unit['factors']['edit_type']
+
+
+def schedule(units, store):
     """(unit, model) pairs: within each band and edit type, units in revision order take the models
-    in turn, each cell starting one model further on, so the models share every cell and the whole."""
+    in turn, each cell starting one model further on, so the models share every cell and the whole.
+    Assignments already in the store's schedule.json are kept; new units continue each cell's turns."""
+    path = store / 'schedule.json'
+    assigned = {int(rev): model for rev, model in json.loads(path.read_text()).items()} if path.exists() else {}
     cells = defaultdict(list)
     for unit in units:
-        cells[(unit['factors']['band'], unit['factors']['edit_type'])].append(unit)
-    pairs = []
+        cells[cell_of(unit)].append(unit)
     for offset, cell in enumerate(sorted(cells)):
-        for index, unit in enumerate(sorted(cells[cell], key=lambda u: u['rev_id'])):
-            pairs.append((unit, MODELS[(index + offset) % len(MODELS)]))
-    return pairs
+        taken = sum(1 for unit in cells[cell] if unit['rev_id'] in assigned)
+        for unit in sorted(cells[cell], key=lambda u: u['rev_id']):
+            if unit['rev_id'] not in assigned:
+                assigned[unit['rev_id']] = MODELS[(taken + offset) % len(MODELS)]
+                taken += 1
+    store.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({str(rev): model for rev, model in sorted(assigned.items())}, indent=1))
+    return [(unit, assigned[unit['rev_id']]) for unit in units]
 
 
 def record_path(store, unit, model):
@@ -150,22 +164,39 @@ def needs_generation(path):
     return record.get('assembly', {}).get('status', 'ok') != 'ok' and record.get('attempt', 1) < MAX_ATTEMPTS
 
 
+def passage_found(unit, wikitext):
+    """For an edit, whether the passage the student changed is in the parent article, so the AI's
+    revision can replace it. A second generation can't change this, so it's checked first."""
+    if unit['factors']['edit_type'] != 'edit':
+        return True
+    return splice({'human_factors': unit['factors']}, unit, wikitext, '') is not None
+
+
 def generate(store, units, limit, models):
     done = 0
-    for unit, model in schedule(units):
+    failures_path = store / 'failures.json'
+    failures = json.loads(failures_path.read_text()) if failures_path.exists() else {}
+    for unit, model in schedule(units, store):
         path = record_path(store, unit, model)
-        if model not in models or not needs_generation(path):
+        key = str(unit['rev_id'])
+        if model not in models or not needs_generation(path) or failures.get(key, 0) >= MAX_ATTEMPTS:
             continue
         if limit is not None and done >= limit:
             return
+        wikitext = parent_wikitext(unit['from_rev_id'], store / 'parents')
+        if not passage_found(unit, wikitext):
+            print(f"SKIPPED {unit['rev_id']}: passage not found in the parent article", file=sys.stderr)
+            continue
         attempt = json.loads(path.read_text()).get('attempt', 1) + 1 if path.exists() else 1
         spec = gt.MODELS[model]
         started = datetime.datetime.now(datetime.timezone.utc)
         try:
-            prompt, extra = build_prompt(unit, parent_wikitext(unit['from_rev_id'], store / 'parents'))
+            prompt, extra = build_prompt(unit, wikitext)
             outputs, details = gt.RUNNERS[spec['runner']](model, [prompt], spec, True)
-        except Exception as error:  # record nothing; the pair is retried next run
-            print(f"FAILED {model} {unit['rev_id']}: {error}", file=sys.stderr)
+        except Exception as error:  # record the failure; the pair is retried up to MAX_ATTEMPTS times
+            failures[key] = failures.get(key, 0) + 1
+            failures_path.write_text(json.dumps(failures, indent=1))
+            print(f"FAILED {model} {unit['rev_id']} ({failures[key]}/{MAX_ATTEMPTS}): {error}", file=sys.stderr)
             continue
         record = {'model': model, **spec, 'condition': CONDITIONS[unit['factors']['edit_type']], 'tools': True,
                   'pair_rev_id': unit['rev_id'], 'from_rev_id': unit['from_rev_id'],
@@ -206,17 +237,24 @@ def splice(record, unit, wikitext, text):
         return wikitext[:start] + text + wikitext[end + len(passages[-1]):]
     lines = wikitext.split('\n')
     at = min(max((unit['metadata'].get('first_changed_line') or 1) - 1, 0), len(lines))
+    # Sentences the student inserted into a paragraph: that paragraph is first_changed_line, so the
+    # AI's addition goes after it rather than before.
+    if 'inserted_sentences' in (unit['metadata'].get('change_kinds') or {}):
+        at = min(at + 1, len(lines))
+        return '\n'.join(lines[:at] + ['', text] + lines[at:])
     return '\n'.join(lines[:at] + [text, ''] + lines[at:])
 
 
 def assemble(store, units, out):
     by_rev = {unit['rev_id']: unit for unit in units}
+    scheduled = dict((unit['rev_id'], model) for unit, model in schedule(units, store))
     counts = defaultdict(int)
     with out.open('w') as file:
         for path in sorted(store.glob('*/short_*/*.json')):
             record = json.loads(path.read_text())
             unit = by_rev.get(record['pair_rev_id'])
-            if unit is None:
+            # One partner per student edit: the scheduled model's.
+            if unit is None or scheduled.get(unit['rev_id']) != record['model']:
                 continue
             text = clean_reply(record['raw_output'])
             wikitext = parent_wikitext(record['from_rev_id'], store / 'parents')
