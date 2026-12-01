@@ -104,7 +104,10 @@ module.exports = (env) => {
       !env.DISABLE_ESLINT && new ESLintPlugin({
         files: 'app/assets/javascripts/**/*.{js,jsx}',
         failOnError: isProductionOrCI,
-        lintDirtyModulesOnly: !isProductionOrCI
+        lintDirtyModulesOnly: !isProductionOrCI,
+        // Production and CI builds report only errors (which still fail the
+        // build). Warnings show up in development and `yarn lint`.
+        quiet: isProductionOrCI
       }),
 
       new MiniCssExtractPlugin({
@@ -154,6 +157,8 @@ module.exports = (env) => {
       jquery: 'jQuery',
     },
     devtool,
+    // Bundle-size hints repeat the same list of large assets on every build.
+    performance: { hints: false },
     stats: env.stats ? 'normal' : 'minimal',
   };
 

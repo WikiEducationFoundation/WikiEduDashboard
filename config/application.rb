@@ -36,6 +36,11 @@ module WikiEduDashboard
     # config.i18n.load_path += Dir[Rails.root.join('my', 'locales', '*.{rb,yml}').to_s]
     config.i18n.default_locale = :en
 
+    # File attachments use Paperclip, not Active Storage, so there are no image
+    # variants to process. Without this, every boot (including `db:migrate` on
+    # deploy) warns that the image_processing gem is missing.
+    config.active_storage.variant_processor = :disabled
+
     ## NOTE - LOCALES with hyphens creates and error when exporting translation files
     ## currently can't add :ku-latn, :roa-tara, or :zh-hans (:zh-CN)
     # config.i18n.available_locales = [:en, :de, :bcl, :de, :es, :ja, :ksh, :lb, :nl, :pl, :pt, :qqq, :ru, :ur]
