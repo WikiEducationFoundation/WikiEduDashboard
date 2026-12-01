@@ -118,17 +118,16 @@ class Query::RankedArticlesCoursesQuery
 
   def apply_range_filters(query)
     q = query
-    q = apply_min_max(q, 'articles_courses.character_sum', @char_added_from, @char_added_to)
-    q = apply_min_max(q, 'articles_courses.references_count', @references_count_from,
-                      @references_count_to)
-    q = apply_min_max(q, 'articles_courses.view_count', @view_count_from, @view_count_to)
-    q
+    q = apply_min_max(q, :character_sum, @char_added_from, @char_added_to)
+    q = apply_min_max(q, :references_count, @references_count_from, @references_count_to)
+    apply_min_max(q, :view_count, @view_count_from, @view_count_to)
   end
 
   def apply_min_max(query, column, min_val, max_val)
+    table = ArticlesCourses.arel_table
     q = query
-    q = q.where("#{column} >= ?", min_val) if min_val.present?
-    q = q.where("#{column} <= ?", max_val) if max_val.present?
+    q = q.where(table[column].gteq(min_val)) if min_val.present?
+    q = q.where(table[column].lteq(max_val)) if max_val.present?
     q
   end
 end
