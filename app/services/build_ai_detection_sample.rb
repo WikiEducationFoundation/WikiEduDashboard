@@ -20,7 +20,8 @@ require_dependency "#{Rails.root}/lib/wiki_api/article_content"
 class BuildAiDetectionSample
   attr_reader :sample_name, :created, :existing, :skipped
 
-  # Same floor as production alerting; shorter text is not worth a detector call.
+  # Same floor as production alerting; shorter text is not worth a detector call,
+  # except in a sample built to study short text.
   MIN_PLAIN_TEXT_LENGTH = CheckRevisionWithPangram::MIN_PLAIN_TEXT_LENGTH
 
   # rev_id, from_rev_id and revision_ai_scores.revision_id are 4-byte integer
@@ -41,9 +42,12 @@ class BuildAiDetectionSample
     { ground_truth: AiDetectionSample::HUMAN, provenance: AiDetectionSample::PRE_LLM_TERM }
   end
 
-  def initialize(sample_name:, verbose: false)
+  # min_text_length: plaintext characters a unit needs. The default matches
+  # production alerting; a study of short texts sets its own.
+  def initialize(sample_name:, verbose: false, min_text_length: MIN_PLAIN_TEXT_LENGTH)
     @sample_name = sample_name
     @verbose = verbose
+    @min_text_length = min_text_length
     @created = []
     @existing = []
     @skipped = []
@@ -73,7 +77,7 @@ class BuildAiDetectionSample
 
     plaintext = GetRevisionPlaintext.new(rev_id, wiki, diff_mode:, from_rev:)
     text = plaintext.plain_text
-    return skip(url || rev_id, 'not enough text') if text.to_s.length < MIN_PLAIN_TEXT_LENGTH
+    return skip(url || rev_id, 'not enough text') if text.to_s.length < @min_text_length
 
     create_unit(wiki:, rev_id:, from_rev_id: from_rev, diff_mode:, plain_text: text,
                 url: url || unit_url(wiki, rev_id, from_rev, diff_mode),
@@ -110,7 +114,7 @@ class BuildAiDetectionSample
     sha = Digest::SHA256.hexdigest(plain_text.to_s)
     unit = AiDetectionSample.find_by(sample_name:, text_sha256: sha)
     return remember(existing, unit) if unit
-    return skip(url || sha, 'not enough text') if plain_text.to_s.length < MIN_PLAIN_TEXT_LENGTH
+    return skip(url || sha, 'not enough text') if plain_text.to_s.length < @min_text_length
 
     create_unit(plain_text:, url:, **attrs)
   end
