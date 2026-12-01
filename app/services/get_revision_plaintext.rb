@@ -6,8 +6,11 @@ require_dependency "#{Rails.root}/lib/ai/non_prose_line_filter"
 
 class GetRevisionPlaintext
   # changed_wikitext is the wikitext added in a diff (nil for a whole revision),
-  # with the references that plain_text drops.
-  attr_reader :plain_text, :article_title, :changed_wikitext
+  # with the references that plain_text drops. diff_extractor is the
+  # WikiApi::DiffWikitextExtractor that found it (nil for a whole revision), whose
+  # changes say what kind of edit the diff was. from_rev is the revision the diff is
+  # from: the parent revision unless one was given.
+  attr_reader :plain_text, :article_title, :changed_wikitext, :diff_extractor, :from_rev
 
   def initialize(mw_rev_id, wiki, diff_mode: true, from_rev: nil)
     @wiki = wiki
@@ -73,7 +76,8 @@ class GetRevisionPlaintext
   # excluding pre-existing content when new text is an
   # independent sentence addition.
   def generate_wikitext_from_diff_table
-    @changed_wikitext = WikiApi::DiffWikitextExtractor.new(@diff_table).changed_wikitext
+    @diff_extractor = WikiApi::DiffWikitextExtractor.new(@diff_table)
+    @changed_wikitext = @diff_extractor.changed_wikitext
   end
 
   def fetch_parsed_changed_wikitext
