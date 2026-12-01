@@ -7,7 +7,16 @@ require 'capistrano/setup'
 require 'capistrano/deploy'
 
 require 'capistrano/scm/git'
-install_plugin Capistrano::SCM::Git
+# The stock plugin updates the repo mirror with `git remote update --prune`,
+# which lists every changed ref -- including all of GitHub's refs/pull/* --
+# on every deploy. Fetch quietly instead; errors are still printed.
+class QuietGit < Capistrano::SCM::Git
+  def update_mirror
+    git :remote, 'set-url', 'origin', git_repo_url
+    git :fetch, '--quiet', '--prune', 'origin'
+  end
+end
+install_plugin QuietGit
 
 # Include tasks from other gems included in your Gemfile
 #
