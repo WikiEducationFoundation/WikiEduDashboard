@@ -23,6 +23,6 @@ class HallucinationChecksController < ApplicationController
 
   def show
     @check = HallucinationCheck.find(params[:id])
-    @presenter = GptzeroHallucinationPresenter.new(@check.result)
+    @presenter = GptzeroHallucinationPresenter.new(@check.result, document: @check.document)
   end
 end
