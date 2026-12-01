@@ -78,7 +78,9 @@ class CampaignUsersPresenter
   def filter_by_edit_count(scope, min_str, max_str)
     min_val = parse_int(min_str)
     max_val = parse_int(max_str)
-    apply_optional_range_filter(scope, 'courses_users.revision_count', min_val, max_val)
+    return scope unless min_val || max_val
+
+    scope.where(revision_count: min_val..max_val)
   end
 
   def filter_by_program(scope, program_ids)
@@ -90,18 +92,6 @@ class CampaignUsersPresenter
 
   def normalize_program_ids(program_ids)
     Array(program_ids).filter_map { |id| parse_int(id) }
-  end
-
-  def apply_optional_range_filter(scope, column, min_val, max_val)
-    if min_val && max_val
-      scope.where("#{column} BETWEEN ? AND ?", min_val, max_val)
-    elsif min_val
-      scope.where("#{column} >= ?", min_val)
-    elsif max_val
-      scope.where("#{column} <= ?", max_val)
-    else
-      scope
-    end
   end
 
   def parse_int(value)
