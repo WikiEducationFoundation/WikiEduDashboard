@@ -175,7 +175,9 @@ ScoreDetectorComparisonCore.status                                  # progress, 
 ScoreDetectorComparisonCore.stop                                    # stop after the current chunk
 ```
 
-`start(detectors: [...])` limits the run to some detectors. The run stops on its own,
+`start(detectors: [...])` limits the run to some detectors, and `plan` and `start` with
+`sample_names: [...]` score those samples' units instead of the core texts, with the same
+safeguards (see Short texts below). The run stops on its own,
 saying why in `status['message']`, when:
 - a vendor answers with a different model version;
 - ten calls in a row fail, or 50 calls of one detector fail;
@@ -204,6 +206,35 @@ bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/lo
 ```
 
 The export holds scores and window or segment details, no text.
+
+## Short texts
+
+The core texts are at least 88 words long (the human ones at least 125), so they can't show
+where detectors stop being reliable on short text. The short-text round (December 2026) uses
+a new, independent sample from one sentence to about 300 words: pre-ChatGPT student edits,
+each paired with an AI edit of the same article. Its samples go below the 500-character floor
+of production alerting, so they're built with `min_text_length:`; production alerting keeps
+its floor. Originality refuses texts under 50 words, so it has no result there.
+
+Build a sample from rows in a production console, then score it with the core job, a small
+pilot first:
+
+```ruby
+BuildAiDetectionSampleFromRows.new(sample_name: 'short_ai_edits_2026_12', rows:, min_text_length: 1).summary
+
+detectors = [RevisionAiScore::PANGRAM_V4_1_KEY, RevisionAiScore::ORIGINALITY_5_KEY,
+             RevisionAiScore::GPTZERO_5_0B_KEY, RevisionAiScore::PARATRACE_V10_KEY]
+samples = %w[short_student_edits_2026_12 short_ai_edits_2026_12]
+ScoreDetectorComparisonCore.plan(sample_names: samples, detectors:)
+# Pilot: stops once a vendor's spend passes its small cap.
+ScoreDetectorComparisonCore.start(sample_names: samples, detectors:,
+                                  max_credits: { originality: 30, paratrace: 30, gptzero: 3_000 })
+# When the pilot's results look right, start again with caps from the plan's estimates.
+```
+
+Pangram 4.1 has no credit balance to cap; the run's ten-failures-in-a-row stop covers its
+timeouts (seen on 2026-12-01). `ExportDetectorComparisonScores` includes these samples'
+scores, identified by sample name and text hash.
 
 ## Exemplars and challenge cases
 

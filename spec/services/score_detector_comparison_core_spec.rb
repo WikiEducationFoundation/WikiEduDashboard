@@ -68,6 +68,15 @@ describe ScoreDetectorComparisonCore do
 
       expect(described_class.units.map(&:id)).to eq(core_ids.sort)
     end
+
+    it "takes a named sample's units instead, one per distinct text" do
+      first = AiDetectionSample.create!(sample_name: 'short_ladder', plain_text: 'One sentence.')
+      AiDetectionSample.create!(sample_name: 'short_ladder_copy', plain_text: 'One sentence.')
+      second = AiDetectionSample.create!(sample_name: 'short_ladder', plain_text: 'Two sentences.')
+
+      expect(described_class.units(sample_names: %w[short_ladder short_ladder_copy]).map(&:id))
+        .to eq([first.id, second.id])
+    end
   end
 
   describe '.plan' do
@@ -98,6 +107,14 @@ describe ScoreDetectorComparisonCore do
                                                    'gptzero' => 100 })
       expect(status).not_to have_key('unit_ids')
       expect(described_class.run['unit_ids']).to eq(core_ids.sort)
+    end
+
+    it "records a named sample as the run's texts" do
+      unit = AiDetectionSample.create!(sample_name: 'short_ladder', plain_text: 'One sentence.')
+      described_class.start(max_credits: 100, sample_names: ['short_ladder'])
+
+      expect(described_class.run).to include('sample_names' => ['short_ladder'],
+                                             'unit_ids' => [unit.id])
     end
 
     it 'refuses the production key' do
