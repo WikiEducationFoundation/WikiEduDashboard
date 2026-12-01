@@ -48,7 +48,7 @@ Confirmed on the server during the September 2026 OS upgrade unless marked other
 | TLS certificates come from Let's Encrypt via the certbot snap with the **Apache authenticator** (HTTP-01). | Port 80 must stay open to the whole internet; Let's Encrypt validates from multiple, unpublished addresses. |
 | `backup.sh` (weekly, Sunday 20:00) calls `https://dashboard.wikiedu.org/system/can_start_backup.json` from the server itself. | Traffic to the server's own public address is delivered over loopback and never reaches the Cloud Firewall. Unaffected. |
 | Deploys are Capistrano over SSH from a staff machine; LTI launches, Wikimedia OAuth callbacks, LTIAAS and Mailgun callbacks, the uptime monitor, and all users arrive over HTTPS. | Covered by rules 1 and 2. |
-| Outbound dependencies: Wikimedia APIs (IPv6), the replica-revision Toolforge tools, Mailgun, Sentry, Salesforce, LTIAAS, Pangram and Originality.ai, Debian and redis.io package mirrors, snapd, NTP, DNS, the Linode metadata service. | Outbound policy ACCEPT. Restricting outbound is possible later but needs every one of these enumerated first. |
+| Outbound dependencies: Wikimedia APIs (IPv6), the wikiedudashboard Toolforge tool, Mailgun, Sentry, Salesforce, LTIAAS, Pangram and Originality.ai, Debian and redis.io package mirrors, snapd, NTP, DNS, the Linode metadata service. | Outbound policy ACCEPT. Restricting outbound is possible later but needs every one of these enumerated first. |
 | Out-of-band access: LISH/Weblish in Cloud Manager works regardless of network rules. | The safety net if an SSH rule is ever wrong. |
 
 ## The rule set
