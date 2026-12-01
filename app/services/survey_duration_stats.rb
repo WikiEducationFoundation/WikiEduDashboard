@@ -13,7 +13,7 @@
 #   # => { survey1.id => "4m 32s", survey2.id => "--" }
 #
 class SurveyDurationStats
-  attr_reader :durations
+  attr_reader :durations, :survey
 
   def initialize(survey)
     @survey = survey
@@ -89,6 +89,21 @@ class SurveyDurationStats
     end
   end
 
+  def self.format_duration(seconds)
+    return '--' if seconds.nil?
+    if seconds >= 3600
+      "#{seconds / 3600}h #{(seconds % 3600) / 60}m"
+    elsif seconds >= 60
+      "#{seconds / 60}m #{seconds % 60}s"
+    else
+      "#{seconds}s"
+    end
+  end
+
+  def self.duration_sql_expression
+    Arel.sql('TIMESTAMPDIFF(SECOND, started_at, completed_at)')
+  end
+
   # --- Private ----------------------------------------------------------------
 
   private
@@ -104,20 +119,5 @@ class SurveyDurationStats
 
   def format_duration(seconds)
     self.class.format_duration(seconds)
-  end
-
-  def self.format_duration(seconds)
-    return '--' if seconds.nil?
-    if seconds >= 3600
-      "#{seconds / 3600}h #{(seconds % 3600) / 60}m"
-    elsif seconds >= 60
-      "#{seconds / 60}m #{seconds % 60}s"
-    else
-      "#{seconds}s"
-    end
-  end
-
-  def self.duration_sql_expression
-    Arel.sql('TIMESTAMPDIFF(SECOND, started_at, completed_at)')
   end
 end

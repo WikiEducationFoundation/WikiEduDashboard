@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-class CreateSurveySessions < ActiveRecord::Migration[7.0]
+class CreateSurveySessions < ActiveRecord::Migration[8.1]
   def change
     create_table :survey_sessions do |t|
       t.integer :survey_id, null: false
@@ -8,7 +8,6 @@ class CreateSurveySessions < ActiveRecord::Migration[7.0]
       t.integer :survey_notification_id
       t.datetime :started_at, null: false
       t.datetime :completed_at
-
 
       t.timestamps
     end

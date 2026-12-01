@@ -41,10 +41,8 @@ module SurveySessionsHelper
   private
 
   def survey_stats_for(survey)
-    # Reuse the controller-set instance when available (results page).
-    if defined?(@survey_stats) && @survey_stats&.durations && @survey_stats
-      return @survey_stats
-    end
+    # Reuse the controller-set instance when it matches the requested survey.
+    return @survey_stats if defined?(@survey_stats) && @survey_stats&.survey == survey
 
     # Fallback: build a one-off instance.
     SurveyDurationStats.new(survey)

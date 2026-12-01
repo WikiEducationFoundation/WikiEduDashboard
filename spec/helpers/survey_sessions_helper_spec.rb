@@ -114,4 +114,18 @@ describe SurveySessionsHelper, type: :helper do
       expect(helper.batch_average_duration(survey)).to eq('2m 30s')
     end
   end
+
+  describe 'reusing @survey_stats' do
+    let(:other_survey) { create(:survey, name: 'Other Survey') }
+
+    it 'reuses @survey_stats only when it matches the requested survey' do
+      create_completed_session(survey, user, 120)
+      create_completed_session(other_survey, user, 300)
+      stats = SurveyDurationStats.new(survey)
+      assign(:survey_stats, stats)
+
+      expect(helper.average_duration(survey)).to eq('2m 0s')
+      expect(helper.average_duration(other_survey)).to eq('5m 0s')
+    end
+  end
 end

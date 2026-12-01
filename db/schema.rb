@@ -791,10 +791,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_120000) do
     t.integer "survey_id", null: false
     t.integer "user_id", null: false
     t.integer "survey_notification_id"
-    t.datetime "started_at", precision: nil, null: false
-    t.datetime "completed_at", precision: nil
-    t.datetime "created_at", precision: nil, null: false
-    t.datetime "updated_at", precision: nil, null: false
+    t.datetime "started_at", null: false
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["survey_id"], name: "index_survey_sessions_on_survey_id"
   end
 
