@@ -5,11 +5,24 @@
 # This is used to cleanly separate query logic from presenter code.
 # It uses a deferred join via a subquery for improved performance on large datasets.
 class Query::RankedArticlesCoursesQuery
-  def initialize(courses:, per_page:, offset:, too_many:, sort_column: nil, sort_direction: nil)
+  def initialize(courses:, per_page:, offset:, too_many:, article_title: nil, course_title: nil,
+                 char_added_from: nil, char_added_to: nil,
+                 references_count_from: nil, references_count_to: nil,
+                 view_count_from: nil, view_count_to: nil, school: nil,
+                 sort_column: nil, sort_direction: nil)
     @courses = courses
     @per_page = per_page
     @offset = offset
     @too_many = too_many
+    @article_title = article_title
+    @course_title = course_title
+    @school = school
+    @char_added_from = char_added_from
+    @char_added_to = char_added_to
+    @references_count_from = references_count_from
+    @references_count_to = references_count_to
+    @view_count_from = view_count_from
+    @view_count_to = view_count_to
     @sort_column = sort_column
     @sort_direction = sort_direction
   end
@@ -30,6 +43,10 @@ class Query::RankedArticlesCoursesQuery
 
   ARTICLES_JOIN = 'LEFT OUTER JOIN articles ON articles.id = articles_courses.article_id'
 
+  def total_count
+    base_subquery.count
+  end
+
   private
 
   # The views the page shows are computed per row (ArticleHelper#calculate_view_count):
@@ -44,8 +61,11 @@ class Query::RankedArticlesCoursesQuery
   SORT_COLUMNS = {
     'title' => 'articles.title',
     'view_sum' => VIEWS_SQL,
+    'views' => VIEWS_SQL,
     'character_sum' => 'articles_courses.character_sum',
-    'references_count' => 'articles_courses.references_count'
+    'char_added' => 'articles_courses.character_sum',
+    'references_count' => 'articles_courses.references_count',
+    'references' => 'articles_courses.references_count'
   }.freeze
   DIRECTIONS = %w[ASC DESC].freeze
   DEFAULT_ORDER = 'articles.deleted ASC, articles_courses.character_sum DESC'
@@ -54,13 +74,20 @@ class Query::RankedArticlesCoursesQuery
   # The order spans the articles table, so it is joined: `includes` would make
   # Rails eager-load it and select every articles column into the subquery.
   def subquery
-    ArticlesCourses
-      .left_joins(:article)
-      .where(course_id: @courses.map(&:id), tracked: true)
-      .select(:id)
+    base_subquery
       .then { |q| @too_many ? q : q.order(order_clause) }
       .limit(@per_page)
       .offset(@offset)
+  end
+
+  def base_subquery
+    q = ArticlesCourses
+        .left_joins(:article)
+        .where(course_id: @courses.map(&:id), tracked: true)
+
+    q = apply_text_filters(q)
+    q = apply_range_filters(q)
+    q.select(:id)
   end
 
   def order_clause
@@ -68,5 +95,40 @@ class Query::RankedArticlesCoursesQuery
     direction = DIRECTIONS.find { |d| d.casecmp?(@sort_direction.to_s) }
     return DEFAULT_ORDER unless column && direction
     Arel.sql(column).public_send(direction.downcase)
+  end
+
+  def apply_text_filters(query)
+    q = query
+
+    if @article_title.present?
+      q = q.joins(:article).where('articles.title LIKE ?', "%#{@article_title}%")
+    end
+    if @course_title.present?
+      like = "%#{@course_title}%"
+      q = q.joins(:course).where('courses.title LIKE ?', like)
+    end
+
+    if @school.present?
+      school_list = Array(@school).reject(&:blank?)
+      q = q.joins(:course).where(courses: { school: school_list }) if school_list.any?
+    end
+
+    q
+  end
+
+  def apply_range_filters(query)
+    q = query
+    q = apply_min_max(q, 'articles_courses.character_sum', @char_added_from, @char_added_to)
+    q = apply_min_max(q, 'articles_courses.references_count', @references_count_from,
+                      @references_count_to)
+    q = apply_min_max(q, 'articles_courses.view_count', @view_count_from, @view_count_to)
+    q
+  end
+
+  def apply_min_max(query, column, min_val, max_val)
+    q = query
+    q = q.where("#{column} >= ?", min_val) if min_val.present?
+    q = q.where("#{column} <= ?", max_val) if max_val.present?
+    q
   end
 end

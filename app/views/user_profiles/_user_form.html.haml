@@ -48,9 +48,8 @@
                   #icon
                     %p &#x2709;
                 .rails_editable-field
-                  - if @user.email.present?
-                    %p.rails_editable-content
-                      = @user.email
+                  %p.rails_editable-content
+                    = @user.email
                   = text_area(:email, :email, class: 'rails_editable-input', placeholder: t("users.useremail_placeholder"), autocomplete: 'email')
 
           .section.info-pill{class: ('has-content' if @user&.user_profile&.location.present? || current_user == @user)}
