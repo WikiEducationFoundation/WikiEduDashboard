@@ -114,4 +114,51 @@ describe WikiApi::DiffWikitextExtractor do
     added = "Aksum was a kingdom#{ins(' It traded with Rome.')}"
     expect(changed_wikitext(deleted, added)).to include('Aksum was a kingdom')
   end
+
+  describe '#changes and #deletions' do
+    def table(*rows)
+      header = '<tr><td colspan="2" class="diff-lineno">Line 1,204:</td>' \
+               '<td colspan="2" class="diff-lineno">Line 1,204:</td></tr>'
+      "<table>#{header}#{rows.join}</table>"
+    end
+
+    def context(text)
+      "<tr><td class=\"diff-context\"><div>#{text}</div></td>" \
+        "<td class=\"diff-context\"><div>#{text}</div></td></tr>"
+    end
+
+    def deleted(text)
+      "<tr><td class=\"diff-deletedline\"><div>#{text}</div></td>" \
+        '<td class="diff-empty"></td></tr>'
+    end
+
+    def added(text)
+      "<tr><td class=\"diff-empty\"></td><td class=\"diff-addedline\"><div>#{text}</div></td></tr>"
+    end
+
+    it 'records each change with its kind, line and hunk' do
+      extractor = described_class.new(table(context('Context.'), deleted('Removed.'),
+                                            added('Added.')))
+
+      expect(extractor.changes).to eq([{ kind: :new_line, text: 'Added.', before: nil,
+                                         line: 1206, hunk: 1 }])
+      expect(extractor.deletions).to eq([{ before: 'Removed.', line: 1205, hunk: 1 }])
+    end
+
+    it 'classifies whole sentences inserted into a paragraph and rewritten paragraphs' do
+      inserted = "#{CGI.escapeHTML(obscure)}#{ins(new_sentence)} #{CGI.escapeHTML(stone_age)}"
+      rewritten = "#{ins('Little is known.')} #{CGI.escapeHTML(stone_age)}"
+      kinds = [inserted, rewritten].map do |added_html|
+        described_class.new(diff_row("#{obscure} #{stone_age}", added_html)).changes.first[:kind]
+      end
+
+      expect(kinds).to eq(%i[inserted_sentences rewritten_line])
+    end
+
+    it 'notices a paragraph the diff marks as moved' do
+      moved = added('<a class="mw-diff-movedpara-right" href="#movedpara_1_0_lhs">⚫</a>Old text.')
+      expect(described_class.new(table(moved)).moved_text?).to be(true)
+      expect(described_class.new(table(added('New text.'))).moved_text?).to be(false)
+    end
+  end
 end
