@@ -52,9 +52,8 @@ class CoursesController < ApplicationController
 
   def update
     validate
-    reject_rename_of_confidential_course { return }
     slug_from_params if should_set_slug?
-    reject_rename_of_event_synced_course { return }
+    reject_disallowed_rename { return }
     reject_invalid_grant_id { return }
     handle_course_announcement(@course.instructors.first)
     @course.update update_params
@@ -368,6 +367,13 @@ class CoursesController < ApplicationController
   def confidential_param?
     return false unless Features.wiki_ed?
     ActiveRecord::Type::Boolean.new.cast(params[:course][:confidential]).present?
+  end
+
+  # Each guard renders and then yields to the caller's block, which returns from
+  # the action, so at most one of them renders.
+  def reject_disallowed_rename(&)
+    reject_rename_of_confidential_course(&)
+    reject_rename_of_event_synced_course(&)
   end
 
   # The obfuscated title and school of a privacy-mode course are what keep it
