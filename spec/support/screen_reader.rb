@@ -72,14 +72,14 @@ module ScreenReaderHelpers
   # Waits until the log has been quiet for a moment (or, given `until_logged`, until
   # that text appears), then returns the utterances logged after `offset`.
   def screen_reader_speech_since(offset, until_logged: nil, limit: 10)
-    deadline = Time.zone.now + limit
+    deadline = now + limit
     size = File.size(orca_log)
-    changed_at = Time.zone.now
-    while Time.zone.now < deadline
+    changed_at = now
+    while now < deadline
       break if until_logged ? orca_log_since(offset).include?(until_logged) : quiet?(changed_at)
       if File.size(orca_log) != size
         size = File.size(orca_log)
-        changed_at = Time.zone.now
+        changed_at = now
       end
       sleep 0.1
     end
@@ -87,6 +87,12 @@ module ScreenReaderHelpers
   end
 
   private
+
+  # A monotonic clock, which travel_to and freeze_time don't stop; with a
+  # stopped clock, waiting for speech would never end.
+  def now
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
 
   def orca_log
     ENV.fetch('ORCA_DEBUG_LOG')
@@ -97,7 +103,7 @@ module ScreenReaderHelpers
   end
 
   def quiet?(changed_at)
-    Time.zone.now - changed_at > QUIET_SECONDS
+    now - changed_at > QUIET_SECONDS
   end
 
   def utterances(log)
