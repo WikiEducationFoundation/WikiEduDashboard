@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
   create_table "admin_course_notes", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
     t.integer "courses_id"
     t.string "title"
@@ -536,6 +536,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_120000) do
     t.text "body"
     t.integer "user_id"
     t.datetime "created_at", precision: nil
+  end
+
+  create_table "hallucination_checks", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.integer "wiki_id"
+    t.integer "mw_rev_id"
+    t.string "url", limit: 1000
+    t.integer "requester_id"
+    t.string "status", default: "queued", null: false
+    t.text "document", size: :medium, null: false
+    t.integer "word_count"
+    t.integer "reference_count"
+    t.text "result", size: :medium
+    t.text "error"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "lti_consumer_keys", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|

@@ -687,6 +687,7 @@ Rails.application.routes.draw do
 
   get 'ai_tools' => 'ai_tools#show'
   post 'ai_tools/compare_ai_detectors' => 'ai_tools#compare_ai_detectors'
+  resources :hallucination_checks, only: %i[create show], path: 'ai_tools/hallucination_checks'
 
   namespace :mass_email do
     get 'term_recap' => 'term_recap#index'

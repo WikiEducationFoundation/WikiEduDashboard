@@ -1,0 +1,10 @@
+- sources.each do |source|
+  %div
+    - title = source['title'].presence || source['url'].presence || "##{source['id']}"
+    -# Only web links: a source URL comes from GPTZero, and a javascript: one would run here.
+    - if source['url'].to_s.match?(%r{\Ahttps?://}i)
+      = link_to title, source['url'], target: '_blank', rel: 'noopener'
+    - else
+      = title
+    - if source['stance']
+      = "(#{source['stance']})"
