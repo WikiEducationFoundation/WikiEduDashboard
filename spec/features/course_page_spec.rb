@@ -564,6 +564,9 @@ describe 'the course page', type: :feature, js: true do
              role: 0)
       login_as(super_admin)
       stub_oauth_edit
+      # No revisions, so the update runs to the end instead of stopping early.
+      stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
+        .to_return(status: 200, body: '{ "success": true, "data": [] }')
 
       expect_any_instance_of(CourseRevisionUpdater).to receive(:fetch_revisions_for_course_wiki)
         .at_least(1)
