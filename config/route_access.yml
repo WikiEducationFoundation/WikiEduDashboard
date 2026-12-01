@@ -156,6 +156,9 @@ claim_verification_exercises#take: signed_in
 claim_verification_responses#create: signed_in
 claim_verification_responses#index: admin
 
+confidential_course_details#show: admin
+confidential_course_details#update: admin
+
 copy_available_articles#create: editor
 copy_available_articles#preview: editor
 
