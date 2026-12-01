@@ -18,14 +18,18 @@ The six current models take turns within each band and edit type, so each covers
 every cell. The assignments are saved in the store (schedule.json): a later or larger units file
 keeps them and continues the turns for new units. Runs go through generate_texts.py's runners and
 neutral system prompt. Every call is saved as JSON under --store and skipped when it exists, so a
-run can stop and resume. An edit whose passage isn't in the parent article is skipped before any
-call; a pair whose call fails is tried again on later runs, up to MAX_ATTEMPTS times (failures.json).
+run can stop and resume. An edit whose passage can't be placed in the parent article (missing,
+repeated, or in pieces with other text between them) is skipped before any call. Each pair gets at
+most MAX_ATTEMPTS model calls, counted in attempts.json whether a call fails or its reply is
+unusable. A parent article that can't be fetched skips the pair for this run.
 
---assemble cleans each reply (a fenced block if there is one, else the reply without chat
-framing), applies it to the parent revision's wikitext (an addition is inserted where the
-student's edit went; an edit replaces the passage), and writes one JSON line per pair with the
-proposed wikitext. A reply that is empty, or a passage that can't be found, is marked unusable,
-and the next generation run tries that pair once more.
+--assemble cleans each reply (the longest fenced block if there is one, else the reply without
+chat framing or notes to the writer), checks it, applies it to the parent revision's wikitext (an
+addition is inserted where the student's edit went; an edit replaces the passage), and writes one
+JSON line per usable pair with the proposed wikitext. Unusable replies are marked with a reason and
+tried again while the pair has attempts left: empty, a refusal, far longer than asked (a whole
+article), or copied: more than COPY_LIMIT of the reply's 8-word runs already in the article or in
+the student's edit, which the model could find on the live article with its web access.
 short_texts/extract_ai_edits.rb then extracts each proposed edit the way the Dashboard extracts a
 student's, and writes rows for BuildAiDetectionSampleFromRows.
 
@@ -56,6 +60,10 @@ MODELS = ['claude-sonnet-5-5', 'claude-fable-5-1', 'gpt-5.6-luna', 'gpt-6-astra'
           'gemini-3.1-pro-preview']
 CONDITIONS = {'addition': 'short_addition', 'edit': 'short_edit'}
 MAX_ATTEMPTS = 2
+# Share of a reply's 8-word runs found in the parent article or the student's edit above which the
+# reply counts as copied rather than written.
+COPY_LIMIT = 0.2
+SHINGLE = 8
 
 # Research instrument: drafted by Claude Code and approved by Sage on 2026-12-01. Keep the wording
 # fixed once a run has started. Filled by plain replacement.
@@ -71,6 +79,11 @@ EDIT = ('Improve this passage from {place}:\n\n{passage}\n\nYou can rewrite, cor
 
 HEADING = re.compile(r'^(=+)\s*(.+?)\s*\1\s*$')
 FENCE = re.compile(r'```[a-zA-Z]*\n(.*?)```', re.S)
+REFUSAL = re.compile(r"^\W*(i(?:'m| am)? (?:sorry|unable|can(?:not|'t))|as an ai\b|i do(?:n't| not) have (?:access|the ability))",
+                     re.I)
+REF = re.compile(r'<ref[^>]*/>|<ref[^>]*>.*?</ref>', re.S)
+TEMPLATE = re.compile(r'\{\{[^{}]*\}\}')
+LINK = re.compile(r'\[\[(?:[^\]|]*\|)?([^\]]*)\]\]')
 
 
 def parent_wikitext(rev_id, cache):
@@ -157,46 +170,69 @@ def record_path(store, unit, model):
     return store / gt.slug(model) / CONDITIONS[unit['factors']['edit_type']] / f"{unit['rev_id']}.json"
 
 
-def needs_generation(path):
-    if not path.exists():
-        return True
-    record = json.loads(path.read_text())
-    return record.get('assembly', {}).get('status', 'ok') != 'ok' and record.get('attempt', 1) < MAX_ATTEMPTS
+def needs_generation(path, calls):
+    """No usable record yet, and model calls left."""
+    if calls >= MAX_ATTEMPTS:
+        return False
+    return not path.exists() or json.loads(path.read_text()).get('assembly', {}).get('status', 'ok') != 'ok'
 
 
-def passage_found(unit, wikitext):
-    """For an edit, whether the passage the student changed is in the parent article, so the AI's
-    revision can replace it. A second generation can't change this, so it's checked first."""
+def passages(unit):
+    return [p for p in (unit['metadata'].get('replaced_text') or '').split('\n\n') if p.strip()]
+
+
+def passage_problem(unit, wikitext):
+    """For an edit, why the passage the student changed can't be replaced in the parent article, or
+    None. Each paragraph must appear exactly once, and with only whitespace between them: a passage
+    in pieces would take the text between the pieces with it. A second generation can't change any
+    of this, so it's checked before calling a model."""
     if unit['factors']['edit_type'] != 'edit':
-        return True
-    return splice({'human_factors': unit['factors']}, unit, wikitext, '') is not None
+        return None
+    pieces = passages(unit)
+    if not pieces:
+        return 'no passage'
+    if any(wikitext.count(piece) == 0 for piece in pieces):
+        return 'passage not found'
+    if any(wikitext.count(piece) > 1 for piece in pieces):
+        return 'passage repeated'
+    starts = [wikitext.index(piece) for piece in pieces]
+    gaps = [wikitext[start + len(piece):following] for start, piece, following in zip(starts, pieces, starts[1:])]
+    if starts != sorted(starts) or any(gap.strip() for gap in gaps):
+        return 'passage in pieces'
+    return None
 
 
 def generate(store, units, limit, models):
     done = 0
-    failures_path = store / 'failures.json'
-    failures = json.loads(failures_path.read_text()) if failures_path.exists() else {}
+    attempts_path = store / 'attempts.json'
+    attempts = json.loads(attempts_path.read_text()) if attempts_path.exists() else {}
     for unit, model in schedule(units, store):
         path = record_path(store, unit, model)
         key = str(unit['rev_id'])
-        if model not in models or not needs_generation(path) or failures.get(key, 0) >= MAX_ATTEMPTS:
+        if model not in models or not needs_generation(path, attempts.get(key, 0)):
             continue
         if limit is not None and done >= limit:
             return
-        wikitext = parent_wikitext(unit['from_rev_id'], store / 'parents')
-        if not passage_found(unit, wikitext):
-            print(f"SKIPPED {unit['rev_id']}: passage not found in the parent article", file=sys.stderr)
+        try:
+            wikitext = parent_wikitext(unit['from_rev_id'], store / 'parents')
+        except Exception as error:  # not the model's doing; the pair waits for the next run
+            print(f"PARENT UNAVAILABLE {unit['rev_id']}: {error}", file=sys.stderr)
             continue
-        attempt = json.loads(path.read_text()).get('attempt', 1) + 1 if path.exists() else 1
+        problem = passage_problem(unit, wikitext)
+        if problem:
+            print(f"SKIPPED {unit['rev_id']}: {problem}", file=sys.stderr)
+            continue
+        # Counted before the call, so a failed call and an unusable reply share the same budget.
+        attempts[key] = attempts.get(key, 0) + 1
+        attempts_path.write_text(json.dumps(attempts, indent=1))
+        attempt = attempts[key]
         spec = gt.MODELS[model]
         started = datetime.datetime.now(datetime.timezone.utc)
         try:
             prompt, extra = build_prompt(unit, wikitext)
             outputs, details = gt.RUNNERS[spec['runner']](model, [prompt], spec, True)
-        except Exception as error:  # record the failure; the pair is retried up to MAX_ATTEMPTS times
-            failures[key] = failures.get(key, 0) + 1
-            failures_path.write_text(json.dumps(failures, indent=1))
-            print(f"FAILED {model} {unit['rev_id']} ({failures[key]}/{MAX_ATTEMPTS}): {error}", file=sys.stderr)
+        except Exception as error:
+            print(f"FAILED {model} {unit['rev_id']} (call {attempt}/{MAX_ATTEMPTS}): {error}", file=sys.stderr)
             continue
         record = {'model': model, **spec, 'condition': CONDITIONS[unit['factors']['edit_type']], 'tools': True,
                   'pair_rev_id': unit['rev_id'], 'from_rev_id': unit['from_rev_id'],
@@ -213,12 +249,12 @@ def generate(store, units, limit, models):
 
 
 def clean_reply(reply):
-    """The wikitext to apply: a fenced block if the reply has one, else the reply without a chat
-    preamble or closing offer."""
-    fenced = FENCE.search(reply)
-    if fenced:
-        return fenced.group(1).strip()
-    lines = reply.strip().split('\n')
+    """The wikitext to apply: the longest fenced block if the reply has one, else the reply without a
+    chat preamble or closing offer; either way without notes to the writer."""
+    reply = reply.replace('\r\n', '\n')
+    fenced = FENCE.findall(reply)
+    lines = max(fenced, key=len).strip().split('\n') if fenced else reply.strip().split('\n')
+    lines = [line for line in lines if not gt.NOTE_LINE.match(line.strip())]
     while lines and gt.PREAMBLE.match(lines[0].strip()):
         lines.pop(0)
     while lines and (not lines[-1].strip() or gt.CLOSING.match(lines[-1].strip())):
@@ -226,15 +262,53 @@ def clean_reply(reply):
     return '\n'.join(lines).strip()
 
 
+def prose_words(wikitext):
+    """Lowercased prose words of wikitext or plain text, for comparing texts."""
+    text = REF.sub(' ', wikitext)
+    for _ in range(5):  # templates nest
+        text = TEMPLATE.sub(' ', text)
+    text = re.sub(r"'{2,}", '', LINK.sub(r'\1', text))
+    return re.findall(r"[a-z0-9][a-z0-9'’-]*", text.lower())
+
+
+def shingles(words):
+    return {tuple(words[i:i + SHINGLE]) for i in range(len(words) - SHINGLE + 1)}
+
+
+def copied_fraction(text, unit, wikitext):
+    """Share of the reply's 8-word runs already in the parent article or in the student's edit. For
+    an edit, the passage being revised doesn't count: keeping some of it is the task."""
+    mine = shingles(prose_words(text))
+    if not mine:
+        return 0.0
+    passage = shingles(prose_words('\n\n'.join(passages(unit))))
+    existing = (shingles(prose_words(wikitext)) | shingles(prose_words(unit['plain_text']))) - passage
+    return round(len(mine & existing) / len(mine), 3)
+
+
+def reply_problem(text, record, unit, wikitext):
+    """Why a cleaned reply can't be used, or None."""
+    if not text:
+        return 'empty reply'
+    if REFUSAL.match(text):
+        return 'refusal'
+    requested = record.get('requested_words') or unit['word_count']
+    if len(text.split()) > max(3 * requested, requested + 300):
+        return 'far longer than asked'
+    if copied_fraction(text, unit, wikitext) > COPY_LIMIT:
+        return 'copied'
+    return None
+
+
 def splice(record, unit, wikitext, text):
     """The parent revision's wikitext with the AI's edit applied, or None if it can't be placed."""
     if record['human_factors']['edit_type'] == 'edit':
-        passages = [p for p in unit['metadata']['replaced_text'].split('\n\n') if p.strip()]
-        start = wikitext.find(passages[0])
-        end = wikitext.find(passages[-1], start) if start >= 0 else -1
-        if start < 0 or end < 0:
+        if passage_problem(unit, wikitext):
             return None
-        return wikitext[:start] + text + wikitext[end + len(passages[-1]):]
+        pieces = passages(unit)
+        start = wikitext.index(pieces[0])
+        end = wikitext.index(pieces[-1]) + len(pieces[-1])
+        return wikitext[:start] + text + wikitext[end:]
     lines = wikitext.split('\n')
     at = min(max((unit['metadata'].get('first_changed_line') or 1) - 1, 0), len(lines))
     # Sentences the student inserted into a paragraph: that paragraph is first_changed_line, so the
@@ -258,8 +332,8 @@ def assemble(store, units, out):
                 continue
             text = clean_reply(record['raw_output'])
             wikitext = parent_wikitext(record['from_rev_id'], store / 'parents')
-            proposed = splice(record, unit, wikitext, text) if text else None
-            status = 'ok' if proposed else ('empty reply' if not text else 'passage not found')
+            status = reply_problem(text, record, unit, wikitext) or passage_problem(unit, wikitext) or 'ok'
+            proposed = splice(record, unit, wikitext, text) if status == 'ok' else None
             record['assembly'] = {'status': status}
             path.write_text(json.dumps(record, indent=1, ensure_ascii=False))
             counts[status] += 1
@@ -273,6 +347,7 @@ def assemble(store, units, out):
             # The prompt after the article, which the parent revision id recovers: whole articles
             # don't fit a unit's metadata.
             row['prompt_task'] = record['prompt'].split(wikitext.strip(), 1)[-1].strip()
+            row['copied_fraction'] = copied_fraction(text, unit, wikitext)
             file.write(json.dumps({**row, 'reply_wikitext': text, 'proposed_wikitext': proposed,
                                    'partner_text': unit['plain_text']},
                                   ensure_ascii=False) + '\n')

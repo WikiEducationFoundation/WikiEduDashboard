@@ -286,20 +286,27 @@ bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/sh
 ```
 
 The model assignments are saved in the store (`schedule.json`), so a later or larger units
-file keeps them. An edit whose passage isn't in the parent article is skipped before any call,
-and a pair whose call fails is tried again on later runs, twice at most (`failures.json`).
+file keeps them. An edit whose passage can't be placed in the parent article (missing, repeated,
+or in pieces with other text between them) is skipped before any call. Each pair gets at most two
+model calls (`attempts.json`), whether a call fails or its reply is unusable; a parent article
+that can't be fetched just skips the pair for that run.
 Prompts go to the Claude and Codex CLIs on stdin, since a whole article can be longer than the
 128 KiB Linux allows for one command-line argument. `--assemble` cleans each reply and applies
 it to the parent revision's wikitext: an addition goes in where the student's edit went (after
-the paragraph, when the student inserted sentences into one), an edit replaces the passage. An
-empty reply is tried once more on the next generation run.
+the paragraph, when the student inserted sentences into one), an edit replaces the passage.
+Replies that can't be used are marked with a reason and tried again while the pair has a call
+left: empty, a refusal, far longer than asked (a whole article), or copied, meaning more than 20%
+of the reply's 8-word runs are already in the article or in the student's edit (which is on the
+live article, where web access can reach it).
 `extract_ai_edits.rb` diffs each proposed article against the parent revision with
 `GetProposedEditPlaintext` and extracts it exactly as `GetRevisionPlaintext` extracts a real
 edit; nothing is saved to Wikipedia. On the 20 demo student edits, applying each student's own
 saved revision this way reproduced the real extraction exactly (20/20). Rows are `ai` for
 additions and `ai_assisted` for edits (the passage revised was a student's), with the partner's
 revision id, the AI text's own band, and how much of it the AI wrote. As on the student side,
-AI edits that are copyedits (under 15% of their prose written) or over 300 words are left out. Build the sample in a
+AI edits that are copyedits (under 15% of their prose written), over 300 words, or without prose
+are left out. Pairs are lost on the AI side for these reasons, so the analysis should report the
+losses by model and band and compare matched pairs as well as the two whole samples. Build the sample in a
 production console:
 
 ```ruby

@@ -27,8 +27,8 @@ class ExtractAiEdits
   COLLECTOR = BuildAiDetectionSampleFromShortStudentEdits
   BANDS = COLLECTOR::BANDS
   KEPT = %w[vendor tier section new_section requested_sentences requested_words prompt_task
-            raw_output reply_wikitext models_used web_searches web_fetches tool_version generated_at
-            attempt].freeze
+            raw_output reply_wikitext copied_fraction models_used web_searches web_fetches
+            tool_version generated_at attempt].freeze
 
   attr_reader :rows, :skipped
 
@@ -64,6 +64,7 @@ class ExtractAiEdits
     return 'no text' if plaintext.plain_text.blank? || plaintext.diff_extractor.nil?
     return 'same as partner' if plaintext.plain_text == edit['partner_text']
     return 'over 300 words' if plaintext.plain_text.split.size > COLLECTOR::MAX_WORDS
+    return 'no prose' if ProseSentences.new(plaintext.plain_text).count.zero?
 
     'copyedit' if edit['condition'] == 'short_edit' &&
                   DiffEditSummary.new(plaintext.diff_extractor).changed_fraction.to_f <
@@ -71,7 +72,7 @@ class ExtractAiEdits
   end
 
   def factors(edit, sentences)
-    band = BANDS.find { |_band, range| range.cover?(sentences) }&.first || '0'
+    band = BANDS.find { |_band, range| range.cover?(sentences) }.first
     { 'pair_rev_id' => edit['pair_rev_id'].to_s, 'model' => edit['model'],
       'prompt' => edit['condition'], 'tools' => 'web', 'band' => band,
       'sentences' => sentences.to_s, 'human_band' => edit.dig('human_factors', 'band'),
