@@ -40,6 +40,8 @@ pending:
     - facilitator_stats.total_students_count
     # AI detection
     - ai_detection_samples.word_count
+    - hallucination_checks.reference_count
+    - hallucination_checks.word_count
   i18n:
     # Average words per student
     - metrics.word_count_average
