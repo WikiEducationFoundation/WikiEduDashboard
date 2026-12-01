@@ -51,7 +51,7 @@ const WikidataOverviewStats = ({
     },
     {
       key: 'descriptions',
-      label: 'Descriptions',
+      label: I18n.t('metrics.descriptions'),
       stats: [
         ['descriptions added', 'descriptions-added', I18n.t('metrics.added')],
         ['descriptions changed', 'descriptions-changed', I18n.t('metrics.changed')],
@@ -60,7 +60,7 @@ const WikidataOverviewStats = ({
     },
     {
       key: 'aliases',
-      label: 'Aliases',
+      label: I18n.t('metrics.aliases'),
       stats: [
         ['aliases added', 'aliases-added', I18n.t('metrics.added')],
         ['aliases changed', 'aliases-changed', I18n.t('metrics.changed')],
@@ -69,7 +69,7 @@ const WikidataOverviewStats = ({
     },
     {
       key: 'other',
-      label: 'Other',
+      label: I18n.t('metrics.other'),
       double: true,
       stats: [
         ['qualifiers added', 'qualifiers-added', I18n.t('metrics.qualifiers_added')],
