@@ -16,8 +16,8 @@ describe CourseCreationManager do
       ).permit!
     end
     let(:manager) do
-      described_class.new(course_params, { language: 'en', project: 'wikipedia' }, nil, nil,
-                          nil, instructor, nil, confidential: confidential)
+      described_class.new(course_params, { language: 'en', project: 'wikipedia' }, {}, nil,
+                          nil, nil, instructor, nil, confidential: confidential)
     end
 
     before { stub_wiki_validation }
@@ -70,7 +70,7 @@ describe CourseCreationManager do
 
       it 'gives a second privacy-mode course a different slug' do
         first = manager.create
-        second = described_class.new(course_params, { language: 'en', project: 'wikipedia' },
+        second = described_class.new(course_params, { language: 'en', project: 'wikipedia' }, {},
                                      nil, nil, nil, instructor, nil, confidential: true).create
         expect(second.slug).not_to eq(first.slug)
         expect(second).to be_persisted
@@ -79,7 +79,7 @@ describe CourseCreationManager do
       it 'does not reuse the number of a deleted privacy-mode course' do
         deleted = manager.create
         deleted.destroy
-        second = described_class.new(course_params, { language: 'en', project: 'wikipedia' },
+        second = described_class.new(course_params, { language: 'en', project: 'wikipedia' }, {},
                                      nil, nil, nil, instructor, nil, confidential: true).create
         expect(second.slug).not_to eq(deleted.slug)
       end

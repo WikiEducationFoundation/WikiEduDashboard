@@ -19,6 +19,7 @@ describe Users::EnrollmentController, type: :request do
       allow_any_instance_of(WikiCourseEdits).to receive(:remove_assignment)
       allow_any_instance_of(WikiCourseEdits).to receive(:update_assignments)
       allow_any_instance_of(WikiApi).to receive(:get_page_content).and_return('Some content')
+      allow(CurrentPageContent).to receive(:fetch).and_return('Some content')
       allow_any_instance_of(ApplicationController).to receive(:current_user).and_return(user)
       course.campaigns << Campaign.first
     end
@@ -100,6 +101,7 @@ describe Users::EnrollmentController, type: :request do
         allow_any_instance_of(ApplicationController).to receive(:current_user).and_return(admin)
         stub_oauth_edit
         stub_raw_action
+        stub_current_page_content
         post "/courses/#{course.slug}/user", params: post_params
       end
 
@@ -109,6 +111,37 @@ describe Users::EnrollmentController, type: :request do
 
       it 'enrolls the user' do
         expect(CoursesUsers.where(role: CoursesUsers::Roles::STUDENT_ROLE).count).to eq(1)
+      end
+    end
+
+    context 'POST with student role, to a course that takes applications' do
+      let(:cohort) { create(:fellows_cohort, slug: 'Wiki_Education/Workshop_(2027)') }
+      let(:post_params) do
+        { id: cohort.slug,
+          user: { username: another_user.username, role: CoursesUsers::Roles::STUDENT_ROLE } }
+      end
+
+      before do
+        cohort.campaigns << Campaign.first
+        CourseApplicationForm.create!(course: cohort)
+        stub_oauth_edit
+        stub_raw_action
+        stub_current_page_content
+      end
+
+      it 'refuses an instructor who is not an admin' do
+        create(:courses_user, user:, course: cohort, role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
+        post "/courses/#{cohort.slug}/user", params: post_params
+        expect(subject).to eq(404)
+        expect(response.parsed_body['message']).to eq(I18n.t('error_401.explanation'))
+        expect(cohort.students).to be_empty
+      end
+
+      it 'enrolls the student when an admin adds them' do
+        allow_any_instance_of(ApplicationController).to receive(:current_user).and_return(admin)
+        post "/courses/#{cohort.slug}/user", params: post_params
+        expect(subject).to eq(200)
+        expect(cohort.students).to include(another_user)
       end
     end
 

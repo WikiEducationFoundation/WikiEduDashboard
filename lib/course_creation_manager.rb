@@ -8,18 +8,20 @@ class CourseCreationManager
   attr_reader :wiki, :invalid_reason
 
   # rubocop:disable Metrics/ParameterLists
-  def initialize(course_params, wiki_params, scoping_methods, initial_campaign_params,
-                 instructor_role_description, current_user, ta_support, confidential: false)
+  def initialize(course_params, wiki_params, courses_wikis_params, scoping_methods,
+                 initial_campaign_params, instructor_role_description, current_user, ta_support,
+                 confidential: false)
     @scoping_methods = scoping_methods
     @ta_support = ta_support
     @course_params = course_params
     @wiki_params = wiki_params
+    @courses_wikis_params = courses_wikis_params
     @initial_campaign_params = initial_campaign_params
     @role_description = instructor_role_description
     @instructor = current_user
     @confidential = confidential
     @overrides = {}
-    set_wiki
+    set_wikis
     obfuscate_identity if @confidential
     set_slug
     set_scoping_methods
@@ -57,15 +59,22 @@ class CourseCreationManager
 
   private
 
-  def set_wiki
-    language_param = @wiki_params[:language]
-    project_param = @wiki_params[:project]
-    language = language_param.presence || Wiki.default_wiki.language
-    project = project_param.presence || Wiki.default_wiki.project
-    @wiki = Wiki.get_or_create(language: language.downcase, project: project.downcase)
+  # Looks up the home wiki and the tracked wikis up front, so that an invalid
+  # one fails validation before the course is saved.
+  def set_wikis
+    language = @wiki_params[:language].presence || Wiki.default_wiki.language
+    project = @wiki_params[:project].presence || Wiki.default_wiki.project
+    @wiki = find_wiki(language: language.downcase, project: project.downcase)
     @overrides[:home_wiki] = @wiki
+    @tracked_wikis = (@courses_wikis_params[:wikis] || []).map do |wiki|
+      find_wiki(language: wiki[:language], project: wiki[:project])
+    end
+  end
+
+  def find_wiki(language:, project:)
+    Wiki.get_or_create(language:, project:)
   rescue Wiki::InvalidWikiError
-    @wiki = nil
+    nil
   end
 
   def set_slug
@@ -110,7 +119,7 @@ class CourseCreationManager
   end
 
   def invalid_wiki?
-    @wiki&.id.nil?
+    @wiki&.id.nil? || @tracked_wikis.any? { |wiki| wiki&.id.nil? }
   end
 
   def invalid_slug?
@@ -126,9 +135,20 @@ class CourseCreationManager
   end
 
   def set_passcode
-    @overrides[:passcode] = '' if @course_params[:passcode] == 'no-passcode'
-    return if @course_params[:passcode].present?
-    @overrides[:passcode] = GeneratePasscode.call
+    passcode = @course_params[:passcode].presence || initial_campaign_passcode
+    @overrides[:passcode] = case passcode
+                            when 'no-passcode' then ''
+                            when nil then GeneratePasscode.call
+                            else passcode
+                            end
+  end
+
+  # Only campaign organizers receive a campaign's default passcode in the
+  # course creator, so it is applied here for everyone else.
+  def initial_campaign_passcode
+    return unless Features.open_course_creation? && @initial_campaign_params.present?
+    campaign = Campaign.find_by(id: @initial_campaign_params[:initial_campaign_id])
+    campaign&.default_passcode.presence
   end
 
   def set_course_type

@@ -45,6 +45,7 @@ lb:
     log_in: Aloggen
     log_out: Ausloggen
     my_dashboard: Meng Iwwersiichtssäit
+    navigation_menu: Navigatiounsmenü
     okay: OK
     recent_activity: Rezent Aktivitéit
     report_problem: E Problem mellen
@@ -66,12 +67,41 @@ lb:
     change: Änneren
     details: Detailer
     confirm: OK
-    opt_in: Jo
-    opt_out: Nee
+    confirm_generic: Sidd Dir sécher, datt Dir dat maache wëllt?
     opt_yes: jo
     opt_no: nee
     print: Drécken
     sort: Sortéieren
+  article_audit:
+    url_label: Artikel-URL
+    article: Artikel
+    wiki: Wiki
+    status: Status
+    duration: Dauer
+    version: Versioun
+    error: Feeler
+    whole_article: Ganzen Artikel
+    tabs:
+      article: Artikel
+      details: Detailer
+    statuses:
+      partial: Partiell
+    categories:
+      infobox: Infobox
+      links: Linken
+      new_article: Neien Artikel
+    feedback:
+      accurate_options:
+        "yes": Jo
+        "no": Nee
+      show_to_participants_options:
+        "yes": Jo
+        maybe: Villäicht
+        "no": Nee
+      save: Späicheren
+      saved: Gespäichert
+      responses: Äntwerten
+      user: Benotzer
   article_statuses:
     not_yet_started: Fir unzefänken
     in_progress: An enger Sandkaul schaffen
@@ -126,6 +156,7 @@ lb:
       username: Benotzernumm
       courses: Coursen
       active: Aktiv
+      students: Studenten
       active_in_year: Aktiv am Joer
       "yes": Jo
       "no": Nee
@@ -147,9 +178,11 @@ lb:
     next: Nächst
     previous: Vireg
     article_title: Titel vum Artikel
+    language: Sprooch
+    project: Projet
     deleted: (geläscht)
     edited: Geännert Artikelen
-    edited_by: 'Geännert vum:'
+    edited_by: Geännert vum %{author}
     edited_mobile: Artikelen
     edited_none: Et gëtt nach keng geännert Artikelen.
     filter:
@@ -194,7 +227,8 @@ lb:
     title_example: Titel vum Artikel
     view: Artikel weisen
     view_all: All weisen
-    view_doc: D'Zomme vun de Kéiere wou all Artikel während dem Projet gewise gouf
+    view_doc: Geschaten Opriff zënter der éischter Ännerung vum éischte Student, bis
+      haut. Fir prezis Säitenopruffszuelen, gitt op pageviews.toolforge.org.
     view_on_wiki: Op der Wiki weisen
     article_size: Artikelgréisst
     edit_size: Gréisst änneren
@@ -278,6 +312,8 @@ lb:
     organizers: Organisateuren
     random_passcode: en zoufällege Passcode
     remove_course_tooltip: Aus der Kampagne entfernen.
+    students_small: Studenten
+    student_course: Studenten no Cours
     title: Titel
     use_start_end_dates: Ufanks- a Schlussdatumer benotzen
     search: Sichen
@@ -372,6 +408,7 @@ lb:
       invalid_language_or_project: Ongülteg Sprooch/Projet
       invalid_slug: Schoul/Titel eidel fir de Cours.
       duplicate_slug: Et gëtt schonn e Programm mam Numm %{slug}.
+    expected_students: Erwaarte Studenten
     features_feedback: 'Automatiséiert Virschléi:'
     feedback: Feedback
     instructor:
@@ -449,6 +486,15 @@ lb:
     survey:
       notification_message: Bedeelegt Iech un eiser Ëmfro zu dësem Cours.
       link: Bei der Ëmfro matmaachen
+  course_application_forms:
+    save: Späicheren
+    saved: Gespäichert
+  course_application_reviews:
+    real_name: Richtegen Numm
+    status: Status
+    delete: Läschen
+    answers: Äntwerten
+    download_csv: CSV eroflueden
   course_instructor_notification:
     send_notification_button_text: Schécken
     notification_empty_message: De Sujet an de Message kënnen net eidel sinn
@@ -524,12 +570,14 @@ lb:
     select_student:
       title: '%{prefix} eraussichen'
   metrics:
-    editors_doc: Dëst ass d'Zuel vun eenzele Benotzer, déi am Cours Artikele geännert
-      hunn.
+    active_editors: Aktiv Editeuren
+    edits: Ännerungen
+    editors_doc: D'Zuel vun eenzelen ageschriwwenen Editeuren
     program_date_doc: Dëst ass den Datum vum Programm.
     last_update: Lescht Aktualiséierung vun de Statistiken
     next_update: Nächst erwaart Aktualiséierung
     activity: Rezent Aktivitéit
+    article_count: Artikelen
     articles_edited: Geännert Artikelen
     bytes_added: Byte derbäigesat
     characters: Buschtawen
@@ -719,6 +767,8 @@ lb:
         lead: 'Hei ass e Beispill:'
       edit_response: Äntwert änneren
       submit_failed: Feeler! Är Äntwert gouf net gespäichert.
+    responses:
+      pending_heading: Amgaang
     admin:
       status: 'Status: %{status}'
   update_username:
@@ -740,7 +790,8 @@ lb:
     time_doc: D'Zäit vun all Eroplueden an Ärer lokaler Zäit
     uploaded_by: Eropgeluede vum
     uploaded_on: Eropgelueden de(n)
-    usage_doc: Zuel vu Wikipedia-Artikelen an deenen dës Bild ze gesinn ass.
+    usage_doc: Zuel vu Säiten am Haaptnummraum vun engem Wikimedia-Projet, déi dëse
+      Fichier benotzen.
     usage_count_gallery_tile:
       one: An 1 Artikel benotzt
       other: A(n) %{count} Artikele benotzt
@@ -749,6 +800,8 @@ lb:
     view_commons: Op Commons weisen
     wiki_big: Wiki
   users:
+    back_to_profile: Zeréck op de Profil
+    back_to_stats: Zeréck op d'Statistiken
     already_enrolled: Dee Benotzer ass schonn ageschriwwen!
     assign_articles_done: Fäerdeg
     assigned: Assignéiert Artikelen
@@ -756,6 +809,7 @@ lb:
     contributions_history_full: Déi komplett Lëscht vun de Versiounen weisen
     contributions_more: Méi Kontributioune weisen
     contribution_statistics: Kontributiounsstatistiken
+    contributions_by_language: Kontributiounen no Sprooch/Projet
     course_passcode: 'Passcode:'
     editors: Auteuren
     edits: Ännerungen
@@ -805,6 +859,21 @@ lb:
       wiki_ed_staff: Mataarbechter vu Wiki Education
     email_invalid: 'Ongülteg: Gitt wgl. eng gülteg E-Mail an'
   user_profiles:
+    detailed_impact: Detailléierten Impakt
+    words_added_per_article: Wierder pro Artikel derbäigesat
+    references_added_per_article: Referenze pro Artikel derbäigesat
+    articles_edited_detail: Geännert Artikelen
+    no_articles_edited: Fir dëse Benotzer gëtt et nach keng Donnéeën, fir an dësem
+      Abschnitt unzeweisen.
+    summary_articles: Artikelen
+    summary_words: Wierder
+    summary_references: Referenzen
+    type: Typ
+    status_new: Nei
+    status_edited: Geännert
+    column_value: Wäert
+    column_details: Detailer
+    see_more: Méi gesinn ↗
     student_impact: Gesamtimpakt duerch %{username} als Student
     instructor_impact: Gesamtimpakt duerch %{username} als Instrukter
     instructors_student_impact: Gesamtimpakt duerch Studente vum %{username}
@@ -847,6 +916,8 @@ lb:
       bell: Notifikatiounen
   downloads:
     ready: Prett
+    csv: CSV eroflueden
+    json: JSON eroflueden
   survey:
     email:
       headline: Bonjour %{username}
@@ -905,6 +976,8 @@ lb:
     cancel_note_creation: Ofbriechen
     cancel_edit_note: Ofbriechen
     save_note: Späicheren
+  tagged_courses:
+    download_csv: CSV eroflueden
   form_search:
     search: Sichen
     advanced_search: Erweidert Sich
@@ -929,12 +1002,16 @@ lb:
     identity:
       signed_in_as: 'Wikipedia-Kont: %{username}'
     assignment_view:
+      status:
+        in_progress: Amgaang
       open_on_wikipedia: Op Wikipedia opmaachen
+      show: Weisen
       hide: Verstoppen
       sandbox_preview:
         loading: …
         not_found: Keng Sandkaul fonnt
       roster:
+        student: Student
         username: Benotzernumm
         status: Status
         sandbox: Sandkaul

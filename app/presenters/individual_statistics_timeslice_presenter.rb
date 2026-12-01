@@ -41,7 +41,7 @@ class IndividualStatisticsTimeslicePresenter
   end
 
   def individual_article_count
-    @article_course_data.length
+    @individual_article_count
   end
 
   private
@@ -57,25 +57,21 @@ class IndividualStatisticsTimeslicePresenter
     end
   end
 
+  # Counted in SQL because some users match millions of rows.
   def set_data_from_article_course
-    @article_course_data = {}
-    article_course_records(individual_courses.pluck(:id)).each do |article_course|
-      @article_course_data[article_course.article_id] = 1
-    end
+    @individual_article_count = article_course_records(individual_courses.pluck(:id))
+                                .distinct.count(:article_id)
   end
 
   def set_upload_usage_counts
     @upload_usage_counts = {}
     return unless individual_courses.any?
 
-    # Get the earliest start date from all individual courses
-    start_date = individual_courses.map(&:start).min.strftime('%Y-%m-%d %H:%M:%S')
-    # Get the latest end date from all individual courses
-    end_date = individual_courses.map(&:end).max.strftime('%Y-%m-%d %H:%M:%S')
+    conditions = individual_courses.map { '(uploaded_at >= ? AND uploaded_at <= ?)' }.join(' OR ')
+    values = individual_courses.flat_map { |course| [course.start, course.end] }
 
-    # Query all uploads for this user within the combined date range
     common_upload_data = CommonsUpload.where(user_id: @user.id)
-                                      .where('uploaded_at >= ? AND uploaded_at <= ?', start_date, end_date) # rubocop:disable Layout/LineLength
+                                      .where(conditions, *values)
                                       .select(:id, :usage_count)
 
     common_upload_data.each do |upload|
@@ -89,7 +85,6 @@ class IndividualStatisticsTimeslicePresenter
       .where(course_id:)
       .joins(:article)
       .where(articles: { namespace: Article::Namespaces::MAINSPACE, deleted: false })
-      .select(:article_id)
   end
 
   def course_user_records(course_id)

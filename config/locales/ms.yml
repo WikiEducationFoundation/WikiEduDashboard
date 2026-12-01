@@ -68,8 +68,6 @@ ms:
     change: Ubah
     details: Butiran
     confirm: Baik
-    opt_in: Ya
-    opt_out: Tidak
     opt_yes: ya
     opt_no: tidak
     print: Cetak
@@ -389,7 +387,6 @@ ms:
     no_revisions: Penyunting ini tidak membuat semakan.
     recent_revisions: Suntingan Terkini
     references_count: Rujukan Ditambah
-    references_doc: Bilangan rujukan ditambah atau dibuang oleh penyunting ini
     reviewing: Mengulas
     sub_navigation:
       assignments_and_exercises: Tugasan & Latihan

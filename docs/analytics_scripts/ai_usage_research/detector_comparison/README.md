@@ -43,13 +43,29 @@ an exported CSV.
 
 ## Credits
 
-Pangram is billed per word at a rate we can afford at scale. Originality.ai is not:
-its credit balance is small, it bills about one credit per 100 words per check, and an
-AI Allowance scan bills roughly double. Keep Originality to small curated samples
-(around 100 units), run at most two Originality checks per unit, and always dry-run
-first. Each AI Allowance threshold is a separate scan whose block scores differ, so a
-threshold cannot be re-derived offline from another threshold's result; the two we use
-are 15 (Originality's default) and 40 (their minimize-false-positives setting).
+Pangram is billed per word at a rate we can afford at scale. Originality.ai bills about
+one credit per 100 words per check for both 5.0 models through the API (observed
+2026-11-17; their pricing page lists 5.0 Max at ten times that, but the 2026-11 core run
+billed Max the same as 5.0). ParaTrace bills one credit per started 512 tokens of each
+text (about 400 words by its docs, about 365 on our texts), at least one per text; the
+dry run estimates 1.4 tokens per word, as measured on 20 core texts. GPTZero bills one
+credit per word, counted as `word_count` counts them (14,065 credits for 14,063 words on 20
+core texts); our sponsored plan has 20 million. Always dry-run first.
+
+Detectors offered for comparison scoring are `AiDetector.keys`: Pangram 4.1, Originality
+5.0 and Originality 5.0 Max (since 2026-11), and ParaTrace v10 (`ParaTrace v10`, pinned to
+detector version `v10-ft-g`, strict operating point; since 2026-11-18), and GPTZero
+(`GPTZero 5.0b`, pinned to model `2026-11-04-base`, which the API reports as `neatVersion` 5.0b; since
+2026-11-30). GPTZero scores any text it detects as non-English with its multilingual model,
+whatever version is requested; the client fails that text (`GptzeroApi::LanguageRerouted`)
+rather than storing a multilingual result or stopping the run. Retired detectors keep their stored rows:
+Pangram 3 (API shut down 2026-09-30); comparison rows under `Pangram 4`, all scored as
+4.0 before Pangram moved `pangram-4` to 4.1 on 2026-10-19 (to be relabelled `Pangram 4.0`
+when the comparison page shows 4.0 and 4.1 side by side); and Originality's classic
+models and AI Allowance 15/40 (replaced by 5.0). `Pangram 4.1` refuses results from any other
+version, and scoring stops when Pangram or Originality answers with a different model
+than the key names (ParaTrace and GPTZero too). Production alerting keeps the `Pangram 4` key, which follows
+whatever version Pangram serves (`details['version']` records it).
 
 ## 1. Build a sample
 
@@ -115,7 +131,7 @@ importer.imported
 ## 2. Dry-run, then score
 
 ```ruby
-detectors = [RevisionAiScore::PANGRAM_V4_KEY, RevisionAiScore::ORIGINALITY_AI_ALLOWANCE_15_KEY, RevisionAiScore::ORIGINALITY_AI_ALLOWANCE_40_KEY]
+detectors = [RevisionAiScore::PANGRAM_V4_1_KEY, RevisionAiScore::ORIGINALITY_5_KEY, RevisionAiScore::ORIGINALITY_5_MAX_KEY]
 ScoreAiDetectionSample.new(sample_name: 'recent_2026_09', detectors:, dry_run: true).report
 ```
 
@@ -142,6 +158,52 @@ directly; failed calls appear with an `error` column and no scores. Copy the fil
 your machine for analysis. `include_text: true` adds `plain_text`, `source_format` and
 `source_text` columns; they are large and repeat on every detector row, so they are
 left out by default.
+
+## Scoring the core texts with a new detector
+
+When a vendor releases a model, score the texts the comparison page is built on, the
+known-human texts and the topics dataset (about 1,756 distinct texts), so the new
+model sits next to every earlier one. `ScoreDetectorComparisonCore` does it in the
+background, one ten-text chunk at a time on the `report_csv` Sidekiq queue (kept off
+`default`, which runs the production AI checks one job at a time), with every
+current detector (`AiDetector.keys`) in turn. In a production console:
+
+```ruby
+ScoreDetectorComparisonCore.plan                                    # pending texts, credits, balance
+ScoreDetectorComparisonCore.start(max_credits: 40_000)              # queue the run
+ScoreDetectorComparisonCore.status                                  # progress, or why it stopped
+ScoreDetectorComparisonCore.stop                                    # stop after the current chunk
+```
+
+`start(detectors: [...])` limits the run to some detectors. The run stops on its own,
+saying why in `status['message']`, when:
+- a vendor answers with a different model version;
+- ten calls in a row fail, or 50 calls of one detector fail;
+- a vendor's credits spent since this start pass its cap. `max_credits` is one number
+  for every vendor that bills credits, or a hash naming each one, such as
+  `max_credits: { originality: 40_000, paratrace: 900, gptzero: 3_000_000 }`;
+- a credit-billed detector's first ten texts cost more than twice the estimate (added
+  for 5.0 Max, whose listed price was ten times 5.0's).
+
+A text whose call fails is not sent again in the same run. Starting again continues
+where the run stopped and retries those texts. `start` refuses while a run is in
+progress. If a deploy or crash lost the run's job, `status` stays `running` with
+nothing queued; `start(..., force: true)` then replaces the run, and any job of the
+old run still in flight exits without saving.
+
+To analyze the results locally, export them in production and load them into the
+local copy, where the earlier detectors' scores already are:
+
+```ruby
+ExportDetectorComparisonScores.new('/home/sage/detector_comparison_core_scores_2026-11.jsonl').count
+```
+
+```sh
+bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/load_core_scores.rb \
+  ~/detector_comparison_core_scores_2026-11.jsonl
+```
+
+The export holds scores and window or segment details, no text.
 
 ## Exemplars and challenge cases
 
@@ -176,12 +238,23 @@ their output stays outside the repo (`~/detector_exemplars/` by convention).
   `human_prompts.txt` (separated by `===` lines, rotated across topics) and
   `chatgpt_prompt.txt`. Every call is stored as JSON with its prompts and raw replies, so
   runs resume where they stopped; `--assemble` extracts the draft a student would paste
-  (dropping chat framing, advice, reference lists and markup) into the builder CSV.
+  (dropping chat framing, advice, reference lists and markup) into the builder CSV. It
+  also drops the notes models wrap around a draft about the edit itself (scope, what is
+  missing, notes before publication). Codex runs with ChatGPT workspace apps off
+  (`features.apps=false`): with them on, Codex reached the web and ChatGPT pages even with
+  web search disabled, and the runs that did so are kept apart in the observed-only
+  condition `assignment_apps_web`.
 - `collect_agpedia.py` collects Agpedia articles (agent-written, CC0) as full-article and
   lead units pinned to a revision, skipping articles with direct operator edits, and
   archives each revision's markdown and rendered page.
 - `source_texts.py` writes the source texts for those units (the model's whole reply, or
-  the Agpedia markdown) for `backfill_source_text.rb`.
+  the Agpedia markdown) for `backfill_source_text.rb`, and with `prompts` the prompts each
+  generated text came from, for `backfill_prompts_from_csv` in the same script.
+
+When a regenerated CSV changes the cleaned text or labels of a sample already built in
+production, `sync_sample_from_csv.rb` brings the sample in line: units whose text is no
+longer in the CSV move to a retired sample name with their scores attached, unchanged units
+take the CSV's current notes and factors, and new texts are added by the usual builder.
 
 ### Open Pangram (`analysis/score_open_pangram.py`)
 
@@ -193,6 +266,81 @@ here, scores long texts in windows, and writes rows in the export's format (`--m
 adds them to an export for `analyze.py`). On 900 texts from EditLens's own validation and
 test splits it reproduces Pangram's published results (human vs AI-generated macro F1
 0.995 for RoBERTa against 0.997 reported).
+
+Open Pangram scores reach the Dashboard through `ImportOfflineDetectorScores`, which takes a
+score file from `score_open_pangram.py` (or any offline detector writing the same columns)
+and stores each row against every unit with that text:
+
+```ruby
+importer = ImportOfflineDetectorScores.new(path: '/home/sage/all_units_llama_2026-10-12.csv')
+[importer.imported, importer.unmatched]
+```
+
+### Desklib (`analysis/score_desklib.py`)
+
+Scores unit texts offline with Desklib's open detector, `desklib/ai-text-detector-v1.01`
+(MIT licence; DeBERTa-v3-large fine-tuned on RAID's training set). It follows the model
+card's own inference code (768 tokens, padded to that length, float32, AI at a
+probability of 0.5), scores long texts in consecutive 768-token windows, and writes rows
+under the check type `Desklib v1.01` in the format `ImportOfflineDetectorScores` reads.
+The document score is the token-weighted mean of the window probabilities; `max_score`
+is the highest window. `--verify N` first checks that windowed scoring reproduces the
+card's single call on N texts that fit one window.
+
+It runs in the same environment as Open Pangram (`~/.venvs/open_detectors`); the
+DeBERTa-v3 tokenizer may also need `pip install sentencepiece`. The weights are about
+1.7 GB, and in float32 the model fits easily on an 8 GB GPU. The input is the
+`text_sha256,word_count,text` file used for Open Pangram, covering every distinct text
+in the production samples:
+
+```sh
+python score_desklib.py --input ~/desklib_input_2026-11-17.csv --out ~/desklib_2026-11-17.csv --verify 20
+```
+
+Load the scores locally first for analysis, and into production when the comparison
+page should show them, with `ImportOfflineDetectorScores.new(path: ...)` as above.
+
+First run, 2026-11-17 (model commit 5fdea974cd42): 4,185 distinct texts, no errors, about
+35 minutes on an RTX 3070 Ti; `--verify 20` matched the card's inference exactly. Against
+the comparison page's data, counting any AI label as a detection:
+
+- **Known-human texts** (578 pre-ChatGPT student contributions): Desklib labels 54 (9.3%)
+  AI, against 0 for Pangram 4.0 and Originality Allowance 15/40 and 1–2 for Open Pangram.
+  With a Dashboard-style rule on its windows instead of its document score, 171 (30%) have
+  a window at 0.5 or more and 40 (6.9%) one above 0.9.
+- **What the 54 have in common:** nothing beyond the model. They are spread evenly across
+  terms, with flag rates of 5–13 per term of about 95 texts. Pangram 4.0 and Open Pangram
+  score all of them as clearly human. Shorter texts are flagged more often: 5 of 23 under
+  300 words, 4 of 116 over 2,000 words, since the document score averages windows. So are
+  texts that open like an encyclopedia lead ("X is a ..."), at 12% against 7%. Wikitext
+  leftovers in the extracted text are as common in unflagged texts.
+- **Score spread:** the flagged scores spread from 0.50 to 0.98, and another 89 human texts
+  score between 0.3 and 0.5. Desklib's scores on encyclopedic human prose are broad, not a
+  few outliers.
+- **Generated texts:** AI labels on 86% of current models' texts from simple prompts (Pangram
+  4.0: 100%) and 65% from other prompting strategies (96%), 100% of the older open-weight
+  models' texts, and 1 of 16 Agpedia articles (14 of 16).
+
+## The comparison page
+
+`/detector_comparison` (public, on the Wiki Education Dashboard) presents the known-AI samples
+(provenance `synthetic` or `agpedia`) and the human baseline texts they are paired with.
+Each text has its own page with the text, Pangram's windows marked on it, every detector's
+result, the prompts and the text as written. For a new generated sample, run the source and
+prompt backfills after building it; units in samples whose names end in `_retired` are
+left out.
+
+The page serves a published snapshot, not the database: new samples and scores appear
+only after publishing, in a Rails console (about 15 seconds for ~1,800 texts):
+
+```ruby
+PublishDetectorComparison.new.counts
+```
+
+Each publication is a directory under `detector_comparison_snapshots/` (a shared directory
+on the server), and `current` points to the newest; the last three are kept. The
+introduction and conclusions in `config/detector_comparison_page.yml` are read on each
+request, so they change on deploy without publishing.
 
 ## 4. Analyze
 
@@ -215,6 +363,22 @@ linking to both vendors' reports, a per-case report of challenge cases with each
 detector's verdict, a list of self-reported false positives a detector still flags (for
 a human to confirm, never taken as truth), a slope chart for `--pair-by`, a wide CSV of
 max scores, and `summary.md` with the tables.
+
+### Readout
+
+`readout.py` judges each detector by its own verdict on the human baseline and on each part
+of the October 2026 challenge set, with the Dashboard's alert rule as an extra column, exact
+95% intervals, recall at thresholds calibrated to flag a fixed share of the baseline, and the
+term samples against those thresholds. It reads Open Pangram score files directly, and
+writes markdown and JSON:
+
+```sh
+.venv/bin/python readout.py ~/detector_comparison_2026-10.csv \
+    --open-pangram ~/open_pangram_roberta.csv ~/open_pangram_llama.csv \
+    --markdown ~/detector_results/readout.md --json ~/detector_results/readout.json
+```
+
+Baseline texts that appear in more than one sample are counted once per detector.
 
 ### Cutover questions
 

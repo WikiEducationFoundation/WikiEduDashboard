@@ -6,16 +6,16 @@ import PropTypes from 'prop-types';
 import { resetValidations } from '../../actions/validation_actions';
 import { isValid, editPermissions } from '../../selectors';
 
-const mapStateToProps = state => ({
-  editPermissions: editPermissions(state),
-  isValid: isValid(state)
-});
-
 const mapDispatchToProps = {
   resetValidations
 };
 
-const EditableRedux = (Component, Label) => {
+const EditableRedux = (Component, Label, permissionsSelector = editPermissions) => {
+  const mapStateToProps = state => ({
+    editPermissions: permissionsSelector(state),
+    isValid: isValid(state)
+  });
+
   const EditableWrapper = (props) => {
     const [editable, setEditable] = useState(false);
 
@@ -33,10 +33,13 @@ const EditableRedux = (Component, Label) => {
         return alert(I18n.t('error.form_errors'));
       }
 
-      // If the course slug has not changed, persist the data and exit edit mode
+      // If the course slug has not changed, persist the data and exit edit mode.
+      // A save that fails (e.g. an invalid grant ID) stays in edit mode, so the
+      // changes can be corrected rather than lost.
       if (!props.nameHasChanged()) {
-        props.persistCourse(props.course_id);
-        return toggleEditable();
+        return Promise.resolve(props.persistCourse(props.course_id)).then((saved) => {
+          if (saved !== false) { toggleEditable(); }
+        });
       }
 
       // If the course has been renamed, we first warn the user that this is happening.

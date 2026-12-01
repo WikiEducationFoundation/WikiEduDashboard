@@ -1,0 +1,28 @@
+-# Renders one GPTZero detection result: the verdict and whole-text figures, then
+-# the AI probability of each sentence GPTZero scored.
+- doc = result['documents'].first
+- probabilities = doc['class_probabilities'] || {}
+%br
+%h4= "#{label} Result:"
+
+%p Model version: #{result['version']} (#{result['neatVersion']})
+%p Verdict: #{doc['predicted_class']} (#{doc['document_classification']}, #{doc['confidence_category']} confidence)
+- if doc.dig('subclass', 'ai')
+  %p AI subclass: #{doc.dig('subclass', 'ai', 'predicted_class')}
+%p Class probabilities: human #{probabilities['human']&.round(4)}, mixed #{probabilities['mixed']&.round(4)}, AI #{probabilities['ai']&.round(4)}
+%p Completely generated probability: #{doc['completely_generated_prob']&.round(4)}
+%p Language: #{doc['language']}
+%table.table.table--striped
+  %thead
+    %tr
+      %th Sentence
+      %th AI probability
+      %th Paraphrased probability
+      %th Highlighted
+  %tbody
+    - Array(doc['sentences']).each do |sentence|
+      %tr
+        %td= sentence['sentence']
+        %td= sentence['generated_prob']&.round(4)
+        %td= sentence.dig('class_probabilities', 'paraphrased')&.round(4)
+        %td= sentence['highlight_sentence_for_ai'] ? 'yes' : ''

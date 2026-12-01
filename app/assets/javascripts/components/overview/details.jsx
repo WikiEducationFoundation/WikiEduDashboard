@@ -32,6 +32,7 @@ import Modal from '../common/modal.jsx';
 import NamespaceSelect from '../common/namespace_select.jsx';
 
 import EditableRedux from '../high_order/editable_redux.jsx';
+import { detailsEditPermissions } from '../../selectors';
 import TextInput from '../common/text_input.jsx';
 
 import DatePicker from '../common/date_picker.jsx';
@@ -57,7 +58,8 @@ const Details = createReactClass({
     editable: PropTypes.bool,
     updateCourse: PropTypes.func.isRequired,
     refetchCourse: PropTypes.func.isRequired,
-    firstErrorMessage: PropTypes.string
+    firstErrorMessage: PropTypes.string,
+    grantIdValidation: PropTypes.object
   },
 
   getInitialState() {
@@ -83,6 +85,13 @@ const Details = createReactClass({
       [valueKey]: value
     };
     return this.props.updateCourse(updatedCourse);
+  },
+
+  // A grant ID the server turned down stays marked until it is changed.
+  updateGrantId(valueKey, value) {
+    const { grantIdValidation } = this.props;
+    if (grantIdValidation && !grantIdValidation.valid) { this.props.setValid(valueKey); }
+    return this.updateDetails(valueKey, value);
   },
 
   updateSlugPart(valueKey, value) {
@@ -170,6 +179,9 @@ const Details = createReactClass({
     const isClassroomProgramType = this.props.course.type === 'ClassroomProgramCourse';
     const timelineDatesDiffer = this.props.course.start !== this.props.course.timeline_start || this.props.course.end !== this.props.course.timeline_end;
     const eventSync = this.props.course.flags.event_sync;
+    // Dates, wikis, namespaces and type affect course updates, so they stay
+    // read-only once the course metadata is locked.
+    const metadataEditable = this.props.editable && !this.props.course.metadata_locked;
 
     let campus;
     let staff;
@@ -352,7 +364,7 @@ const Details = createReactClass({
           onChange={this.updateCourseDates}
           value={this.props.course.timeline_start}
           value_key="timeline_start"
-          editable={this.props.editable}
+          editable={metadataEditable}
           validation={CourseDateUtils.isDateValid}
           label={CourseUtils.i18n('assignment_start', this.props.course.string_prefix)}
           date_props={dateProps.timeline_start}
@@ -365,7 +377,7 @@ const Details = createReactClass({
           onChange={this.updateCourseDates}
           value={this.props.course.timeline_end}
           value_key="timeline_end"
-          editable={this.props.editable}
+          editable={metadataEditable}
           validation={CourseDateUtils.isDateValid}
           label={CourseUtils.i18n('assignment_end', this.props.course.string_prefix)}
           date_props={dateProps.timeline_end}
@@ -476,7 +488,7 @@ const Details = createReactClass({
       courseTypeSelector = (
         <CourseTypeSelector
           course={this.props.course}
-          editable={this.props.editable}
+          editable={metadataEditable}
           updateCourse={this.props.updateCourse}
         />
       );
@@ -532,6 +544,37 @@ const Details = createReactClass({
       );
     }
 
+    // The grant ID is checked by the server when the details are saved. Its
+    // field shows that the check is running, and then the error if there is one.
+    const grantIdValidation = this.props.grantIdValidation || {};
+    const grantIdError = grantIdValidation.valid === false && grantIdValidation.message;
+    let grantIdInput;
+    if (!Features.wikiEd && (this.props.editable || this.props.course.grant_id)) {
+      let grantIdStatus;
+      if (this.props.editable && grantIdValidation.validating) {
+        grantIdStatus = <p className="form-help-text" role="status">{I18n.t('courses.grant_id_checking')}</p>;
+      } else if (this.props.editable && grantIdError) {
+        grantIdStatus = <p className="red" role="alert">{grantIdError}</p>;
+      }
+      grantIdInput = (
+        <div className="grant-id">
+          {this.props.editable && (
+            <p className="form-help-text">{I18n.t('courses.grant_id_help')}</p>
+          )}
+          <TextInput
+            id="course-grant-id"
+            onChange={this.updateGrantId}
+            value={this.props.course.grant_id || ''}
+            value_key="grant_id"
+            editable={this.props.editable}
+            type="text"
+            label={I18n.t('courses.grant_id')}
+          />
+          {grantIdStatus}
+        </div>
+      );
+    }
+
     // Users who can rename a course can enable Online Volunteers to join
     if (canRename && !Features.wikiEd) {
       onlineVolunteersToggle = (
@@ -578,7 +621,7 @@ const Details = createReactClass({
             wikis={
               [home_wiki]
             }
-            readOnly={!this.props.editable}
+            readOnly={!metadataEditable}
             onChange={this.handleWikiChange}
             options={WIKI_OPTIONS}
             multi={false}
@@ -593,7 +636,7 @@ const Details = createReactClass({
             label={I18n.t('courses.multi_wiki')}
             wikis={this.props.course.wikis}
             homeWiki={home_wiki}
-            readOnly={!this.props.editable}
+            readOnly={!metadataEditable}
             options={WIKI_OPTIONS}
             onChange={this.handleMultiWikiChange}
             multi={true}
@@ -608,7 +651,7 @@ const Details = createReactClass({
             wikis={this.props.course.wikis}
             namespaces={this.props.course.namespaces}
             onChange={this.handleNamespaceChange}
-            readOnly={!this.props.editable}
+            readOnly={!metadataEditable}
             styles={{ ...selectStyles, singleValue: null }}
           />
         </div>
@@ -628,7 +671,9 @@ const Details = createReactClass({
               {online}
               {campus}
               {staff}
-              <div><p className="red">{this.props.firstErrorMessage}</p></div>
+              {this.props.firstErrorMessage !== grantIdError && (
+                <div><p className="red">{this.props.firstErrorMessage}</p></div>
+              )}
               {school}
               {title}
               {term}
@@ -645,7 +690,7 @@ const Details = createReactClass({
                   value={this.props.course.start}
                   value_key="start"
                   validation={CourseDateUtils.isDateValid}
-                  editable={this.props.editable}
+                  editable={metadataEditable}
                   label={CourseUtils.i18n('start', this.props.course.string_prefix)}
                   showTime={this.props.course.use_start_and_end_times}
                   required={true}
@@ -654,7 +699,7 @@ const Details = createReactClass({
                   onChange={this.updateCourseDates}
                   value={this.props.course.end}
                   value_key="end"
-                  editable={this.props.editable}
+                  editable={metadataEditable}
                   validation={CourseDateUtils.isDateValid}
                   label={CourseUtils.i18n('end', this.props.course.string_prefix)}
                   date_props={dateProps.end}
@@ -668,6 +713,7 @@ const Details = createReactClass({
               {timelineStart}
               {timelineEnd}
               {subject}
+              {grantIdInput}
               {courseLevelSelector}
               {courseFormatSelector}
               {tags}
@@ -710,4 +756,4 @@ const Details = createReactClass({
 }
 );
 
-export default EditableRedux(Details, I18n.t('editable.edit_details'));
+export default EditableRedux(Details, I18n.t('editable.edit_details'), detailsEditPermissions);

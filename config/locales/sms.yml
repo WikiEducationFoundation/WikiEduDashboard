@@ -21,6 +21,7 @@ sms:
     report_problem: Iʹlmmet čuõlmâst
     request_account_create: Raaj tobdldõõǥǥ
     no_results: Ooccmõʹšše '%{query}' ij käunnʼjam ni mii
+    font_label: Fontt
     sign_up: Raaj tobdldõõǥǥ
     submit: Vuõlttâd
     change: Muuʹtt
@@ -273,6 +274,10 @@ sms:
     continue: Jueʹtǩ
     view: Čuäʹjet
   news:
+    post_confirmation:
+      confirmation: Priim
+    delete_confirmation:
+      confirmation: Priim
     footer:
       P&E_dashboard:
         link_text: Wikimedia
@@ -285,4 +290,7 @@ sms:
     cancel_note_creation: Jõõsk
     cancel_edit_note: Jõõsk
     save_note: Ruõkk
+  lti:
+    beta_feedback:
+      link: Vuõlttâd maacctõõzz
 ...

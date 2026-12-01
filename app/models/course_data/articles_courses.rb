@@ -53,8 +53,9 @@ class ArticlesCourses < ApplicationRecord
 
   # Search by course and user.
   def self.search_by_course_and_user(course, user_id)
-    ArticlesCourses.where(course:).where('user_ids LIKE ?', "%- #{user_id}\n%")
+    where(course:).where('user_ids LIKE ?', "%- #{user_id}\n%")
   end
+
 
   # Calculate articles courses that need a cache update. For courses with a huge number
   # of articles, updating all caches in every update can be heavy. In order to
@@ -69,19 +70,28 @@ class ArticlesCourses < ApplicationRecord
       return course.articles_courses.pluck(:article_id)
     end
     Rails.logger.info "Updating partial ArticlesCourses caches for #{course.title}"
-    course.article_course_timeslices.where('updated_at >= ?', last_update)
-          .distinct
-          .pluck(:article_id)
+    articles_with_updated_timeslices(course, last_update)
+  end
+
+  # Reads the same table the caches are computed from, so that the articles selected
+  # here and the stats written for them cannot disagree.
+  def self.articles_with_updated_timeslices(course, last_update)
+    timeslices = if course.use_acuwt?
+                   ArticleCourseUserWikiTimeslice.where(course_id: course.id)
+                 else
+                   course.article_course_timeslices
+                 end
+    timeslices.where('updated_at >= ?', last_update).distinct.pluck(:article_id)
   end
 
   def self.update_required_caches_from_timeslices(course)
     update_all_caches_from_timeslices(
-      where(course:, article_id: articles_courses_to_update(course))
+      course, where(course:, article_id: articles_courses_to_update(course))
     )
   end
 
-  def self.update_all_caches_from_timeslices(articles_courses)
-    ArticlesCoursesCacheManager.new(articles_courses).update_caches_from_timeslices
+  def self.update_all_caches_from_timeslices(course, articles_courses)
+    ArticlesCoursesCacheManager.new(course, articles_courses).update_caches_from_timeslices
   end
 
   # Creates missing ArticlesCourses records for the given course revisions whose
@@ -103,9 +113,7 @@ class ArticlesCourses < ApplicationRecord
 
     # Add new ArticlesCourses
     article_ids_without_ac = revision_article_ids - course_article_ids
-    tracked_wiki_ids = course.wikis.pluck(:id)
-    new_article_ids = Article.where(id: article_ids_without_ac, wiki_id: tracked_wiki_ids)
-                             .pluck(:id)
+    new_article_ids = Article.where(id: article_ids_without_ac, wiki: course.wikis).pluck(:id)
     create_records_and_mark_acuwt(course, new_article_ids)
   end
 
@@ -136,23 +144,10 @@ class ArticlesCourses < ApplicationRecord
     return if article_ids.empty?
     acuwt = ArticleCourseUserWikiTimeslice.where(course:, article_id: article_ids)
     # rubocop:disable Rails/SkipsModelValidations
-    marked = acuwt.update_all(needs_update: true)
+    acuwt.update_all(needs_update: true)
     # rubocop:enable Rails/SkipsModelValidations
-    return if marked.zero?
-    log_preexisting_acuwt_marked(course, acuwt.distinct.pluck(:article_id))
   end
   private_class_method :mark_preexisting_acuwt_for_update
-
-  # This scenario is hard to reproduce (it requires an article to move namespaces in the
-  # middle of course updates), so we log it to learn how frequent it is.
-  def self.log_preexisting_acuwt_marked(course, article_ids)
-    Sentry.capture_message 'Article retracked',
-                           level: 'info',
-                           extra: { course_slug: course.slug, course_id: course.id,
-                                    reason: 'created_with_preexisting_acuwt_history',
-                                    article_ids: }
-  end
-  private_class_method :log_preexisting_acuwt_marked
 
   def self.maybe_insert_new_records(new_records)
     return if new_records.empty?

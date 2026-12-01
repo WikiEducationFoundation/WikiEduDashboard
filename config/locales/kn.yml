@@ -3,6 +3,7 @@
 # Export driver: phpyaml
 # Author: AVSmalnad77
 # Author: Nayvik
+# Author: Srf123
 # Author: Vikashegde
 # Author: ಮಲ್ನಾಡಾಚ್ ಕೊಂಕ್ಣೊ
 ---
@@ -30,10 +31,20 @@ kn:
     change: ಬದಲಾಯಿಸಿ
     details: ವಿವರಗಳು
     confirm: ಸರಿ
-    opt_in: ಹೌದು
-    opt_out: ಇಲ್ಲ
     opt_yes: ಹೌದು
     opt_no: ಇಲ್ಲ
+  article_audit:
+    feedback:
+      accurate_options:
+        "yes": ಹೌದು
+        "no": ಇಲ್ಲ
+      show_to_participants_options:
+        "yes": ಹೌದು
+        maybe: ಬಹುಶಃ
+        "no": ಇಲ್ಲ
+      comment: ಟಿಪ್ಪಣಿ
+      save: ಉಳಿಸಿ
+      user: ಬಳಕೆದಾರ
   activity:
     all: ಚಟುವಟಿಕೆ
     label: ಚಟುವಟಿಕೆ
@@ -142,6 +153,7 @@ kn:
     assignments_table:
       article_name: ಹೆಸರು
   metrics:
+    edits: ಸಂಪಾದನೆಗಳು
     activity: ಇತ್ತೀಚಿನ ಚಟುವಟಿಕೆ
     articles_created: ಸೃಷ್ಟಿಸಿದ ಲೇಖನಗಳು
     articles_edited: ಸಂಪಾದಿಸಿದ ಲೇಖನಗಳು
@@ -196,7 +208,7 @@ kn:
       other: '%{count} ಲೇಖನಗಳು'
     username: ಬಳಕೆದಾರರ ಹೆಸರು
     username_placeholder: ಬಳಕೆದಾರರ ಹೆಸರು
-    useremail_placeholder: ಇ-ಅಂಚೆ
+    useremail_placeholder: ಇ-ಅಂಚೆ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ
     role:
       student: ವಿದ್ಯಾರ್ಥಿ
   wizard:

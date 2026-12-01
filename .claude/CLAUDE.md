@@ -104,6 +104,15 @@ translatewiki.net). JS reads them from an export that `yarn start` doesn't
 refresh; after editing `en.yml`, run `bundle exec i18n export -c config/i18n-js.yml`.
 Details: `docs/i18n.md`.
 
+## Metrics glossary
+
+The public `/metrics` page is generated from `docs/metrics/`, which defines
+each metric and points at the code that calculates it. If you change how a
+metric is calculated, or add a stat column or tooltip, update the glossary;
+`spec/lib/metrics_glossary_spec.rb` fails until you do. The format and the
+`bin/rails metrics:check` / `metrics:accept` tasks are explained in
+`docs/metrics/README.md`.
+
 ## WikiApi usage
 
 Use `WikiApi.new(wiki)` for MediaWiki API calls. The standard public methods
@@ -142,6 +151,18 @@ in a session, run all subsequent feature specs headed (`HEADED=1`) for the rest
 of that session. Only add `SLOW=` when the user explicitly requests slow mode.
 
 Never commit without being asked, even after a spec run succeeds.
+
+## Screen reader specs
+
+Specs tagged `:screen_reader` drive Orca, a real screen reader, and assert on
+what it says. Run them with `bin/screen-reader-spec <spec_file>`; every other
+run, CI included, leaves them out. They need Linux and a recent Orca (tested
+with 51.1); the script's header lists the packages, and the helpers are in
+`spec/support/screen_reader.rb`. Orca's debug log from the last run is
+`tmp/screen_reader/orca.log`.
+
+Reach for one when a change is about what a screen reader announces. The
+Chrome accessibility tree shows structure, not what gets spoken or when.
 
 ## Specs
 
@@ -216,3 +237,31 @@ orphan branch. Say what was pushed.
 Never push to a permanent branch (`master`, `production`, `wmflabs`,
 `staging`); merging a PR or fast-forwarding a deploy branch counts. Force-push
 a feature branch or delete a remote branch only when the current message asks.
+
+## Keeping the checkout clean
+
+`git status` should show only work in progress. Before finishing a task,
+account for every file you created: commit it, delete it, or move it out of the
+repo. Don't leave untracked files for a later session to puzzle over.
+
+- **Analytics and research scripts** go in `docs/analytics_scripts/<project>/`,
+  with a README saying what each script does, when it was run and why. Commit
+  them, either with the PR for the work they support or in a PR of their own
+  once they've been run. One-time production fixes go in
+  `docs/cleanup_scripts/`.
+- **Data never goes in the tracked tree** (`lib/`, `app/`, `config/`, `spec/`).
+  Exports, spreadsheets, caches and intermediate results go in the project's
+  `data/` directory, which `.gitignore` covers, or outside the repo. Raw
+  production dumps, and anything else holding users' emails, real names, or
+  student writing that isn't public on a wiki, go outside the repo (for
+  example `~/<project>/`). Console scripts write to `~` by default.
+- **Ignore rules that protect data** go in the committed `.gitignore`, or in
+  `.git/info/exclude` if they only matter on this machine. Never leave one as
+  an uncommitted edit: workflows that switch branches stash uncommitted
+  changes, and a rule left in a stash protects nothing.
+- **Untracked screenshot specs** (`spec/features/*_screenshots_spec.rb`, from
+  `prepare-pr`'s Strategy A) are deleted once their PR merges. Delete any you
+  find whose PR has merged.
+- **Stashes:** pop what you stash before finishing, and report any you leave.
+- **Local branches:** `review/<number>` and `pr-screenshots/<branch>` branches
+  are disposable once their PR is merged or closed.

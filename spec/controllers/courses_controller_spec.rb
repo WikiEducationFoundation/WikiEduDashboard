@@ -52,6 +52,91 @@ describe CoursesController, type: :request do
     end
   end
 
+  describe '#articles' do
+    let(:course) { create(:course, slug: slug_params) }
+
+    before do
+      stub_const('CoursesController::DEFAULT_ARTICLES_LIMIT', 2)
+      stub_const('CoursesController::MAX_ARTICLES_LIMIT', 3)
+      # Added to the course in reverse, so that articles_courses.id order is the
+      # opposite of article id order and the specs can tell the two apart.
+      create_list(:article, 4).reverse_each do |article|
+        create(:articles_course, course_id: course.id, article_id: article.id)
+      end
+    end
+
+    def article_count(params = {})
+      get "/courses/#{course.slug}/articles.json", params: params
+      expect(response.status).to eq(200)
+      JSON.parse(response.body)['course']['articles'].length
+    end
+
+    it 'returns as many articles as the limit asks for' do
+      expect(article_count(limit: 3)).to eq(3)
+    end
+
+    it 'returns the default number of articles without a limit' do
+      expect(article_count).to eq(2)
+    end
+
+    it 'caps the limit' do
+      expect(article_count(limit: 100)).to eq(3)
+    end
+
+    it 'falls back to the default for a limit that is not a positive number' do
+      expect(article_count(limit: 0)).to eq(2)
+      expect(article_count(limit: -1)).to eq(2)
+      expect(article_count(limit: 'all')).to eq(2)
+    end
+
+    def articles_page(params = {})
+      get "/courses/#{course.slug}/articles.json", params: params
+      expect(response.status).to eq(200)
+      JSON.parse(response.body)['course']['articles']
+    end
+
+    it 'returns articles in article id order' do
+      ids = articles_page(limit: 3).pluck('id')
+      expect(ids).to eq(course.articles.order(:id).limit(3).pluck(:id))
+    end
+
+    it 'returns the next page after a given article id, without overlap' do
+      first_page = articles_page(limit: 2)
+      second_page = articles_page(limit: 2, after_article_id: first_page.last['id'])
+
+      expect(second_page.length).to eq(2)
+      expect(first_page.pluck('id') & second_page.pluck('id')).to be_empty
+    end
+
+    it 'covers every article across all pages' do
+      seen = []
+      after_article_id = nil
+      10.times do
+        page = articles_page({ limit: 2, after_article_id: }.compact)
+        break if page.empty?
+        seen += page.pluck('id')
+        after_article_id = page.last['id']
+      end
+
+      expect(seen).to eq(course.articles.order(:id).pluck(:id))
+    end
+
+    it 'returns an empty page after the last article' do
+      last_id = course.articles.maximum(:id)
+      expect(articles_page(after_article_id: last_id)).to be_empty
+    end
+
+    it 'ignores an after_article_id that is not a positive number' do
+      expect(articles_page(after_article_id: 'abc').length).to eq(2)
+      expect(articles_page(after_article_id: -5).length).to eq(2)
+    end
+
+    it 'returns the first page for the old after_id cursor' do
+      first_page = articles_page
+      expect(articles_page(after_id: course.articles_courses.maximum(:id))).to eq(first_page)
+    end
+  end
+
   describe '#destroy' do
     let!(:course)           { create(:course, submitted: true, slug: slug_params) }
     let!(:user)             { create(:test_user) }
@@ -175,6 +260,82 @@ describe CoursesController, type: :request do
         expect(response).to have_http_status(:ok)
         expect(course.reload.description).to eq('New description')
       end
+    end
+
+    context 'with a grant ID on P&E' do
+      let(:user) { create(:user) }
+
+      before do
+        allow(Features).to receive(:wiki_ed?).and_return(false)
+        ValidGrantId.replace_all(%w[1546-24563 2001-00042])
+      end
+
+      def save_grant_id(grant_id)
+        params = { id: course.slug, course: { title: 'New title', grant_id: } }
+        put "/courses/#{course.slug}", params:, as: :json
+      end
+
+      it 'saves a grant ID from the grant ID list, without surrounding spaces' do
+        save_grant_id(' 1546-24563 ')
+        expect(response).to have_http_status(:ok)
+        expect(course.reload.grant_id).to eq('1546-24563')
+      end
+
+      it 'refuses a grant ID that is not on the list, and saves nothing' do
+        save_grant_id('9999-99999')
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body['message'])
+          .to eq(I18n.t('courses.error.invalid_grant_id', grant_id: '9999-99999'))
+        expect(response.parsed_body['field']).to eq('grant_id')
+        expect(course.reload.grant_id).to be_nil
+        expect(course.title).not_to eq('New title')
+      end
+
+      it 'saves a grant ID entered with its G- prefix, without the prefix' do
+        save_grant_id(' g-1546-24563')
+        expect(response).to have_http_status(:ok)
+        expect(course.reload.grant_id).to eq('1546-24563')
+      end
+
+      it 'leaves the G- prefix out of the error for an ID that is not on the list' do
+        save_grant_id('G-9999-99999')
+        expect(response.parsed_body['message'])
+          .to eq(I18n.t('courses.error.invalid_grant_id', grant_id: '9999-99999'))
+      end
+
+      it "still saves other changes when the course's grant ID has left the list" do
+        course.update!(grant_id: '0000-00001')
+        save_grant_id('0000-00001')
+        expect(response).to have_http_status(:ok)
+        expect(course.reload.title).to eq('New title')
+      end
+
+      it 'clears the grant ID when the field is emptied' do
+        course.update!(grant_id: '1546-24563')
+        save_grant_id('')
+        expect(response).to have_http_status(:ok)
+        expect(course.reload.grant_id).to be_nil
+      end
+
+      it 'refuses a new grant ID when the grant ID list cannot be loaded' do
+        ValidGrantId.delete_all
+        allow(GrantIdList).to receive(:refresh).and_return(nil)
+        save_grant_id('1546-24563')
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body['message'])
+          .to eq(I18n.t('courses.error.grant_ids_unavailable'))
+        expect(course.reload.grant_id).to be_nil
+      end
+    end
+
+    it 'ignores a grant ID on Wiki Ed, even from an admin' do
+      allow(Features).to receive(:wiki_ed?).and_return(true)
+      ValidGrantId.replace_all(%w[1546-24563])
+      params = { id: course.slug, course: { title: 'New title', grant_id: '1546-24563' } }
+      put "/courses/#{course.slug}", params:, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(course.reload.title).to eq('New title')
+      expect(course.grant_id).to be_nil
     end
 
     it 'does not post the details to the announcement page or the userpage' do
@@ -421,6 +582,13 @@ describe CoursesController, type: :request do
           expect(Course.last.slug).to eq(expected_slug)
         end
 
+        it 'ignores a grant ID, which is only set from the Details panel' do
+          allow(Features).to receive(:wiki_ed?).and_return(false)
+          post '/courses', params: { course: course_params.merge(grant_id: '9999-99999') },
+                           as: :json
+          expect(Course.last.grant_id).to be_nil
+        end
+
         it 'sets instructor role description correctly' do
           post '/courses', params: { course: course_params }, as: :json
           expect(CoursesUsers.last.role_description).to eq(role_description)
@@ -502,6 +670,26 @@ describe CoursesController, type: :request do
               language: 'arrr',
               project: 'wikipirates'
             } }
+        end
+
+        it 'renders a 404 and does not create the course' do
+          post '/courses', params: { course: course_params }, as: :json
+          expect(response.status).to eq(404)
+          expect(Course.count).to eq(0)
+          expect(response.body).to include('Invalid language/project')
+        end
+      end
+
+      context 'valid home wiki but invalid tracked wiki present' do
+        let(:course_params) do
+          { school: 'Wiki University',
+            title: 'How to Wiki',
+            term: 'Fall 2015',
+            start: '2015-01-05',
+            end: '2015-12-20',
+            home_wiki: { language: 'en', project: 'wikipedia' },
+            wikis: [{ language: 'en', project: 'wikipedia' },
+                    { language: 'arrr', project: 'wikipirates' }] }
         end
 
         it 'renders a 404 and does not create the course' do
@@ -756,14 +944,47 @@ describe CoursesController, type: :request do
   end
 
   describe '#needs_update' do
-    let(:course) { create(:course, needs_update: false, slug: slug_params) }
+    let(:course) do
+      create(:course, needs_update: false, slug: slug_params, start: 2.months.ago, end: 1.day.ago)
+    end
+    let(:student) { create(:user, username: 'EndedCourseStudent') }
+    let(:path) { "/courses/#{course.slug}/needs_update" }
 
     before do
-      allow_any_instance_of(ApplicationController).to receive(:user_signed_in?).and_return(true)
+      create(:courses_user, course:, user: student, role: CoursesUsers::Roles::STUDENT_ROLE)
     end
 
-    it 'sets "needs_update" to true' do
-      get "/courses/#{course.slug}/needs_update", params: { id: course.slug }
+    it 'sets "needs_update" to true for a participant of an ended course' do
+      login_as student
+      put path, params: { id: course.slug }
+      expect(course.reload.needs_update).to eq(true)
+    end
+
+    it 'refuses a logged-out visitor' do
+      put path, params: { id: course.slug }
+      expect(response.status).to eq(401)
+      expect(course.reload.needs_update).to eq(false)
+    end
+
+    it 'refuses a signed-in user who is not in the course' do
+      login_as create(:user, username: 'Outsider')
+      put path, params: { id: course.slug }
+      expect(response.status).to eq(401)
+      expect(course.reload.needs_update).to eq(false)
+    end
+
+    it 'refuses a participant while the course is still running' do
+      course.update(end: 1.month.from_now)
+      login_as student
+      put path, params: { id: course.slug }
+      expect(response.status).to eq(401)
+      expect(course.reload.needs_update).to eq(false)
+    end
+
+    it 'lets an admin schedule an update for a running course' do
+      course.update(end: 1.month.from_now)
+      login_as create(:admin)
+      put path, params: { id: course.slug }
       expect(course.reload.needs_update).to eq(true)
     end
   end
@@ -784,7 +1005,7 @@ describe CoursesController, type: :request do
       allow_any_instance_of(ApplicationController).to receive(:user_signed_in?).and_return(true)
     end
 
-    let(:subject) { get "/courses/#{course.slug}/notify_untrained", params: { id: course.slug } }
+    let(:subject) { post "/courses/#{course.slug}/notify_untrained", params: { id: course.slug } }
 
     context 'user is admin' do
       before do

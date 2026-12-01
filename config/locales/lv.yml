@@ -45,8 +45,6 @@ lv:
     change: Mainīt
     details: Papildinformācija
     confirm: Labi
-    opt_in: Jā
-    opt_out: Nē
     opt_yes: jā
     opt_no: nē
     print: Drukāt
@@ -406,7 +404,6 @@ lv:
     recent_revisions: Neseni labojumi
     references_count: Pievienotās atsauces
     revisions_doc: Dalībnieka labojumu skaits pēdējās 7 dienās
-    references_doc: Šī redaktora pievienotās vai dzēstās atsauces
     sub_navigation:
       student_overview: Studenta pārskats
     total_uploads: Kopējās augšupielādes

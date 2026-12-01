@@ -2,7 +2,7 @@
 
 require 'csv'
 require_dependency "#{Rails.root}/lib/analytics/per_wiki_course_stats"
-require_dependency "#{Rails.root}/lib/analytics/retained_new_editors_stats"
+require_dependency "#{Rails.root}/lib/analytics/csv_edit_counts"
 
 class CourseCsvBuilder
   def initialize(course, per_wiki: false, tag: nil, revision: nil, new_editors: nil, home_wiki: nil) # rubocop:disable Metrics/ParameterLists
@@ -105,11 +105,8 @@ class CourseCsvBuilder
   def revisions_by_namespace(namespace)
     return @revisions[[@course.id, namespace]] if @revisions
 
-    @course.scoped_article_timeslices
-           .where(tracked: true)
-           .joins(:article)
-           .where(articles: { namespace: })
-           .sum(:revision_count)
+    @revisions_by_namespace ||= CsvEditCounts.by_namespace(@course)
+    @revisions_by_namespace.fetch(namespace, 0)
   end
 
   def training_completion_rate
@@ -121,7 +118,15 @@ class CourseCsvBuilder
     @per_wiki_counts ||= PerWikiCourseStats.new(@course).stats
   end
 
+  # New editors that RetainedEditorCheckWorker recorded as retained, the same
+  # data the system CSV uses. Blank until every new editor in the course has
+  # been checked, so a pending check isn't reported as zero retention.
   def retained_new_editors
-    @retained_new_editors ||= RetainedNewEditorsStats.new(@course).count
+    new_editors = @course.courses_users.joins(:course, :user)
+                         .where(role: CoursesUsers::Roles::STUDENT_ROLE)
+                         .where(NewEditorDateConditions::DURING_PROGRAM)
+    return if new_editors.exists?(retained_after_course_checked_at: nil)
+
+    new_editors.where(retained_after_course: true).count
   end
 end

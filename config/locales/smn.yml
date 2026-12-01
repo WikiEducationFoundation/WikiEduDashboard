@@ -33,9 +33,9 @@ smn:
     search: koijâd koččâmuš
     sign_up_log_in_extended: Wikipediain
     confirm: OK
-    opt_in: Joo
-    opt_out: Ij
     print: Printtii
+  article_audit:
+    loading: Luođiimin…
   home:
     log_in: Čáládât siisâ Wikipedia peht
   system_stats:
@@ -54,6 +54,7 @@ smn:
     hide: Čievâ
     history: (historjá)
     label: Artikkâleh
+    loading: Luođiimin artikkâlijd...
     new: (uđđâ artikkâl)
     see_more: Lasetiäđuh
     title_example: Artikkâl nommâ
@@ -150,6 +151,10 @@ smn:
     previous: < Oovdeb
     kind:
       discussion: Savâstâllâm
+    loading: Luođiimin…
+  claim_verification:
+    admin:
+      loading: Luođiimin…
   update_username:
     label: Uđđâ kevtteenommâ
   uploads:
@@ -159,6 +164,7 @@ smn:
   users:
     first_name: Ovdânommâ
     last_name: Suhânommâ
+    loading: Luođiimin kevtteid...
     name: Nommâ
     recent_revisions: Vorâs nubástusah
     username: Kevtteenommâ
@@ -172,6 +178,20 @@ smn:
   training_status:
     continue: Juáđhi
     view: Čääiti
+  news:
+    post_confirmation:
+      confirmation: Nonnii
+    delete_confirmation:
+      confirmation: Nonnii
+    options:
+      news_content:
+        confirm_delete: Nonnii
   tagged_courses:
     download_csv: Luođii CSV-tiätuvuárhá
+  lti:
+    beta_feedback:
+      link: Addel macâttâs
+    assignment_view:
+      sandbox_preview:
+        loading: …
 ...

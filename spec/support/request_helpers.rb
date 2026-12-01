@@ -6,21 +6,27 @@ module RequestHelpers
   ##################
   # OAuth requests #
   ##################
-  def stub_token_request
-    fake_tokens = '{"query":{"tokens":{"csrftoken":"faketoken+\\\\"}}}'
+  # WikiEdits fetches the user's rights with each token; `rights` sets them.
+  def stub_token_request(rights: [])
+    fake_tokens = { query: { tokens: { csrftoken: 'faketoken+\\' },
+                             userinfo: { rights: } } }.to_json
     lang = ENV['wiki_language']
-    url = "https://#{lang}.wikipedia.org/w/api.php?action=query&meta=tokens&format=json&type=csrf"
-    stub_request(:get, url)
+    stub_request(:get, "https://#{lang}.wikipedia.org/w/api.php")
+      .with(query: token_query_params('csrf'))
       .to_return(status: 200, body: fake_tokens, headers: {})
   end
 
   def stub_account_creation_token_request(wiki: nil)
-    fake_tokens = '{"query":{"tokens":{"createaccounttoken":"faketoken+\\\\"}}}'
+    fake_tokens = { query: { tokens: { createaccounttoken: 'faketoken+\\' },
+                             userinfo: { rights: [] } } }.to_json
     lang = wiki&.language || ENV['wiki_language']
-    params_url = 'action=query&meta=tokens&format=json&type=createaccount'
-    url = "https://#{lang}.wikipedia.org/w/api.php?#{params_url}"
-    stub_request(:get, url)
+    stub_request(:get, "https://#{lang}.wikipedia.org/w/api.php")
+      .with(query: token_query_params('createaccount'))
       .to_return(status: 200, body: fake_tokens, headers: {})
+  end
+
+  def token_query_params(type)
+    { action: 'query', meta: 'tokens|userinfo', uiprop: 'rights', format: 'json', type: }
   end
 
   def stub_token_request_failure
@@ -93,6 +99,22 @@ module RequestHelpers
 
     # Then the account creation request itself
     failure = '{"createaccount":{"username":"Ragetest 99"}}'
+    stub_request(:post, /.*wikipedia.*/)
+      .to_return(status: 200, body: failure, headers: {})
+
+    # After account creation, stub the query for user info for UserImporter
+    stub_list_users_query
+  end
+
+  def stub_account_creation_failure_rejected(wiki: nil)
+    # Stub out the creation of accounts at Wikipedia
+    # First the request for edit tokens for a user
+    stub_account_creation_token_request(wiki:)
+
+    # Then the account creation request itself
+    failure = '{"createaccount":{"status":"FAIL",
+                                 "messagecode":"invalidemailaddress",
+                                 "message":"The email address cannot be accepted."}}'
     stub_request(:post, /.*wikipedia.*/)
       .to_return(status: 200, body: failure, headers: {})
 
@@ -228,6 +250,15 @@ module RequestHelpers
       .to_return(status: 200, body: +'[[wikitext]]', headers: {})
   end
 
+  # Answers the action API query CurrentPageContent makes, for any page.
+  # Empty content stands for a page that does not exist.
+  def stub_current_page_content(content = '[[wikitext]]')
+    page = content.empty? ? { missing: true } : { revisions: [{ slots: { main: { content: } } }] }
+    stub_request(:get, %r{wikipedia\.org/w/api\.php\?.*prop=revisions})
+      .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
+                 body: { batchcomplete: true, query: { pages: [page] } }.to_json)
+  end
+
   def stub_info_query
     stub_request(:get, /.*&prop=info.*/)
       .to_return(status: 200, body: '{}', headers: {})
@@ -259,6 +290,20 @@ module RequestHelpers
   def stub_wikipedia_503_error
     stub_request(:get, /.*wikipedia.*/)
       .to_return(status: 503, body: '{}', headers: {})
+  end
+
+  # Answers the action API query CheckExperimentUserscript makes for a
+  # student's English Wikipedia common.js. Empty content stands for a page that
+  # does not exist.
+  def stub_common_js(content)
+    page = if content.empty?
+             { missing: true }
+           else
+             { revisions: [{ slots: { main: { contentmodel: 'javascript', content: } } }] }
+           end
+    stub_request(:get, %r{en\.wikipedia\.org/w/api\.php\?.*titles=User:[^&]*/common\.js})
+      .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
+                 body: { batchcomplete: true, query: { pages: [page] } }.to_json)
   end
 
   def stub_commons_503_error
