@@ -35,7 +35,11 @@ describe 'Metrics glossary', type: :feature, js: true do
   end
 
   it 'opens an entry when a link to it is followed' do
-    visit '/metrics#words_added'
+    # Open the entry by its summary rather than a #words_added URL: the
+    # browser's scroll to a URL fragment can land after Selenium has aimed
+    # the click, so the click misses the link.
+    visit '/metrics'
+    entry('words_added').find('summary').click
     within('#words_added') { click_link 'Bytes Added' }
     expect(entry('characters_added')).to match_css('[open]')
   end
