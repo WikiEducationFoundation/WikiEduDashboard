@@ -471,6 +471,9 @@ survey_responses#index: admin
 
 survey_results#results: admin
 
+survey_sessions#complete: self
+survey_sessions#start: signed_in
+
 surveys#clone_question: admin
 surveys#clone_question_group: admin
 surveys#course_select: admin
