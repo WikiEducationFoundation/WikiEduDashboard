@@ -81,6 +81,7 @@ class IndividualStatisticsTimeslicePresenter
 
   def article_course_records(course_id)
     ArticlesCourses
+      .tracked
       .where('user_ids LIKE ?', "%- #{@user.id}\n%")
       .where(course_id:)
       .joins(:article)
