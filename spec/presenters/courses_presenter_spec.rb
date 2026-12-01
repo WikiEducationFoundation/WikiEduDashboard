@@ -274,4 +274,25 @@ describe CoursesPresenter do
       end
     end
   end
+
+  describe '#article_search_terms' do
+    it 'returns an empty string when no article filters are set' do
+      presenter = described_class.new(current_user: nil)
+      expect(presenter.article_search_terms).to eq('')
+    end
+
+    it 'formats active text, school, and range filters' do
+      presenter = described_class.new(
+        current_user: nil,
+        articles_title: 'Physics',
+        school: ['GLAM Bibliotecas da USP', ''],
+        char_added_from: '100',
+        char_added_to: '500',
+        view_count_from: '10'
+      )
+      expect(presenter.article_search_terms).to eq(
+        'title: Physics, school: GLAM Bibliotecas da USP, char_added: 100 - 500, views: 10 - '
+      )
+    end
+  end
 end

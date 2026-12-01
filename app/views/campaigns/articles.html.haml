@@ -116,6 +116,9 @@
         });
       });
 
+    - if (search_terms = @presenter.article_search_terms).present?
+      %h4= t('application.search_results', search_terms: search_terms, count: articles_courses.total_entries)
+
     %table.table.table--hoverable.table--sortable.table-responsive
       %thead
         %tr

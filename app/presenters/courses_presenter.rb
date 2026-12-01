@@ -127,8 +127,31 @@ class CoursesPresenter
                         .index_by(&:id)
   end
 
+  ARTICLE_RANGE_FILTERS = {
+    'char_added' => %i[char_added_from char_added_to],
+    'references' => %i[references_count_from references_count_to],
+    'views' => %i[view_count_from view_count_to]
+  }.freeze
+
+  def article_search_terms
+    parts = []
+    parts << "title: #{@articles_title}" if @articles_title.present?
+    schools = Array(@school).reject(&:blank?)
+    parts << "school: #{schools.join(', ')}" if schools.any?
+
+    ARTICLE_RANGE_FILTERS.each do |label, (min_key, max_key)|
+      min_val = filter_query_params[min_key]
+      max_val = filter_query_params[max_key]
+      parts << "#{label}: #{min_val} - #{max_val}" if min_val.present? || max_val.present?
+    end
+
+    parts.join(', ')
+  end
+
   def article_filters_present?
-    filter_query_params.values.any?(&:present?)
+    filter_query_params.values.any? do |v|
+      v.is_a?(Array) ? v.any?(&:present?) : v.present?
+    end
   end
 
   # Create paginated collection for articles_courses data
