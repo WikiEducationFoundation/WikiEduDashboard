@@ -282,6 +282,9 @@ feedback_form_responses#show: admin
 
 greeting#greet_course_students: admin
 
+hallucination_checks#create: admin
+hallucination_checks#show: admin
+
 home#index: public
 
 inbound_emails#create: token

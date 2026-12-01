@@ -39,3 +39,41 @@
         = render detector.partial, result: @results[detector.key], label: detector.key
       - else
         %p.notice= "#{detector.key}: no result"
+  %section
+    .section-header
+      %h2 GPTZero hallucination check
+      -# Billed at 4 credits per word plus 400 per reference, and runs in the
+      -# background: the form leads to the check's page, which refreshes until
+      -# GPTZero answers.
+      = form_with url: hallucination_checks_path, method: :post do |form|
+        = label_tag :hallucination_check_url, 'Diff or article URL:'
+        = text_field_tag :article_or_diff_url, nil, id: 'hallucination_check_url'
+        %br
+        %br
+        = label_tag :hallucination_check_text, 'Plain text:'
+        %br
+        = text_area_tag :plain_text, nil, rows: 5, cols: 100, id: 'hallucination_check_text'
+        %br
+        .button= submit_tag 'Check citations'
+      %hr
+    - if @hallucination_error
+      %p.notice= @hallucination_error
+    - if @hallucination_checks.present?
+      %table.table.table--striped
+        %thead
+          %tr
+            %th Check
+            %th Status
+            %th Source
+            %th Words
+            %th References
+            %th Requested
+        %tbody
+          - @hallucination_checks.each do |check|
+            %tr
+              %td= link_to "##{check.id}", hallucination_check_path(check)
+              %td= check.status
+              %td= check.url || 'Pasted text'
+              %td= check.word_count
+              %td= check.reference_count
+              %td= "#{check.created_at.to_fs(:db)} #{check.requester&.username}"
