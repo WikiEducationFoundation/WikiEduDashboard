@@ -17,8 +17,8 @@ class CreateHallucinationCheck
   attr_reader :check, :error
 
   NO_TEXT_ERROR = 'No checkable text found'
-  OVER_LIMIT_ERROR = '[PLACEHOLDER - error when a check would cost more than ' \
-                     'HallucinationCheck::MAX_ESTIMATED_CREDITS]'
+  OVER_LIMIT_ERROR = 'Too large to check: estimated cost is over ' \
+                     "#{HallucinationCheck::MAX_ESTIMATED_CREDITS.to_fs(:delimited)} credits"
 
   def initialize(requester:, url: nil, plain_text: nil)
     @requester = requester
