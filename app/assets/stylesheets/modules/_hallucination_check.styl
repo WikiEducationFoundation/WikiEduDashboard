@@ -1,0 +1,10 @@
+// GPTZero hallucination check result page (/ai_tools/hallucination_checks/:id).
+.hallucination-check
+  &__table-wrapper
+    overflow-x auto
+    max-width 100%
+
+  // Citations and source links can be long URLs with nothing to break at,
+  // which would otherwise widen the table past the screen.
+  &__breakable
+    overflow-wrap anywhere
