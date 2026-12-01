@@ -30,7 +30,7 @@ require_dependency "#{Rails.root}/app/services/summarize_known_human_texts"
 # - FAILURE_LIMIT calls in a row fail, or MAX_FAILURES calls of one detector fail;
 # - a vendor's credits spent since this start exceed its max_credits: one number
 #   for every vendor that bills credits, or a hash by vendor
-#   (max_credits: { originality: 40_000, paratrace: 900 });
+#   (max_credits: { originality: 40_000, paratrace: 900, gptzero: 3_000_000 });
 # - after BILLING_CHECK_UNITS texts of a credit-billed detector, it has spent more
 #   than BILLING_TOLERANCE times its estimate, in case a vendor bills differently
 #   from its documentation.

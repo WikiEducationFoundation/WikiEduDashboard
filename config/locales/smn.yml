@@ -178,9 +178,19 @@ smn:
   training_status:
     continue: Juáđhi
     view: Čääiti
+  news:
+    post_confirmation:
+      confirmation: Nonnii
+    delete_confirmation:
+      confirmation: Nonnii
+    options:
+      news_content:
+        confirm_delete: Nonnii
   tagged_courses:
     download_csv: Luođii CSV-tiätuvuárhá
   lti:
+    beta_feedback:
+      link: Addel macâttâs
     assignment_view:
       sandbox_preview:
         loading: …

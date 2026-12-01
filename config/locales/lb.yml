@@ -90,6 +90,18 @@ lb:
       infobox: Infobox
       links: Linken
       new_article: Neien Artikel
+    feedback:
+      accurate_options:
+        "yes": Jo
+        "no": Nee
+      show_to_participants_options:
+        "yes": Jo
+        maybe: Villäicht
+        "no": Nee
+      save: Späicheren
+      saved: Gespäichert
+      responses: Äntwerten
+      user: Benotzer
   article_statuses:
     not_yet_started: Fir unzefänken
     in_progress: An enger Sandkaul schaffen
@@ -144,6 +156,7 @@ lb:
       username: Benotzernumm
       courses: Coursen
       active: Aktiv
+      students: Studenten
       active_in_year: Aktiv am Joer
       "yes": Jo
       "no": Nee
@@ -214,7 +227,8 @@ lb:
     title_example: Titel vum Artikel
     view: Artikel weisen
     view_all: All weisen
-    view_doc: D'Zomme vun de Kéiere wou all Artikel während dem Projet gewise gouf
+    view_doc: Geschaten Opriff zënter der éischter Ännerung vum éischte Student, bis
+      haut. Fir prezis Säitenopruffszuelen, gitt op pageviews.toolforge.org.
     view_on_wiki: Op der Wiki weisen
     article_size: Artikelgréisst
     edit_size: Gréisst änneren
@@ -298,6 +312,8 @@ lb:
     organizers: Organisateuren
     random_passcode: en zoufällege Passcode
     remove_course_tooltip: Aus der Kampagne entfernen.
+    students_small: Studenten
+    student_course: Studenten no Cours
     title: Titel
     use_start_end_dates: Ufanks- a Schlussdatumer benotzen
     search: Sichen
@@ -392,6 +408,7 @@ lb:
       invalid_language_or_project: Ongülteg Sprooch/Projet
       invalid_slug: Schoul/Titel eidel fir de Cours.
       duplicate_slug: Et gëtt schonn e Programm mam Numm %{slug}.
+    expected_students: Erwaarte Studenten
     features_feedback: 'Automatiséiert Virschléi:'
     feedback: Feedback
     instructor:
@@ -553,8 +570,9 @@ lb:
     select_student:
       title: '%{prefix} eraussichen'
   metrics:
-    editors_doc: Dëst ass d'Zuel vun eenzele Benotzer, déi am Cours Artikele geännert
-      hunn.
+    active_editors: Aktiv Editeuren
+    edits: Ännerungen
+    editors_doc: D'Zuel vun eenzelen ageschriwwenen Editeuren
     program_date_doc: Dëst ass den Datum vum Programm.
     last_update: Lescht Aktualiséierung vun de Statistiken
     next_update: Nächst erwaart Aktualiséierung
@@ -772,7 +790,8 @@ lb:
     time_doc: D'Zäit vun all Eroplueden an Ärer lokaler Zäit
     uploaded_by: Eropgeluede vum
     uploaded_on: Eropgelueden de(n)
-    usage_doc: Zuel vu Wikipedia-Artikelen an deenen dës Bild ze gesinn ass.
+    usage_doc: Zuel vu Säiten am Haaptnummraum vun engem Wikimedia-Projet, déi dëse
+      Fichier benotzen.
     usage_count_gallery_tile:
       one: An 1 Artikel benotzt
       other: A(n) %{count} Artikele benotzt
@@ -992,6 +1011,7 @@ lb:
         loading: …
         not_found: Keng Sandkaul fonnt
       roster:
+        student: Student
         username: Benotzernumm
         status: Status
         sandbox: Sandkaul

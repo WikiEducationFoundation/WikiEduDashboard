@@ -8,17 +8,21 @@ class CourseCreationManager
   attr_reader :wiki, :invalid_reason
 
   # rubocop:disable Metrics/ParameterLists
-  def initialize(course_params, wiki_params, scoping_methods, initial_campaign_params,
-                 instructor_role_description, current_user, ta_support)
+  def initialize(course_params, wiki_params, courses_wikis_params, scoping_methods,
+                 initial_campaign_params, instructor_role_description, current_user, ta_support,
+                 confidential: false)
     @scoping_methods = scoping_methods
     @ta_support = ta_support
     @course_params = course_params
     @wiki_params = wiki_params
+    @courses_wikis_params = courses_wikis_params
     @initial_campaign_params = initial_campaign_params
     @role_description = instructor_role_description
     @instructor = current_user
+    @confidential = confidential
     @overrides = {}
-    set_wiki
+    set_wikis
+    obfuscate_identity if @confidential
     set_slug
     set_scoping_methods
   end
@@ -44,8 +48,8 @@ class CourseCreationManager
     set_passcode
     set_course_type
     set_initial_campaign
-    @course = Course.new(@course_params.merge(@overrides))
-    if @course.save
+    @course = save_course
+    if @course.persisted?
       add_instructor_to_course
       add_tags_to_course
       # process_experiments
@@ -55,15 +59,22 @@ class CourseCreationManager
 
   private
 
-  def set_wiki
-    language_param = @wiki_params[:language]
-    project_param = @wiki_params[:project]
-    language = language_param.presence || Wiki.default_wiki.language
-    project = project_param.presence || Wiki.default_wiki.project
-    @wiki = Wiki.get_or_create(language: language.downcase, project: project.downcase)
+  # Looks up the home wiki and the tracked wikis up front, so that an invalid
+  # one fails validation before the course is saved.
+  def set_wikis
+    language = @wiki_params[:language].presence || Wiki.default_wiki.language
+    project = @wiki_params[:project].presence || Wiki.default_wiki.project
+    @wiki = find_wiki(language: language.downcase, project: project.downcase)
     @overrides[:home_wiki] = @wiki
+    @tracked_wikis = (@courses_wikis_params[:wikis] || []).map do |wiki|
+      find_wiki(language: wiki[:language], project: wiki[:project])
+    end
+  end
+
+  def find_wiki(language:, project:)
+    Wiki.get_or_create(language:, project:)
   rescue Wiki::InvalidWikiError
-    @wiki = nil
+    nil
   end
 
   def set_slug
@@ -74,8 +85,41 @@ class CourseCreationManager
     @overrides[:slug] = @slug
   end
 
+  # Replaces the submitted title and school with obfuscated stand-ins, keeping
+  # the real values for the admin-only record. Must run before #set_slug.
+  def obfuscate_identity
+    @identity = ObfuscateCourseIdentity.new(@identity&.original_params || @course_params)
+    @course_params = @identity.course_params
+  end
+
+  # The course and its ConfidentialCourseDetail have to land together: a course
+  # left with an obfuscated title and no detail record would read as
+  # non-confidential, dropping the guards and losing the real values. Both
+  # unique indexes (the detail sequence and the course slug) mean the same
+  # collision, so either one re-rolls the sequence and retries.
+  def save_course
+    attempts = 0
+    begin
+      build_course_and_detail
+    rescue ActiveRecord::RecordNotUnique
+      raise unless @confidential && (attempts += 1) < ObfuscateCourseIdentity::MAX_ATTEMPTS
+      obfuscate_identity
+      set_slug
+      retry
+    end
+  end
+
+  def build_course_and_detail
+    course = Course.new(@course_params.merge(@overrides))
+    Course.transaction do
+      next unless course.save
+      ConfidentialCourseDetail.create!(course:, **@identity.detail_attributes) if @confidential
+    end
+    course
+  end
+
   def invalid_wiki?
-    @wiki&.id.nil?
+    @wiki&.id.nil? || @tracked_wikis.any? { |wiki| wiki&.id.nil? }
   end
 
   def invalid_slug?

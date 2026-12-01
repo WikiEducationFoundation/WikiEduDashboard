@@ -123,6 +123,18 @@ describe ScoreAiDetectionSample do
       expect(RevisionAiScore.count).to eq(0)
     end
 
+    it 'records a result too large to store as a failed unit and carries on' do
+      allow(pangram_client).to receive(:inference).and_return(pangram_response)
+      allow_any_instance_of(PangramResponseParser).to receive(:clean_result)
+        .and_return('blob' => 'x' * 70_000)
+
+      scorer = described_class.new(sample_name: 'test', detectors: [pangram_4_1])
+
+      expect(scorer.report[pangram_4_1]).to eq(scored: 0, failed: 2)
+      row = RevisionAiScore.find_by(sample_id: long_unit.id, check_type: pangram_4_1)
+      expect(row.details['error']).to eq('ActiveRecord::ValueTooLong')
+    end
+
     it 'records the error, then retries and updates the same row on the next run' do
       call_count = 0
       allow(pangram_client).to receive(:inference) do

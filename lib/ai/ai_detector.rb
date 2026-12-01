@@ -3,10 +3,12 @@
 require_dependency "#{Rails.root}/lib/pangram_api"
 require_dependency "#{Rails.root}/lib/originality_api"
 require_dependency "#{Rails.root}/lib/paratrace_api"
+require_dependency "#{Rails.root}/lib/gptzero_api"
 require_dependency "#{Rails.root}/lib/ai/pangram_response_parser"
 require_dependency "#{Rails.root}/lib/ai/originality_response_parser"
 require_dependency "#{Rails.root}/lib/ai/originality_5_response_parser"
 require_dependency "#{Rails.root}/lib/ai/paratrace_response_parser"
+require_dependency "#{Rails.root}/lib/ai/gptzero_response_parser"
 
 # Registry of the AI text detectors the Dashboard can call, keyed by the
 # RevisionAiScore#check_type their results are stored under. Each entry pairs
@@ -59,6 +61,13 @@ class AiDetector
                          errors: [ParatraceApi::Error],
                          model_mismatch_errors: [ParatraceApi::ModelMismatch]).freeze
 
+  # One credit per word, counted as AiDetectionSample#word_count counts them.
+  GPTZERO = Vendor.new(name: :gptzero, partial: 'ai_tools/gptzero',
+                       credit_estimator: ->(word_counts) { word_counts.sum },
+                       balance_reader: -> { GptzeroApi.credit_balance },
+                       errors: [GptzeroApi::Error],
+                       model_mismatch_errors: [GptzeroApi::ModelMismatch]).freeze
+
   # credit_estimator here overrides the vendor's for one detector. A detector
   # that is not selectable is called only by code that names it (production
   # alerting); the admin AI tools page and comparison scoring do not offer it.
@@ -75,6 +84,11 @@ class AiDetector
                    client_builder: builder, selectable: true)
   end
 
+  def self.gptzero(builder)
+    Definition.new(vendor: GPTZERO, parser_class: GptzeroResponseParser,
+                   client_builder: builder, selectable: true)
+  end
+
   def self.originality(builder, credit_estimator: nil)
     Definition.new(vendor: ORIGINALITY, parser_class: Originality5ResponseParser,
                    client_builder: builder, credit_estimator:, selectable: true)
@@ -86,7 +100,8 @@ class AiDetector
     RevisionAiScore::PANGRAM_V4_1_KEY => pangram(-> { PangramApi.v4(expected_version: '4.1') }),
     RevisionAiScore::ORIGINALITY_5_KEY => originality(-> { OriginalityApi.model_5 }),
     RevisionAiScore::ORIGINALITY_5_MAX_KEY => originality(-> { OriginalityApi.model_5_max }),
-    RevisionAiScore::PARATRACE_V10_KEY => paratrace(-> { ParatraceApi.v10 })
+    RevisionAiScore::PARATRACE_V10_KEY => paratrace(-> { ParatraceApi.v10 }),
+    RevisionAiScore::GPTZERO_5_0B_KEY => gptzero(-> { GptzeroApi.model_5_0b })
   }.freeze
 
   # Detectors offered on the admin AI tools page and for comparison scoring.
@@ -141,6 +156,7 @@ class AiDetector
     return REGISTRY[check_type].parser_class if registered?(check_type)
     return PangramResponseParser if check_type.to_s.start_with?('Pangram')
     return ParatraceResponseParser if check_type.to_s.start_with?('ParaTrace')
+    return GptzeroResponseParser if check_type.to_s.start_with?('GPTZero')
 
     OriginalityResponseParser if check_type.to_s.start_with?('Originality')
   end

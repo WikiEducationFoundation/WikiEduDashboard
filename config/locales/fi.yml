@@ -1120,4 +1120,7 @@ fi:
   lti_integrations:
     course: Kurssi
     installed: Asennettu
+  lti:
+    beta_feedback:
+      link: Lähetä palautetta
 ...

@@ -7,14 +7,15 @@ jest.mock('../../app/assets/javascripts/actions/wikidata_actions', () => ({
 }));
 
 // A fake server holding `total` articles that understands the limit and
-// after_id parameters of articles.json.
+// after_article_id parameters of articles.json.
 const mockServer = (total) => {
-  const all = Array.from({ length: total }, (_, i) => ({ id: i + 1, articles_course_id: i + 1 }));
+  // articles_course_id runs opposite to the article id, so the specs can tell them apart.
+  const all = Array.from({ length: total }, (_, i) => ({ id: i + 1, articles_course_id: total - i }));
   global.fetch = jest.fn((url) => {
     const params = new URL(url).searchParams;
     const limit = Number(params.get('limit'));
-    const afterId = Number(params.get('after_id') || 0);
-    const rows = all.filter(article => article.articles_course_id > afterId).slice(0, limit);
+    const afterArticleId = Number(params.get('after_article_id') || 0);
+    const rows = all.filter(article => article.id > afterArticleId).slice(0, limit);
     return Promise.resolve({
       ok: true,
       status: 200,
@@ -43,17 +44,17 @@ describe('fetchArticles', () => {
     expect(global.fetch).toHaveBeenCalledTimes(3);
     expect(action.limit).toBe(1200);
     expect(action.data.course.articles).toHaveLength(1200);
-    const ids = action.data.course.articles.map(article => article.articles_course_id);
+    const ids = action.data.course.articles.map(article => article.id);
     expect(new Set(ids).size).toBe(1200);
   });
 
-  it('sends the last articles_course_id as the cursor for the next page', async () => {
+  it('sends the last article id as the cursor for the next page', async () => {
     mockServer(1200);
     await receivedAction(1200);
 
-    expect(global.fetch.mock.calls[0][0]).not.toContain('after_id');
-    expect(global.fetch.mock.calls[1][0]).toContain('after_id=500');
-    expect(global.fetch.mock.calls[2][0]).toContain('after_id=1000');
+    expect(global.fetch.mock.calls[0][0]).not.toContain('after_article_id');
+    expect(global.fetch.mock.calls[1][0]).toContain('after_article_id=500');
+    expect(global.fetch.mock.calls[2][0]).toContain('after_article_id=1000');
   });
 
   it('stops when the course has fewer articles than requested', async () => {

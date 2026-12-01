@@ -24,7 +24,8 @@ export const getStore = () => {
         courseStringPrefix: reactRoot.getAttribute('data-course-string-prefix'),
         // Admin-written HTML, rendered unescaped by the course creator and clone dialogs.
         courseCreationNotice: DOMPurify.sanitize(reactRoot.getAttribute('data-course-creation-notice') || ''),
-        useStartAndEndTimes: reactRoot.getAttribute('data-use-start-and-end-times') === 'true'
+        useStartAndEndTimes: reactRoot.getAttribute('data-use-start-and-end-times') === 'true',
+        confidentialStandIns: JSON.parse(reactRoot.getAttribute('data-confidential-stand-ins'))
       },
       currentUserFromHtml,
       admins

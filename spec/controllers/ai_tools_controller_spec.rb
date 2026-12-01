@@ -10,6 +10,21 @@ describe AiToolsController, type: :request do
     let(:model_5) { 'Originality 5.0' }
     let(:model_5_max) { 'Originality 5.0 Max' }
     let(:paratrace) { 'ParaTrace v10' }
+    let(:gptzero) { 'GPTZero 5.0b' }
+    # Recorded from the live API on 2026-11-30, shortened.
+    let(:gptzero_response) do
+      { 'version' => '2026-11-04-base', 'neatVersion' => '5.0b',
+        'documents' => [{ 'predicted_class' => 'ai', 'document_classification' => 'AI_ONLY',
+                          'confidence_category' => 'high', 'completely_generated_prob' => 0.9876,
+                          'class_probabilities' => { 'human' => 0, 'ai' => 0.9876,
+                                                     'mixed' => 0.0124 },
+                          'subclass' => { 'ai' => { 'predicted_class' => 'pure_ai' } },
+                          'language' => 'en', 'inputText' => 'Example text...',
+                          'sentences' => [{ 'sentence' => 'Example text...',
+                                            'generated_prob' => 0.9912,
+                                            'class_probabilities' => { 'paraphrased' => 0.01 },
+                                            'highlight_sentence_for_ai' => true }] }] }
+    end
     let(:paratrace_response) do
       { 'detector_version' => 'v10-ft-g', 'credits_charged' => 1, 'credits_remaining' => 999,
         'documents' => [{ 'document' => 'text', 'probability' => 0.9731, 'is_ai' => true,
@@ -73,6 +88,7 @@ describe AiToolsController, type: :request do
       allow(AiDetector.for(model_5).client).to receive(:inference)
         .and_return(simplified_originality_response)
       allow(AiDetector.for(paratrace).client).to receive(:inference).and_return(paratrace_response)
+      allow(AiDetector.for(gptzero).client).to receive(:inference).and_return(gptzero_response)
       allow(AiDetector.for(model_5_max).client).to receive(:inference)
         .and_return(simplified_originality_response.deep_merge(
                       'results' => { 'ai' => { 'model' => 'model-5.0-max' } }
@@ -192,6 +208,23 @@ describe AiToolsController, type: :request do
         expect(response.body).to include('0.9731')
         score = RevisionAiScore.find_by(check_type: paratrace)
         expect(score).to have_attributes(avg_ai_likelihood: 0.9731, max_ai_likelihood: 0.9731)
+      end
+    end
+
+    context 'with GPTZero' do
+      it 'renders the verdict and sentences and stores the scores without the text' do
+        post '/ai_tools/compare_ai_detectors', params: { plain_text: 'Example text...',
+                                                         article_or_diff_url: '',
+                                                         gptzero.to_sym => '1' }
+
+        expect(response.body).to include('GPTZero 5.0b Result')
+        expect(response.body).to include('Model version: 2026-11-04-base (5.0b)')
+        expect(response.body).to include('Verdict: ai (AI_ONLY, high confidence)')
+        expect(response.body).to include('AI subclass: pure_ai')
+        expect(response.body).to include('0.9912')
+        score = RevisionAiScore.find_by(check_type: gptzero)
+        expect(score).to have_attributes(avg_ai_likelihood: 0.9876, max_ai_likelihood: 0.9912)
+        expect(score.details['documents'].first).not_to have_key('inputText')
       end
     end
 

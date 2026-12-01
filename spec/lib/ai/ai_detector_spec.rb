@@ -7,7 +7,8 @@ describe AiDetector do
   describe '.keys' do
     it 'lists every selectable detector by its check_type' do
       expect(described_class.keys)
-        .to eq(['Pangram 4.1', 'Originality 5.0', 'Originality 5.0 Max', 'ParaTrace v10'])
+        .to eq(['Pangram 4.1', 'Originality 5.0', 'Originality 5.0 Max', 'ParaTrace v10',
+                'GPTZero 5.0b'])
     end
 
     it 'leaves out the production alerting key, which follows any Pangram version' do
@@ -27,7 +28,7 @@ describe AiDetector do
 
   describe '.for' do
     it 'raises for an unregistered key' do
-      expect { described_class.for('GPTZero') }.to raise_error(AiDetector::UnknownDetector)
+      expect { described_class.for('Sapling') }.to raise_error(AiDetector::UnknownDetector)
     end
 
     it 'returns the same detector for repeated lookups' do
@@ -49,6 +50,15 @@ describe AiDetector do
       expect(detector.vendor.name).to eq(:paratrace)
       expect(detector.partial).to eq('ai_tools/paratrace')
       expect(detector.client.expected_version).to eq('v10-ft-g')
+    end
+
+    it 'pins GPTZero to its model and estimates one credit per word' do
+      detector = described_class.for(RevisionAiScore::GPTZERO_5_0B_KEY)
+
+      expect(detector.vendor.name).to eq(:gptzero)
+      expect(detector.partial).to eq('ai_tools/gptzero')
+      expect(detector.client.version).to eq('2026-11-04-base')
+      expect(detector.estimated_credits([3, 382, 481])).to eq(866)
     end
 
     it 'estimates ParaTrace credits per started 512 tokens, at least one per text' do
@@ -75,7 +85,8 @@ describe AiDetector do
       expect(described_class.parser_class_for('Pangram 4.0')).to eq(PangramResponseParser)
       expect(described_class.parser_class_for('ParaTrace v10')).to eq(ParatraceResponseParser)
       expect(described_class.parser_class_for('ParaTrace v9')).to eq(ParatraceResponseParser)
-      expect(described_class.parser_class_for('GPTZero')).to be_nil
+      expect(described_class.parser_class_for('GPTZero 5.0b')).to eq(GptzeroResponseParser)
+      expect(described_class.parser_class_for('Sapling')).to be_nil
     end
   end
 
@@ -108,7 +119,7 @@ describe AiDetector do
     it 'lists the errors that mean a vendor changed models under a pinned detector' do
       expect(described_class.model_mismatch_errors)
         .to contain_exactly(PangramApi::ModelMismatch, OriginalityApi::ModelMismatch,
-                            ParatraceApi::ModelMismatch)
+                            ParatraceApi::ModelMismatch, GptzeroApi::ModelMismatch)
     end
 
     it 'reads balances for the vendors present that report one' do
