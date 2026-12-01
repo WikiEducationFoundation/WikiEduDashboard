@@ -207,57 +207,34 @@ bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/lo
 
 The export holds scores and window or segment details, no text.
 
-## Short texts (`short_texts/`)
+## Short texts
 
 The core texts are at least 88 words long (the human ones at least 125), so they can't show
-where detectors stop being reliable on short text. The short-text round (December 2026)
-measures false positives and misses from one sentence to about 300 words, from two sources:
-a truncation ladder cut from the core texts, and natural short edits (pre-ChatGPT student
-edits, each paired with an AI edit of the same article). Its samples go below the 500-character
-floor of production alerting, so they're built with `min_text_length:`; production alerting
-keeps its floor. Originality refuses texts under 50 words, so it has no result there.
+where detectors stop being reliable on short text. The short-text round (December 2026) uses
+a new, independent sample from one sentence to about 300 words: pre-ChatGPT student edits,
+each paired with an AI edit of the same article. Its samples go below the 500-character floor
+of production alerting, so they're built with `min_text_length:`; production alerting keeps
+its floor. Originality refuses texts under 50 words, so it has no result there.
 
-### Truncation ladder (`short_texts/build_truncation_ladder.rb`)
-
-Run on a workstation whose database has the core samples' units. It cuts passages of 1, 2,
-3, 4, 6, 9 and 13 consecutive sentences from 200 known-human and 150 current-model texts
-(25 per model, split between simple and complex prompts) and writes one JSON row per
-passage. The script's header explains the choices: a random start that is never the first
-sentence, nested passages, sentence repair and the prose filter.
-
-```sh
-bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/short_texts/build_truncation_ladder.rb \
-  ~/detector_results_2026-11/core_table.csv ~/detector_short_texts/ladder_rows.jsonl
-```
-
-Run on 2026-12-01: 2,450 passages, all distinct; median 19 words at one sentence and about
-260 at thirteen. Copy the file to production and build the sample in a console:
+Build a sample from rows in a production console, then score it with the core job, a small
+pilot first:
 
 ```ruby
-rows = File.readlines('/home/sage/ladder_rows.jsonl').map { |line| JSON.parse(line) }
-BuildAiDetectionSampleFromRows.new(sample_name: 'short_ladder_2026_12', rows:, min_text_length: 1).summary
-```
+BuildAiDetectionSampleFromRows.new(sample_name: 'short_ai_edits_2026_12', rows:, min_text_length: 1).summary
 
-Then score it with the core job, a small pilot first:
-
-```ruby
 detectors = [RevisionAiScore::PANGRAM_V4_1_KEY, RevisionAiScore::ORIGINALITY_5_KEY,
              RevisionAiScore::GPTZERO_5_0B_KEY, RevisionAiScore::PARATRACE_V10_KEY]
-ScoreDetectorComparisonCore.plan(sample_names: ['short_ladder_2026_12'], detectors:)
+samples = %w[short_student_edits_2026_12 short_ai_edits_2026_12]
+ScoreDetectorComparisonCore.plan(sample_names: samples, detectors:)
 # Pilot: stops once a vendor's spend passes its small cap.
-ScoreDetectorComparisonCore.start(sample_names: ['short_ladder_2026_12'], detectors:,
+ScoreDetectorComparisonCore.start(sample_names: samples, detectors:,
                                   max_credits: { originality: 30, paratrace: 30, gptzero: 3_000 })
-# When the pilot's results look right, continue with the full caps.
-ScoreDetectorComparisonCore.start(sample_names: ['short_ladder_2026_12'], detectors:,
-                                  max_credits: { originality: 3_500, paratrace: 2_600, gptzero: 300_000 })
+# When the pilot's results look right, start again with caps from the plan's estimates.
 ```
 
 Pangram 4.1 has no credit balance to cap; the run's ten-failures-in-a-row stop covers its
-timeouts (seen on 2026-12-01).
-
-`ExportDetectorComparisonScores` includes the ladder's scores, identified by sample name and
-text hash; the analysis joins them to the rows file by hash, so the ladder sample doesn't need
-to exist in the local copy.
+timeouts (seen on 2026-12-01). `ExportDetectorComparisonScores` includes these samples'
+scores, identified by sample name and text hash.
 
 ## Exemplars and challenge cases
 
