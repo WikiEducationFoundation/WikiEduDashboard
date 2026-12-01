@@ -4,8 +4,8 @@ require_dependency "#{Rails.root}/lib/revision_data_parser"
 require_dependency "#{Rails.root}/lib/errors/api_error_handling"
 
 #= Fetches wiki revision data from an endpoint that provides SQL query
-#= results from a replica wiki database on wmcloud:
-#=   https://replica-revision-tools.wmcloud.org/
+#= results from a replica wiki database on Toolforge:
+#=   https://wikiedudashboard.toolforge.org/
 #= For what's going on at the other end, see:
 #=   https://github.com/WikiEducationFoundation/WikiEduDashboardTools
 class Replica # rubocop:disable Metrics/ClassLength
@@ -17,7 +17,7 @@ class Replica # rubocop:disable Metrics/ClassLength
   end
 
   # This is the maximum number of concurrent queries the system should run
-  # against the wmcloud replica endpoint.
+  # against the Toolforge replica endpoint.
   CONCURRENCY_LIMIT = 2
 
   ################
@@ -96,7 +96,7 @@ class Replica # rubocop:disable Metrics/ClassLength
   # query appropriate to that endpoint, return the parsed json response.
   #
   # Example revisions.php query:
-  # https://replica-revision-tools.wmcloud.org/revisions.php?lang=en&project=wikipedia&usernames[]=Ragesoss&start=20140101003430&end=20171231003430
+  # https://wikiedudashboard.toolforge.org/revisions.php?lang=en&project=wikipedia&usernames[]=Ragesoss&start=20140101003430&end=20171231003430
   #
   # Example revisions.php parsed response:
   # [{"page_id"=>"44962463",
@@ -240,8 +240,8 @@ class Replica # rubocop:disable Metrics/ClassLength
                     read_timeout: READ_TIMEOUT) { |http| http.request(req) }
   end
 
-  # Moved from https://replica-revision-tools.wmcloud.org/ on 2026-10-23: Cloud VPS was taken
-  # offline for a PHP security update, so the endpoint now runs on Toolforge with patched PHP.
+  # Moved permanently from https://replica-revision-tools.wmcloud.org/ on 2026-10-23, after
+  # Cloud VPS was taken offline for a PHP security update.
   # https://wikitech.wikimedia.org/wiki/Incidents/2026-10-21_PHP_security_update/Community
   REPLICA_TOOL_URL = 'https://wikiedudashboard.toolforge.org/'
 
