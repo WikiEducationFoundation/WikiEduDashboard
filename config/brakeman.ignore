@@ -140,6 +140,10 @@
     {
       "fingerprint": "79e9987271e78777a8945bf1747d90680a2a3d03d6bea5d9ed357d0440bf37ed",
       "note": "`ignore` is a fixed pattern returned by a private method with no arguments; the user-supplied search term is passed as a bind parameter."
+    },
+    {
+      "fingerprint": "b32249ba3b4ed5d06532465ce9946c2442b711744d9e05d460ede423b6fad07e",
+      "note": "HallucinationCheck#url is only saved by CreateHallucinationCheck after WikiUrlParser resolves it to a Wikimedia wiki. Its anchored URL_PARTS pattern allows only an http:, https: or // prefix (or none) before the host, and WIKI_HOST must then match, so javascript:, data: and other schemes are rejected. Checks are created only by admins."
     }
   ]
 }
