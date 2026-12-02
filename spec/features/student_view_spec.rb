@@ -29,6 +29,16 @@ describe 'View as student', type: :feature, js: true do
   context 'as an instructor' do
     before { login_as(instructor) }
 
+    # The page switches to a student's layout at once, but with the
+    # instructor's course data until the student-view refetch lands. That
+    # drops the passcode row from Details, which moves the Actions panel below
+    # it and, when the page is scrolled down, shortens it enough to scroll
+    # everything else. A click that straddles the move is lost, so wait first.
+    def switch_on_student_view
+      click_button 'View as student'
+      within('.course-details') { expect(page).not_to have_content I18n.t('courses.passcode') }
+    end
+
     it 'shows the course as a student sees it until switched off' do
       visit "/courses/#{course.slug}"
       expect(page).to have_button 'Delete course'
@@ -76,7 +86,7 @@ describe 'View as student', type: :feature, js: true do
 
     it 'blocks a change that a student could make' do
       visit "/courses/#{course.slug}"
-      click_button 'View as student'
+      switch_on_student_view
       click_button 'Leave course'
       click_button 'OK'
 
@@ -86,7 +96,7 @@ describe 'View as student', type: :feature, js: true do
 
     it 'lets the instructor choose an article and one to review' do
       visit "/courses/#{course.slug}"
-      click_button 'View as student'
+      switch_on_student_view
 
       # Reviewing first: stub_info_query gives every article the same id, so
       # after choosing Border Collie, Poodle would count as already assigned.
