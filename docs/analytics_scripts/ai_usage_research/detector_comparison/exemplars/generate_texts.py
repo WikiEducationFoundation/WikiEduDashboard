@@ -216,7 +216,9 @@ def run_codex(model, turns, spec, tools):
             result = run(command, workdir, stdin_text=prompt)
             log = result.stdout + result.stderr
             if result.returncode != 0 or not output.exists():
-                raise RuntimeError(log[-2000:])
+                # stderr ends with the echoed prompt when Codex fails before replying; the reason
+                # (a usage limit, say) is on stdout, so both are kept (seen 2026-12-02).
+                raise RuntimeError(f'exit {result.returncode}: {result.stdout[-1000:]}\n{result.stderr[-1000:]}')
             header = re.search(r'^model: (.+)$', log, re.M)
             models.append(header.group(1) if header else '')
             if models[-1] != model:
