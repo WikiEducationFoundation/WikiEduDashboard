@@ -64,12 +64,12 @@ class UpdateCourseWikiTimeslices
       latest_start = @timeslice_manager.get_latest_start_time_for_wiki(wiki)
 
       fetch_data_and_reprocess_timeslices(wiki, first_start)
-      fetch_data_and_reprocess_acuwt_timeslices(wiki) if @course.use_acuwt?
+      fetch_data_and_reprocess_acuwt_timeslices(wiki)
 
       fetch_data_and_process_timeslices(wiki, first_start, latest_start)
       # Re-aggregate CWT/ACT/CUWT rows from existing ACUWT for timeslices
       # that were not fully reprocessed in this cycle.
-      reaggregate_timeslices_from_acuwt(wiki) if @course.use_acuwt?
+      reaggregate_timeslices_from_acuwt(wiki)
     end
     # Replica::RequestFailedError propagates to UpdateCourseStats, which stops the update.
   end
@@ -225,45 +225,12 @@ class UpdateCourseWikiTimeslices
 
   def update_timeslices(wiki)
     revisions = @revisions[wiki]
-    if @course.use_acuwt?
-      update_article_course_user_wiki_timeslices_for_wiki(wiki, revisions)
-      update_article_course_timeslices_from_acuwt_for_wiki(wiki, revisions)
-      update_course_user_wiki_timeslices_from_acuwt_for_wiki(wiki, revisions)
-      update_course_wiki_timeslices_from_acuwt_for_wiki(wiki, revisions)
-    else
-      update_article_course_timeslices_for_wiki(revisions)
-      update_course_user_wiki_timeslices_for_wiki(wiki, revisions)
-      CourseWikiTimeslice.update_course_wiki_timeslices(@course, wiki, revisions)
-    end
+    update_article_course_user_wiki_timeslices_for_wiki(wiki, revisions)
+    update_article_course_timeslices_from_acuwt_for_wiki(wiki, revisions)
+    update_course_user_wiki_timeslices_from_acuwt_for_wiki(wiki, revisions)
+    update_course_wiki_timeslices_from_acuwt_for_wiki(wiki, revisions)
     revs_to_scan = revisions[:revisions]
     RevisionScanner.schedule_revision_checks(wiki:, revisions: revs_to_scan, course: @course)
-  end
-
-  def update_article_course_timeslices_for_wiki(revisions)
-    start_period = revisions[:start]
-    end_period = revisions[:end]
-    revs = revisions[:revisions]
-    revs.group_by(&:article_id).each do |article_id, article_revisions|
-      # We create articles courses timeslices for every article
-      # Update cache for ArticleCourseTimeslice
-      article_revisions_data = { start: start_period, end: end_period,
-                                 revisions: article_revisions }
-      ArticleCourseTimeslice.update_article_course_timeslices(@course, article_id,
-                                                              article_revisions_data)
-    end
-  end
-
-  def update_course_user_wiki_timeslices_for_wiki(wiki, revisions)
-    start_period = revisions[:start]
-    end_period = revisions[:end]
-    revs = revisions[:revisions]
-    revs.group_by(&:user_id).each do |user_id, user_revisions|
-      # Update cache for CourseUserWikiTimeslice
-      course_user_wiki_data = { start: start_period, end: end_period,
-                                revisions: user_revisions }
-      CourseUserWikiTimeslice.update_course_user_wiki_timeslices(@course, user_id, wiki,
-                                                                 course_user_wiki_data)
-    end
   end
 
   def update_article_course_user_wiki_timeslices_for_wiki(wiki, revisions)

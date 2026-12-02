@@ -15,7 +15,7 @@ describe UpdateCourseStats do
   let(:enwiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
   let(:wikidata) { Wiki.get_or_create(language: nil, project: 'wikidata') }
   let(:subject) { described_class.new(course, sidekiq_status_logger:) }
-  let(:flags) { nil }
+  let(:flags) { { use_acuwt: true } }
   let(:user) { create(:user, username: 'Ragesoss') }
 
   it 'passes the update service to category refresh' do
@@ -37,7 +37,7 @@ describe UpdateCourseStats do
   end
 
   context 'when :debug_updates flag is set' do
-    let(:flags) { { debug_updates: true } }
+    let(:flags) { { use_acuwt: true, debug_updates: true } }
 
     it 'posts debug info to Sentry' do
       expect(Sentry).to receive(:capture_message).at_least(6).times.and_call_original
@@ -59,7 +59,7 @@ describe UpdateCourseStats do
   end
 
   context 'when a finalized course gets an update' do
-    let(:flags) { { finalized: true } }
+    let(:flags) { { use_acuwt: true, finalized: true } }
 
     before do
       allow_any_instance_of(UpdateCourseWikiTimeslices).to receive(:run).and_return([0, 0, 0])
@@ -81,7 +81,7 @@ describe UpdateCourseStats do
   end
 
   context 'when a purgeable course gets an update' do
-    let(:flags) { { purgeable: true } }
+    let(:flags) { { use_acuwt: true, purgeable: true } }
 
     before do
       allow_any_instance_of(UpdateCourseWikiTimeslices).to receive(:run).and_return([0, 0, 0])
@@ -226,7 +226,7 @@ describe UpdateCourseStats do
   end
 
   context 'sentry course update error tracking' do
-    let(:flags) { { debug_updates: true } }
+    let(:flags) { { use_acuwt: true, debug_updates: true } }
     let(:user) { create(:user, username: 'Ragesoss') }
     let(:date) { Date.new(2018, 11, 28) }
 
@@ -330,7 +330,7 @@ describe UpdateCourseStats do
     context 'when a Programs & Events Dashboard course has a potentially long update time' do
       let(:course) do
         create(:course, start: 1.day.ago, end: 1.year.from_now,
-                        flags: { longest_update: 1.hour.to_i })
+                        flags: { use_acuwt: true, longest_update: 1.hour.to_i })
       end
 
       before do
@@ -348,7 +348,8 @@ describe UpdateCourseStats do
 
     context 'when course is ArticleScopedProgram type' do
       let(:course) do
-        create(:article_scoped_program, start: 1.day.ago, end: 1.year.from_now)
+        create(:article_scoped_program, start: 1.day.ago, end: 1.year.from_now,
+                                        flags: { use_acuwt: true })
       end
 
       it 'skips article status updates' do
@@ -359,7 +360,8 @@ describe UpdateCourseStats do
 
     context 'when course is VistingScholarship type' do
       let(:course) do
-        create(:visiting_scholarship, start: 1.day.ago, end: 1.year.from_now)
+        create(:visiting_scholarship, start: 1.day.ago, end: 1.year.from_now,
+                                      flags: { use_acuwt: true })
       end
 
       it 'skips article status updates' do
@@ -372,7 +374,9 @@ describe UpdateCourseStats do
   # A stopped update must not move the cutoffs the next update relies on
   # (last_update_start_time for new students, last_update_end_time for caches).
   context 'when a Replica failure stops the update' do
-    let(:course) { create(:course, start: '2018-11-24', end: '2018-11-30') }
+    let(:course) do
+      create(:course, start: '2018-11-24', end: '2018-11-30', flags: { use_acuwt: true })
+    end
     let(:rate_limited) do
       response = double('response', code: '429', body: '') # rubocop:disable RSpec/VerifiedDoubles
       allow(response).to receive(:[]).with('Retry-After').and_return(nil)
@@ -405,9 +409,8 @@ describe UpdateCourseStats do
 
     it 'keeps the student new when the failure hits while processing new users' do
       allow_any_instance_of(described_class).to receive(:update_articles)
-      allow_any_instance_of(RevisionDataManager).to receive(:fetch_revision_data_for_users) do
-        raise_rate_limited
-      end
+      allow_any_instance_of(RevisionDataManager)
+        .to receive(:fetch_revision_data_for_users_with_articles) { raise_rate_limited }
 
       described_class.new(course)
 
@@ -427,12 +430,12 @@ describe UpdateCourseStats do
     it 'refreshes ArticlesCourses caches next time for timeslices written before the failure' do
       article = create(:article)
       create(:articles_course, course:, article:)
-      act = create(:article_course_timeslice, course:, article:,
-                                              start: '2018-11-24', end: '2018-11-25',
-                                              character_sum: 0)
+      acuwt = create(:article_course_user_wiki_timeslice, course:, article:, user:, wiki: enwiki,
+                                                          start: '2018-11-24', end: '2018-11-25',
+                                                          character_sum: 0)
       allow_any_instance_of(described_class).to receive(:update_articles)
       allow_any_instance_of(UpdateCourseWikiTimeslices).to receive(:run) do
-        act.update(character_sum: 123) # written by the stopped update
+        acuwt.update(character_sum: 123) # written by the stopped update
         raise_rate_limited
       end
 
