@@ -295,6 +295,23 @@ carry on. The pilot (2026-12-01) hit the Claude org spend limit after about 20 C
 the full run is spread out: run again after a limit resets, and it picks up where each vendor
 stopped. `--models` runs only some models (for example
 `--models claude-sonnet-5-5,claude-fable-5-1`), and `--limit` caps the new calls in one run.
+Runs on different models can go at the same time: each reads `attempts.json` afresh.
+
+The Gemini API's prepaid credits ran out on 2026-12-02 with about 75 Gemini pairs done, and Sage
+decided not to buy more. The 241 Gemini pairs without a reply went to Wikimedia's open-weight
+Qwen3.6-27B (`llm-qwen36-27b`, Lift Wing's public endpoint: no key, 100 requests an hour, a
+32K-token context, no web access), except 15 whose prompts are too long for that context, which
+went to the GPT models in turn:
+
+```sh
+python exemplars/generate_short_edits.py --units ~/detector_short_texts/student_edits.json \
+  --store ~/detector_short_texts/ai_edits --replace gemini-3.6-flash,gemini-3.1-pro-preview \
+  --with llm-qwen36-27b
+```
+
+Qwen gets the same prompt as the other models, including "use the web", which it can't; its
+rows are marked `tools: none` instead of `web`, so the analysis can report it apart.
+
 Prompts go to the Claude and Codex CLIs on stdin, since a whole article can be longer than the
 128 KiB Linux allows for one command-line argument. `--assemble` cleans each reply and applies
 it to the parent revision's wikitext: an addition goes in where the student's edit went (after

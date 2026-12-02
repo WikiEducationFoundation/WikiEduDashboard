@@ -24,7 +24,8 @@ most MAX_ATTEMPTS model calls, counted in attempts.json whether a call fails or 
 unusable. A parent article that can't be fetched skips the pair for this run. A call that fails on
 the account's spend or usage limit (USAGE_LIMIT) isn't counted, and that vendor makes no more calls
 in the run; the other vendors carry on, and a later run picks up the vendor's pairs where it
-stopped, so a run can be spread out over the limits with --models and --limit.
+stopped, so a run can be spread out over the limits with --models and --limit. --replace hands
+the pairs of some models that have no reply yet to another model (see replace_models).
 
 --assemble cleans each reply (the longest fenced block if there is one, else the reply without
 chat framing or notes to the writer), checks it, applies it to the parent revision's wikitext (an
@@ -67,6 +68,9 @@ MAX_ATTEMPTS = 2
 # reply counts as copied rather than written.
 COPY_LIMIT = 0.2
 SHINGLE = 8
+# For prompt_limit: tokens kept free for a reply, and a cautious characters-per-token for wikitext.
+REPLY_TOKENS = 4_096
+CHARS_PER_TOKEN = 3.3
 # A failed call whose error says the account is out of money or quota: Claude Code's spend and
 # 5-hour limits (seen 2026-12-01), Codex's usage limit, and the Gemini API's 429 once
 # generate_texts.gemini_request has run out of retries.
@@ -210,16 +214,28 @@ def passage_problem(unit, wikitext):
     return None
 
 
+def count_call(attempts_path, key, change=0):
+    """The pair's model calls so far, after adding change. attempts.json is read afresh each time, so two
+    runs on different models (2026-12-02: Claude and GPT in one, Wikimedia's Qwen in another) don't
+    overwrite each other's counts."""
+    attempts = json.loads(attempts_path.read_text()) if attempts_path.exists() else {}
+    if change:
+        attempts[key] = attempts.get(key, 0) + change
+        attempts_path.write_text(json.dumps(attempts, indent=1))
+    return attempts.get(key, 0)
+
+
 def generate(store, units, limit, models):
     done = 0
     attempts_path = store / 'attempts.json'
-    attempts = json.loads(attempts_path.read_text()) if attempts_path.exists() else {}
     limited = set()  # vendors that have hit a spend or usage limit in this run
     for unit, model in schedule(units, store):
         path = record_path(store, unit, model)
         key = str(unit['rev_id'])
         spec = gt.MODELS[model]
-        if model not in models or spec['vendor'] in limited or not needs_generation(path, attempts.get(key, 0)):
+        if (models is not None and model not in models) or spec['vendor'] in limited:
+            continue
+        if not needs_generation(path, count_call(attempts_path, key)):
             continue
         if limit is not None and done >= limit:
             return
@@ -233,26 +249,24 @@ def generate(store, units, limit, models):
             print(f"SKIPPED {unit['rev_id']}: {problem}", file=sys.stderr)
             continue
         # Counted before the call, so a failed call and an unusable reply share the same budget.
-        attempts[key] = attempts.get(key, 0) + 1
-        attempts_path.write_text(json.dumps(attempts, indent=1))
-        attempt = attempts[key]
+        attempt = count_call(attempts_path, key, 1)
+        web = spec.get('web', True)
         started = datetime.datetime.now(datetime.timezone.utc)
         try:
             prompt, extra = build_prompt(unit, wikitext)
-            outputs, details = gt.RUNNERS[spec['runner']](model, [prompt], spec, True)
+            outputs, details = gt.RUNNERS[spec['runner']](model, [prompt], spec, web)
         except Exception as error:
             if USAGE_LIMIT.search(str(error)):
                 # Not the pair's doing: give the call back, and leave the vendor's other pairs for
                 # a later run rather than spending their attempts against the same limit.
-                attempts[key] -= 1
-                attempts_path.write_text(json.dumps(attempts, indent=1))
+                count_call(attempts_path, key, -1)
                 limited.add(spec['vendor'])
                 print(f"LIMIT {spec['vendor']} ({model} {unit['rev_id']}, not counted): {error}; "
                       f"no more {spec['vendor']} calls this run", file=sys.stderr)
                 continue
             print(f"FAILED {model} {unit['rev_id']} (call {attempt}/{MAX_ATTEMPTS}): {error}", file=sys.stderr)
             continue
-        record = {'model': model, **spec, 'condition': CONDITIONS[unit['factors']['edit_type']], 'tools': True,
+        record = {'model': model, **spec, 'condition': CONDITIONS[unit['factors']['edit_type']], 'tools': web,
                   'pair_rev_id': unit['rev_id'], 'from_rev_id': unit['from_rev_id'],
                   'title': unit['metadata']['title'], 'human_factors': unit['factors'], 'attempt': attempt,
                   'prompt': prompt, 'raw_output': outputs[-1], 'system_prompt': gt.SYSTEM_PROMPT, **extra,
@@ -264,6 +278,45 @@ def generate(store, units, limit, models):
         done += 1
         print(f"{model} {record['condition']} {unit['rev_id']} {record['title']}: "
               f"{len(outputs[-1].split())} words, {record['seconds']}s")
+
+
+def prompt_limit(spec):
+    """The longest prompt, in characters, a model with a context_tokens limit can take while leaving
+    REPLY_TOKENS for its reply; None without a limit. Wikitext ran 3.7 characters to a Qwen token on a
+    sample prompt (2026-12-02); CHARS_PER_TOKEN is below that to leave a margin."""
+    tokens = spec.get('context_tokens')
+    return int((tokens - REPLY_TOKENS) * CHARS_PER_TOKEN) if tokens else None
+
+
+def replace_models(store, units, old, new, overflow):
+    """Hand the pairs scheduled for the old models that have no reply yet to the new model, in
+    schedule.json; a pair whose prompt is longer than the new model can take goes to the overflow
+    models in turn. Pairs that already have a reply keep their model, and the turns schedule() gives
+    new units are unchanged. Run between generation runs. First used 2026-12-02, when the Gemini API's
+    prepaid credits ran out: Wikimedia's Qwen took the Gemini pairs, and the GPT models the long ones."""
+    path = store / 'schedule.json'
+    assigned = json.loads(path.read_text())
+    limit = prompt_limit(gt.MODELS[new])
+    moved, turn = defaultdict(int), 0
+    for unit in sorted(units, key=lambda u: u['rev_id']):
+        key = str(unit['rev_id'])
+        if assigned.get(key) not in old or record_path(store, unit, assigned[key]).exists():
+            continue
+        try:
+            wikitext = parent_wikitext(unit['from_rev_id'], store / 'parents')
+        except Exception as error:  # left as it was; a later --replace can move it
+            print(f"PARENT UNAVAILABLE {unit['rev_id']}: {error}", file=sys.stderr)
+            continue
+        if passage_problem(unit, wikitext):  # skipped by every model anyway
+            continue
+        if limit is not None and len(build_prompt(unit, wikitext)[0]) > limit:
+            assigned[key] = overflow[turn % len(overflow)]
+            turn += 1
+        else:
+            assigned[key] = new
+        moved[assigned[key]] += 1
+    path.write_text(json.dumps(dict(sorted(assigned.items(), key=lambda item: int(item[0]))), indent=1))
+    print(f'moved to: {dict(moved)}')
 
 
 def clean_reply(reply):
@@ -360,7 +413,7 @@ def assemble(store, units, out):
             row = {key: record.get(key) for key in ('model', 'vendor', 'tier', 'condition', 'pair_rev_id',
                                                      'from_rev_id', 'title', 'human_factors', 'section',
                                                      'new_section', 'requested_sentences', 'requested_words',
-                                                     'raw_output', 'models_used', 'web_searches',
+                                                     'raw_output', 'models_used', 'tools', 'web_searches',
                                                      'web_fetches', 'tool_version', 'generated_at', 'attempt')}
             # The prompt after the article, which the parent revision id recovers: whole articles
             # don't fit a unit's metadata.
@@ -376,16 +429,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--units', type=Path, required=True, help='JSON list of the human sample units')
     parser.add_argument('--store', type=Path, required=True, help='directory of per-call JSON results')
-    parser.add_argument('--models', default=','.join(MODELS), help='comma-separated model keys to run')
+    parser.add_argument('--models', help='comma-separated model keys to run (default: every scheduled model)')
     parser.add_argument('--limit', type=int, help='stop after this many new generations')
     parser.add_argument('--assemble', type=Path, help='write the proposed edits as JSON lines and exit')
+    parser.add_argument('--replace', help='comma-separated models whose pairs without a reply go to --with, '
+                                          'then exit')
+    parser.add_argument('--with', dest='new_model', help='the model that takes the --replace pairs')
+    parser.add_argument('--overflow', default='gpt-5.6-luna,gpt-6-astra',
+                        help='models that take, in turn, --replace pairs too long for --with')
     args = parser.parse_args()
     units = json.loads(args.units.expanduser().read_text())
     store = args.store.expanduser()
     if args.assemble:
         assemble(store, units, args.assemble.expanduser())
+    elif args.replace:
+        replace_models(store, units, args.replace.split(','), args.new_model, args.overflow.split(','))
     else:
-        generate(store, units, args.limit, args.models.split(','))
+        generate(store, units, args.limit, args.models.split(',') if args.models else None)
 
 
 if __name__ == '__main__':

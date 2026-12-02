@@ -130,6 +130,10 @@ MODELS = {
                                    thinking='high'),
     'claude-sonnet-5-5': dict(vendor='anthropic', tier='free', era='current', runner='claude'),
     'claude-fable-5-1': dict(vendor='anthropic', tier='frontier', era='current', runner='claude'),
+    # Wikimedia's public Lift Wing endpoint (open weights, no web access), for the short-edit pairs
+    # first scheduled for the Gemini API models once their prepaid credits ran out (2026-12-02).
+    'llm-qwen36-27b': dict(vendor='alibaba', tier='open', era='current', runner='wikimedia', web=False,
+                           context_tokens=32_768),
     'mistral:7b-instruct-v0.2-q4_K_M': dict(vendor='mistral', tier='open_ladder', era='2022-12', runner='ollama'),
     'llama3:8b-instruct-q4_K_M': dict(vendor='meta', tier='open_ladder', era='2023-08', runner='ollama'),
     'gemma2:27b-instruct-q4_K_M': dict(vendor='google', tier='open_ladder', era='2024-06', runner='ollama'),
@@ -349,8 +353,50 @@ def run_ollama(model, turns, _spec, tools):
                      'tool_version': ollama_request('/api/version')['version']}
 
 
+# Wikimedia's Lift Wing open-weight models through the public OpenAI-style chat completions endpoint:
+# no key, prompts and replies not kept, and for anonymous clients 100 requests an hour across all the
+# llm-* models, over which requests get 429 until the window resets (Wikitech, 2026-12-02).
+WIKIMEDIA_LLM = 'https://api.wikimedia.org/service/lw/inference/v1/models/{model}/openai/v1/chat/completions'
+WIKIMEDIA_INTERVAL = 37  # seconds between requests, to stay under 100 an hour
+wikimedia_last_request = [0.0]
+
+
+def wikimedia_request(model, body, attempts=4):
+    for attempt in range(attempts):
+        time.sleep(max(0.0, wikimedia_last_request[0] + WIKIMEDIA_INTERVAL - time.time()))
+        wikimedia_last_request[0] = time.time()
+        request = urllib.request.Request(WIKIMEDIA_LLM.format(model=model), data=json.dumps(body).encode(),
+                                         headers={'Content-Type': 'application/json', 'User-Agent': USER_AGENT})
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504) or attempt == attempts - 1:
+                raise RuntimeError(f'{error.code}: {error.read().decode()[:500]}') from error
+            time.sleep(300 * (attempt + 1))
+
+
+def run_wikimedia(model, turns, _spec, _tools):
+    """No tools: the endpoint has no web access. Qwen's thinking is off by default there; a reply that
+    still opens with <think>...</think> has it removed."""
+    messages, outputs, usage, served = [{'role': 'system', 'content': SYSTEM_PROMPT}], [], [], set()
+    for prompt in turns:
+        messages.append({'role': 'user', 'content': prompt})
+        response = wikimedia_request(model, {'model': model, 'messages': messages})
+        choice = response['choices'][0]
+        if choice.get('finish_reason') == 'length':
+            raise RuntimeError('reply cut off at the context length')
+        content = re.sub(r'\A\s*<think>.*?</think>\s*', '', choice['message'].get('content') or '', flags=re.S)
+        messages.append({'role': 'assistant', 'content': content})
+        outputs.append(content)
+        usage.append(response.get('usage'))
+        served.add(response.get('model', model))
+    return outputs, {'models_used': sorted(served), 'usage': usage, 'web_searches': 0,
+                     'tool_version': 'Wikimedia Lift Wing API'}
+
+
 RUNNERS = {'claude': run_claude, 'codex': run_codex, 'agy': run_agy, 'gemini_api': run_gemini_api,
-           'ollama': run_ollama}
+           'ollama': run_ollama, 'wikimedia': run_wikimedia}
 
 
 def prior_article(topic, cache_dir):
