@@ -109,6 +109,21 @@ describe BuildAiDetectionSampleFromShortStudentEdits do
     expect(AiDetectionSample.where(sample_name: 'short').count).to eq(1)
   end
 
+  it 'keeps visited students packed, and reads the plain list that earlier runs saved' do
+    other = create(:user, username: 'Student B')
+    allow(finder).to receive(:students)
+      .and_return({ student.id => [[course.id, 'spring_2021']],
+                    other.id => [[course.id, 'spring_2021']] })
+    allow(finder).to receive(:student_edits).and_return([edit(12, 2)])
+    Setting.create!(key: 'short_student_edits/short', value: { 'visited' => [student.id] })
+
+    expect(build.created.map(&:rev_id)).to eq([12])
+    value = Setting.find_by(key: 'short_student_edits/short').value
+    expect(value.keys).to eq(['visited_ids'])
+    expect(PackedIds.unpack(value['visited_ids'])).to eq([student.id, other.id].sort)
+    expect(finder).to have_received(:student_edits).once
+  end
+
   it 'takes students only from terms before ChatGPT' do
     allow(finder).to receive(:student_edits).and_return([edit(11, 1)])
     allow(finder).to receive(:students).with([]).and_return({})
