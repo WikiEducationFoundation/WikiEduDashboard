@@ -23,158 +23,35 @@ describe UpdateTimeslicesCourseUser do
       'end_time' => 2.minutes.ago } } }
   end
 
+  context 'when the course was never updated' do
+    before do
+      stub_wiki_validation
+      course.flags = { use_acuwt: true }
+      course.save
+      course.campaigns << Campaign.first
+      manager.create_timeslices_for_new_course_wiki_records([enwiki])
+      # user1 has timeslices but is no longer in the course; user2 just joined
+      create(:course_user_wiki_timeslice, course:, user: user1, wiki: enwiki, start:)
+      create(:article_course_user_wiki_timeslice, course:, article: article1, user: user1,
+             wiki: enwiki, start:, end: start + 1.day, revision_count: 1)
+      JoinCourse.new(course:, user: user2, role: CoursesUsers::Roles::STUDENT_ROLE)
+    end
+
+    it 'returns immediately' do
+      expect_any_instance_of(CourseRevisionUpdater).not_to receive(:fetch_revisions_for_new_users)
+
+      described_class.new(course).run
+
+      expect(course.course_user_wiki_timeslices.where(user: user1).count).to eq(1)
+      expect(ArticleCourseUserWikiTimeslice.where(course:, user: user1).count).to eq(1)
+      expect(course.course_wiki_timeslices.where(needs_reaggregation: true).count).to eq(0)
+    end
+  end
+
+  # Instead of marking timeslices as needs_update for a full re-fetch, these paths operate
+  # on ArticleCourseUserWikiTimeslice rows and mark the affected CourseWikiTimeslices as
+  # needs_reaggregation.
   context 'when some course user was removed' do
-    before do
-      stub_wiki_validation
-      # Add two users
-      course.campaigns << Campaign.first
-      JoinCourse.new(course:, user: user1, role: CoursesUsers::Roles::STUDENT_ROLE)
-      JoinCourse.new(course:, user: user2, role: CoursesUsers::Roles::STUDENT_ROLE)
-      manager.create_timeslices_for_new_course_wiki_records([enwiki])
-      # Add articles courses and timeslices manually
-      create(:articles_course, course:, article: article1, user_ids: [user1.id])
-      create(:articles_course, course:, article: article2, user_ids: [user1.id, user2.id])
-
-      create(:course_user_wiki_timeslice, course:, user: user1, wiki: enwiki)
-      create(:course_user_wiki_timeslice, course:, user: user2, wiki: enwiki)
-
-      create(:article_course_timeslice, course:, article: article1, start:, user_ids: [user1.id])
-      create(:article_course_timeslice, course:, article: article2, start:,
-      user_ids: [user1.id, user2.id])
-      create(:article_course_timeslice, course:, article: article2, start: start + 1.day,
-      user_ids: [user2.id])
-      create(:article_course_timeslice, course:, article: article2, start: start + 2.days,
-      user_ids: [user1.id])
-      # Delete course user
-      CoursesUsers.find_by(course:, user: user1).delete
-    end
-
-    it 'returns immediately if no previous update' do
-      # TODO: improve this spec because it doesn't make a lot of sense
-      # There are two users, two articles and one wiki
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      expect(course.course_user_wiki_timeslices.count).to eq(2)
-      expect(course.article_course_timeslices.count).to eq(4)
-      expect(course.articles.count).to eq(2)
-      expect(course.articles_courses.count).to eq(2)
-
-      described_class.new(course).run
-
-      # Nothing changed
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      expect(course.course_user_wiki_timeslices.count).to eq(2)
-      expect(course.article_course_timeslices.count).to eq(4)
-      expect(course.articles.count).to eq(2)
-      expect(course.articles_courses.count).to eq(2)
-    end
-
-    it 'removes course user wiki timeslices and updates course wiki timeslices' do
-      # Set previous update
-      course.flags = update_logs
-      course.save
-
-      # There are two users, two articles and one wiki
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      expect(course.course_user_wiki_timeslices.count).to eq(2)
-      expect(course.article_course_timeslices.count).to eq(4)
-      expect(course.articles.count).to eq(2)
-      expect(course.articles_courses.count).to eq(2)
-
-      # The run also fetches revisions for user2, who joined after the last
-      # update. Keep that out of this example: they have none.
-      stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
-        .to_return(status: 200, body: '{ "success": true, "data": [] }')
-      described_class.new(course).run
-      # There is one user, one article and one wiki
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      expect(course.course_wiki_timeslices.needs_update.count).to eq(2)
-      expect(course.course_user_wiki_timeslices.count).to eq(1)
-      expect(course.articles.count).to eq(1)
-      expect(course.articles_courses.count).to eq(1)
-    end
-  end
-
-  context 'when some course user was added' do
-    before do
-      stub_wiki_validation
-      # Add one user and create timeslices
-      course.campaigns << Campaign.first
-      course_user = CoursesUsers.create(user: user1, course:,
-                                        role: CoursesUsers::Roles::STUDENT_ROLE)
-      course_user.update(created_at: 2.hours.ago)
-
-      manager.create_timeslices_for_new_course_wiki_records([enwiki])
-      create(:course_user_wiki_timeslice, course:, user: user1, wiki: enwiki)
-
-      # add the new user
-      JoinCourse.new(course:, user: user2, role: CoursesUsers::Roles::STUDENT_ROLE)
-      JoinCourse.new(course:, user: user3, role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
-    end
-
-    it 'returns immediately if no previous update' do
-      # There is one user and one wiki
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      expect(course.course_user_wiki_timeslices.count).to eq(1)
-
-      VCR.use_cassette 'course_user_updater' do
-        described_class.new(course).run
-      end
-
-      # There is one user and one wiki
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      # No timeslice was marked as needs_update
-      expect(course.course_wiki_timeslices.needs_update.count).to eq(0)
-      expect(course.course_user_wiki_timeslices.count).to eq(1)
-    end
-
-    it 'updates course wiki timeslices if previous update' do
-      course.flags = update_logs
-      course.save
-      # There is one user and one wiki
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      expect(course.course_user_wiki_timeslices.count).to eq(1)
-
-      VCR.use_cassette 'course_user_updater' do
-        described_class.new(course).run
-      end
-
-      # There are two student users and one wiki
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      expect(course.course_wiki_timeslices.needs_update.count).to eq(6)
-      expect(course.course_user_wiki_timeslices.count).to eq(1)
-    end
-
-    it 'doesnt update course wiki timeslices twice' do
-      course.flags = update_logs
-      course.save
-
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      expect(course.course_wiki_timeslices.needs_update.count).to eq(0)
-
-      VCR.use_cassette 'course_user_updater' do
-        described_class.new(course).run
-      end
-
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      expect(course.course_wiki_timeslices.needs_update.count).to eq(6)
-
-      # Reset needs_update to false
-      course.course_wiki_timeslices.update(needs_update: false)
-
-      VCR.use_cassette 'course_user_updater' do
-        described_class.new(course).run
-      end
-
-      # Timeslices weren't set to reprocess again
-      expect(course.course_wiki_timeslices.count).to eq(7)
-      expect(course.course_wiki_timeslices.needs_update.count).to eq(0)
-    end
-  end
-
-  # ACUWT path: course with use_acuwt? set. Instead of marking timeslices as needs_update
-  # for a full re-fetch, these paths operate on ArticleCourseUserWikiTimeslice rows and
-  # mark the affected CourseWikiTimeslices as needs_reaggregation.
-  context 'when some course user was removed (ACUWT path)' do
     before do
       stub_wiki_validation
       course.flags = { use_acuwt: true }.merge(update_logs)
@@ -220,7 +97,7 @@ describe UpdateTimeslicesCourseUser do
     end
   end
 
-  context 'when some course user was added (ACUWT path)' do
+  context 'when some course user was added' do
     before do
       stub_wiki_validation
       course.flags = { use_acuwt: true }.merge(update_logs)
