@@ -2,52 +2,59 @@
 -# and their justifications, with the sources it found for each.
 - if presenter.scan_id
   %p GPTZero scan: #{presenter.scan_id}
+-# An overview first: the verdict tallies, then the document with each claim
+-# and citation colored by its verdict and linked to its row below.
+.hallucination-check__summary
+  = render 'tally', label: 'Citations', counts: presenter.citation_status_counts
+  = render 'tally', label: 'Claims', counts: presenter.claim_stance_counts
+%h3 Document
+.hallucination-check__document= annotated_hallucination_document(presenter)
 %h3 Citations
-%p= presenter.citation_status_counts.map { |status, count| "#{status}: #{count}" }.join(', ')
-%table.table.table--striped
-  %thead
-    %tr
-      %th ID
-      %th Citation
-      %th Status
-      %th Score
-      %th Label
-      %th Explanation
-      %th Justification
-      %th AI scan
-      %th Sources
-  %tbody
-    - presenter.citations.each do |citation|
-      - exists = citation['citation_exists'] || {}
+.hallucination-check__table-wrapper
+  %table.table.table--striped
+    %thead
       %tr
-        %td= citation['id']
-        %td= citation['text']
-        %td= exists['status']
-        %td= exists['score']&.round(3)
-        %td= exists['hallucination_label']
-        %td= exists['hallucination_explanation']
-        %td= exists['justification']
-        %td= citation.dig('ai_scan', 'predicted_class')
-        %td= render 'sources', sources: presenter.sources_for_citation(citation)
+        %th ID
+        %th Citation
+        %th Status
+        %th Score
+        %th Label
+        %th Explanation
+        %th Justification
+        %th AI scan
+        %th Sources
+    %tbody
+      - presenter.citations.each do |citation|
+        - exists = citation['citation_exists'] || {}
+        %tr{ id: hallucination_row_id(:citation, citation) }
+          %td= citation['id']
+          %td.hallucination-check__breakable= citation['text']
+          %td= presenter.citation_status(citation)
+          %td= exists['score']&.round(3)
+          %td= exists['hallucination_label']
+          %td= exists['hallucination_explanation']
+          %td= exists['justification']
+          %td= citation.dig('ai_scan', 'predicted_class')
+          %td.hallucination-check__breakable= render 'sources', sources: presenter.sources_for_citation(citation)
 %h3 Claims
-%p= presenter.claim_stance_counts.map { |stance, count| "#{stance}: #{count}" }.join(', ')
-%table.table.table--striped
-  %thead
-    %tr
-      %th ID
-      %th Claim
-      %th Type
-      %th Citations
-      %th Stance
-      %th Justification
-      %th Sources
-  %tbody
-    - presenter.claims.each do |claim|
+.hallucination-check__table-wrapper
+  %table.table.table--striped
+    %thead
       %tr
-        %td= claim['id']
-        %td= claim['text']
-        %td= claim['claim_type']
-        %td= Array(claim['bibliographic_citation_ids']).join(', ')
-        %td= claim.dig('agree_with_citation', 'stance')
-        %td= claim.dig('agree_with_citation', 'justification') || claim.dig('is_cited_in_bibliography', 'justification')
-        %td= render 'sources', sources: presenter.sources_for_claim(claim)
+        %th ID
+        %th Claim
+        %th Type
+        %th Citations
+        %th Stance
+        %th Justification
+        %th Sources
+    %tbody
+      - presenter.claims.each do |claim|
+        %tr{ id: hallucination_row_id(:claim, claim) }
+          %td= claim['id']
+          %td= claim['text']
+          %td= claim['claim_type']
+          %td= Array(claim['bibliographic_citation_ids']).join(', ')
+          %td= presenter.claim_stance(claim)
+          %td= claim.dig('agree_with_citation', 'justification') || claim.dig('is_cited_in_bibliography', 'justification')
+          %td.hallucination-check__breakable= render 'sources', sources: presenter.sources_for_claim(claim)
