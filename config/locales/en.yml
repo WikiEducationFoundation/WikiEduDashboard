@@ -1225,6 +1225,7 @@ en:
     apply: Apply
     accepting: This course is now accepting applications.
     account_needed: To apply, first log in with your Wikipedia account or create one now.
+    oauth_note: "You'll use your Wikipedia account to log in here, via OAuth."
     submit: Submit application
     optional: (optional)
     submitted: "Your application is submitted. Thanks!"
