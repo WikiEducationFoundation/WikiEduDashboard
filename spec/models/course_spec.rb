@@ -618,6 +618,43 @@ describe Course, type: :model do
       end
     end
 
+    describe '#set_needs_update_for_timeslice' do
+      let(:enwiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
+      let(:timeslice) do
+        create(:course_wiki_timeslice, course:, wiki: enwiki,
+                                       start: course.end.beginning_of_day,
+                                       end: course.end.beginning_of_day + 1.day)
+      end
+
+      before do
+        CoursesWikis.find_or_create_by(course:, wiki: enwiki)
+        timeslice
+      end
+
+      context 'when the course does not use ACUWT' do
+        it 'moves the course to ACUWT with a full update on a date change' do
+          course.update(end: course.end + 1.day)
+          expect(course.reload.use_acuwt?).to eq(true)
+          expect(course.needs_update).to eq(true)
+          expect(timeslice.reload.needs_update).to eq(false)
+        end
+      end
+
+      context 'when the course uses ACUWT' do
+        before { course.update(flags: { use_acuwt: true }) }
+
+        it 'flags the timeslice of the changed date' do
+          course.update(end: course.end - 1.hour)
+          expect(timeslice.reload.needs_update).to eq(true)
+          expect(course.reload.needs_update).to eq(false)
+        end
+      end
+
+      it 'does not set needs_update when a course is created' do
+        expect(create(:course, slug: 'New/Course_(Term)').needs_update).to eq(false)
+      end
+    end
+
     describe '#set_default_times' do
       subject do
         course.update(course_attrs)
