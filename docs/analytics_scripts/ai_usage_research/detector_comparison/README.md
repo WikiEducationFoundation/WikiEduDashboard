@@ -289,7 +289,12 @@ The model assignments are saved in the store (`schedule.json`), so a later or la
 file keeps them. An edit whose passage can't be placed in the parent article (missing, repeated,
 or in pieces with other text between them) is skipped before any call. Each pair gets at most two
 model calls (`attempts.json`), whether a call fails or its reply is unusable; a parent article
-that can't be fetched just skips the pair for that run.
+that can't be fetched just skips the pair for that run. A call that fails on the account's spend
+or usage limit isn't counted, and that vendor makes no more calls in the run while the others
+carry on. The pilot (2026-12-01) hit the Claude org spend limit after about 20 Claude calls, so
+the full run is spread out: run again after a limit resets, and it picks up where each vendor
+stopped. `--models` runs only some models (for example
+`--models claude-sonnet-5-5,claude-fable-5-1`), and `--limit` caps the new calls in one run.
 Prompts go to the Claude and Codex CLIs on stdin, since a whole article can be longer than the
 128 KiB Linux allows for one command-line argument. `--assemble` cleans each reply and applies
 it to the parent revision's wikitext: an addition goes in where the student's edit went (after

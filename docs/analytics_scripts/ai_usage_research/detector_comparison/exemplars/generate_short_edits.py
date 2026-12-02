@@ -21,7 +21,10 @@ neutral system prompt. Every call is saved as JSON under --store and skipped whe
 run can stop and resume. An edit whose passage can't be placed in the parent article (missing,
 repeated, or in pieces with other text between them) is skipped before any call. Each pair gets at
 most MAX_ATTEMPTS model calls, counted in attempts.json whether a call fails or its reply is
-unusable. A parent article that can't be fetched skips the pair for this run.
+unusable. A parent article that can't be fetched skips the pair for this run. A call that fails on
+the account's spend or usage limit (USAGE_LIMIT) isn't counted, and that vendor makes no more calls
+in the run; the other vendors carry on, and a later run picks up the vendor's pairs where it
+stopped, so a run can be spread out over the limits with --models and --limit.
 
 --assemble cleans each reply (the longest fenced block if there is one, else the reply without
 chat framing or notes to the writer), checks it, applies it to the parent revision's wikitext (an
@@ -64,6 +67,11 @@ MAX_ATTEMPTS = 2
 # reply counts as copied rather than written.
 COPY_LIMIT = 0.2
 SHINGLE = 8
+# A failed call whose error says the account is out of money or quota: Claude Code's spend and
+# 5-hour limits (seen 2026-12-01), Codex's usage limit, and the Gemini API's 429 once
+# generate_texts.gemini_request has run out of retries.
+USAGE_LIMIT = re.compile(r'spend limit|usage limit|hit your \S+( \S+)? limit|(?m:^429:)|RESOURCE_EXHAUSTED|quota',
+                         re.IGNORECASE)
 
 # Research instrument: drafted by Claude Code and approved by Sage on 2026-12-01. Keep the wording
 # fixed once a run has started. Filled by plain replacement.
@@ -206,10 +214,12 @@ def generate(store, units, limit, models):
     done = 0
     attempts_path = store / 'attempts.json'
     attempts = json.loads(attempts_path.read_text()) if attempts_path.exists() else {}
+    limited = set()  # vendors that have hit a spend or usage limit in this run
     for unit, model in schedule(units, store):
         path = record_path(store, unit, model)
         key = str(unit['rev_id'])
-        if model not in models or not needs_generation(path, attempts.get(key, 0)):
+        spec = gt.MODELS[model]
+        if model not in models or spec['vendor'] in limited or not needs_generation(path, attempts.get(key, 0)):
             continue
         if limit is not None and done >= limit:
             return
@@ -226,12 +236,20 @@ def generate(store, units, limit, models):
         attempts[key] = attempts.get(key, 0) + 1
         attempts_path.write_text(json.dumps(attempts, indent=1))
         attempt = attempts[key]
-        spec = gt.MODELS[model]
         started = datetime.datetime.now(datetime.timezone.utc)
         try:
             prompt, extra = build_prompt(unit, wikitext)
             outputs, details = gt.RUNNERS[spec['runner']](model, [prompt], spec, True)
         except Exception as error:
+            if USAGE_LIMIT.search(str(error)):
+                # Not the pair's doing: give the call back, and leave the vendor's other pairs for
+                # a later run rather than spending their attempts against the same limit.
+                attempts[key] -= 1
+                attempts_path.write_text(json.dumps(attempts, indent=1))
+                limited.add(spec['vendor'])
+                print(f"LIMIT {spec['vendor']} ({model} {unit['rev_id']}, not counted): {error}; "
+                      f"no more {spec['vendor']} calls this run", file=sys.stderr)
+                continue
             print(f"FAILED {model} {unit['rev_id']} (call {attempt}/{MAX_ATTEMPTS}): {error}", file=sys.stderr)
             continue
         record = {'model': model, **spec, 'condition': CONDITIONS[unit['factors']['edit_type']], 'tools': True,
