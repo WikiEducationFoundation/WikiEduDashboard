@@ -3,6 +3,7 @@
 require_dependency "#{Rails.root}/lib/ai/prose_sentences"
 require_dependency "#{Rails.root}/lib/ai/short_edit_candidates"
 require_dependency "#{Rails.root}/lib/ai/diff_edit_summary"
+require_dependency "#{Rails.root}/lib/ai/packed_ids"
 
 # The human half of the detector comparison's short-text sample: single English Wikipedia
 # article edits by students in pre-ChatGPT Wiki Ed courses, from one sentence to MAX_WORDS
@@ -62,8 +63,10 @@ class BuildAiDetectionSampleFromShortStudentEdits < BuildAiDetectionSample
     @pages = Hash.new { |hash, key| hash[key] = Set.new }
     @seen = Set.new
     AiDetectionSample.where(sample_name:).find_each { |unit| remember_unit(unit) }
-    @setting_key = "short_student_edits/#{sample_name}"
-    @visited = Setting.find_by(key: @setting_key)&.value&.fetch('visited', nil).to_a.to_set
+    @setting = Setting.find_or_initialize_by(key: "short_student_edits/#{sample_name}")
+    # Runs before 2026-12-02 saved a plain list, 'visited', until it outgrew the column.
+    value = @setting.value || {}
+    @visited = (value.fetch('visited', []) + PackedIds.unpack(value['visited_ids'])).to_set
   end
 
   def remember_unit(unit)
@@ -76,7 +79,7 @@ class BuildAiDetectionSampleFromShortStudentEdits < BuildAiDetectionSample
 
   def save_visited(user)
     @visited << user.id
-    Setting.find_or_create_by(key: @setting_key).update!(value: { 'visited' => @visited.to_a })
+    @setting.update!(value: { 'visited_ids' => PackedIds.pack(@visited) })
   end
 
   # Each student once, with [course id, campaign slug] for each of their English Wikipedia
