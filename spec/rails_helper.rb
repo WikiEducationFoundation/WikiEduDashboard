@@ -134,6 +134,9 @@ RSpec.configure do |config|
     # Kill all in-flight requests and timers by navigating away.
     # window.stop() cancels pending fetches, and about:blank unloads all JS.
     page.execute_script('window.stop()') rescue nil # rubocop:disable Style/RescueModifier
+    # Capybara clears sessionStorage when it resets the session, but skips
+    # that on an about: page, so clear it before navigating there.
+    page.execute_script('window.sessionStorage.clear()') rescue nil # rubocop:disable Style/RescueModifier
     visit 'about:blank'
 
     # Drain stale SEVERE entries generated asynchronously by window.stop()
