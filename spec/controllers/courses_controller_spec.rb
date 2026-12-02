@@ -981,6 +981,8 @@ describe CoursesController, type: :request do
     end
 
     it 'refuses a participant while the course is still running' do
+      # An ACUWT course, so that the date change doesn't set needs_update by itself.
+      course.flags[:use_acuwt] = true
       course.update(end: 1.month.from_now)
       login_as student
       put path, params: { id: course.slug }
@@ -989,6 +991,7 @@ describe CoursesController, type: :request do
     end
 
     it 'lets an admin schedule an update for a running course' do
+      course.flags[:use_acuwt] = true
       course.update(end: 1.month.from_now)
       login_as create(:admin)
       put path, params: { id: course.slug }
