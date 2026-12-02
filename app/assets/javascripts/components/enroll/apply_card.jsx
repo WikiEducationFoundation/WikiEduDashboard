@@ -23,6 +23,7 @@ const ApplyCard = ({ user, course }) => {
       <div>
         <h1>{I18n.t('course_applications.accepting')}</h1>
         <p>{I18n.t('course_applications.account_needed')}</p>
+        <p>{I18n.t('course_applications.oauth_note')}</p>
         <p>{I18n.t('courses.invitation_username_advice')}</p>
         <div>
           <a data-method="post" href={`/users/auth/mediawiki?origin=${window.location}`} className="button auth dark">
