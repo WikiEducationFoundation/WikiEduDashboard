@@ -6,7 +6,9 @@ require "#{Rails.root}/lib/timeslice_manager"
 describe UpdateTimeslicesCourseDate do
   # Use basic_course to not override the end datetime with end_of_day
   let(:start) { '2021-01-24'.to_datetime }
-  let(:course) { create(:basic_course, start:, end: '2021-01-30') }
+  let(:course) do
+    create(:basic_course, start:, end: '2021-01-30', flags: { use_acuwt: true })
+  end
   let(:enwiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
   let(:updater) { described_class.new(course).run }
   let(:user1) { create(:user, username: 'Ragesoss') }

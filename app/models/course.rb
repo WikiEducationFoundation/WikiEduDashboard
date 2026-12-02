@@ -897,10 +897,21 @@ class Course < ApplicationRecord
   # We need to do this now because we might not be able to identify a change
   # in the start date after.
   def set_needs_update_for_timeslice
+    return if new_record?
+    return unless start_changed? || end_changed?
+    # A date change on a legacy course would trigger a partial update, so it
+    # moves to ACUWT with a full update instead.
+    return move_to_acuwt_with_full_update unless use_acuwt?
+
     wikis.each do |wiki|
       update_timeslice_if_exists(wiki, start) if start_changed?
       update_timeslice_if_exists(wiki, self.end) if end_changed?
     end
+  end
+
+  def move_to_acuwt_with_full_update
+    flags[:use_acuwt] = true
+    self.needs_update = true
   end
 
   def update_timeslice_if_exists(wiki, date)
