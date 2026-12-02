@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require "#{Rails.root}/lib/ai/diff_edit_summary"
+require "#{Rails.root}/lib/wiki_api/diff_wikitext_extractor"
 
 describe DiffEditSummary do
   def summary(changes, deletions = [])
