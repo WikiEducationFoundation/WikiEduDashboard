@@ -391,6 +391,12 @@ describe TimesliceCleaner do
       timeslice = ArticleCourseUserWikiTimeslice.find_by(course:, article_id: article2.id)
       expect(timeslice.updated_at).to be_within(1.second).of(1.day.ago)
     end
+
+    it 'returns the ids of articles with deleted timeslices' do
+      course.update(start: '2024-01-10'.to_datetime)
+      expect(timeslice_cleaner.delete_article_course_user_wiki_timeslices_prior_to_start_date)
+        .to eq([article1.id])
+    end
   end
 
   describe '#delete_article_course_user_wiki_timeslices_after_end_date' do
@@ -412,6 +418,12 @@ describe TimesliceCleaner do
 
       # Article course user wiki timeslices after the new end date were deleted
       expect(ArticleCourseUserWikiTimeslice.where(course:).size).to eq(2)
+    end
+
+    it 'returns the ids of articles with deleted timeslices' do
+      course.update(end: '2024-04-10'.to_datetime)
+      expect(timeslice_cleaner.delete_article_course_user_wiki_timeslices_after_end_date)
+        .to eq([article1.id])
     end
   end
 

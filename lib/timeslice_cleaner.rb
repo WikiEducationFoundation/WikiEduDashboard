@@ -137,7 +137,8 @@ class TimesliceCleaner
   end
 
   # Deletes article course user wiki timeslices records with a date prior to the
-  # current start date (the surviving rows for affected articles are touched)
+  # current start date (the surviving rows for affected articles are touched).
+  # Returns the ids of the affected articles.
   def delete_article_course_user_wiki_timeslices_prior_to_start_date
     timeslices = ArticleCourseUserWikiTimeslice.where(course: @course)
                                                .where('end <= ?', @course.start)
@@ -145,7 +146,7 @@ class TimesliceCleaner
   end
 
   # Deletes article course user wiki timeslices records with a start date later than
-  # the current end date
+  # the current end date. Returns the ids of the affected articles.
   def delete_article_course_user_wiki_timeslices_after_end_date
     delete_article_course_user_wiki_timeslices_after_date(@course.wikis, @course.end)
   end
@@ -319,6 +320,7 @@ class TimesliceCleaner
   # Deletes the given ACUWT records and touches the surviving ACUWT rows of the
   # affected articles, so their articles courses caches are updated during the
   # next update (see ArticlesCourses.articles_with_updated_timeslices).
+  # Returns the ids of the affected articles.
   def delete_acuwt_and_touch_articles(timeslices)
     article_ids = timeslices.distinct.pluck(:article_id)
     delete_in_batches(timeslices)
@@ -328,6 +330,7 @@ class TimesliceCleaner
                                     .touch_all(:updated_at)
     end
     # rubocop:enable Rails/SkipsModelValidations
+    article_ids
   end
 
   def delete_article_course_user_wiki_timeslices_for_pairs(wikis_and_starts)
