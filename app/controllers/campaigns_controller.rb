@@ -168,7 +168,7 @@ class CampaignsController < ApplicationController
       @editable = true
       # If one of the Details fields was invalid, passing instance variable
       # used to show the Details form in 'edit mode'
-      @open_details = (@campaign.errors.messages.keys & DETAILS_FIELDS).any?
+      @open_details = (@campaign.errors.messages.keys & DETAILS_FIELDS).empty?
       render :edit
     end
   end
@@ -341,7 +341,7 @@ class CampaignsController < ApplicationController
       page: @page,
       sort_column: @sort_column,
       sort_direction: @sort_direction,
-      articles_title: params[:title],
+      article_title: params[:title],
       school: params[:school],
       char_added_from: params[:char_added_from],
       char_added_to: params[:char_added_to],

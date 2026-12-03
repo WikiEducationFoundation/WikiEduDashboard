@@ -2666,6 +2666,8 @@ en:
     advanced_search: "Advanced Search"
     clear: "Clear"
     program_date: "Program Date"
+    min: "Min"
+    max: "Max"
 
   lms_integration:
     heading: "%{lms_name} link"

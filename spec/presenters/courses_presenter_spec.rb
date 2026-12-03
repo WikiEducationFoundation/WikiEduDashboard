@@ -284,7 +284,7 @@ describe CoursesPresenter do
     it 'formats active text, school, and range filters' do
       presenter = described_class.new(
         current_user: nil,
-        articles_title: 'Physics',
+        article_title: 'Physics',
         school: ['GLAM Bibliotecas da USP', ''],
         char_added_from: '100',
         char_added_to: '500',

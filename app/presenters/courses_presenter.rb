@@ -12,8 +12,7 @@ class CoursesPresenter
     @campaign_param = campaign_param
     @page = options[:page]
     @tag = options[:tag]
-    @articles_title = options[:articles_title]
-    @course_title = options[:course_title]
+    @article_title = options[:article_title]
     @school = options[:school]
     @char_added_from = options[:char_added_from]
     @char_added_to = options[:char_added_to]
@@ -104,8 +103,7 @@ class CoursesPresenter
 
   def filter_query_params
     {
-      article_title: @articles_title,
-      course_title: @course_title,
+      article_title: @article_title,
       char_added_from: @char_added_from,
       char_added_to: @char_added_to,
       references_count_from: @references_count_from,
@@ -135,7 +133,7 @@ class CoursesPresenter
 
   def article_search_terms
     parts = []
-    parts << "title: #{@articles_title}" if @articles_title.present?
+    parts << "title: #{@article_title}" if @article_title.present?
     schools = Array(@school).reject(&:blank?)
     parts << "school: #{schools.join(', ')}" if schools.any?
 

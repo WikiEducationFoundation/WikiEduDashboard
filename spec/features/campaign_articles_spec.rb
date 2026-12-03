@@ -15,14 +15,33 @@ describe 'campaign articles page', type: :feature, js: true do
   end
 
   it 'shows articles edited by campaign courses' do
-    visit "/campaigns/#{campaign.slug}/articles?locale=en"
+    visit "/campaigns/#{campaign.slug}/articles"
     expect(page).to have_content('ExampleArticle')
     expect(page).to be_axe_clean
   end
 
   it 'shows an explanation when there are too many articles' do
     allow_any_instance_of(CoursesPresenter).to receive(:too_many_articles?).and_return(true)
-    visit "/campaigns/#{campaign.slug}/articles?locale=en"
-    expect(page).to have_content(I18n.t('campaign.too_many_articles'))
+    visit "/campaigns/#{campaign.slug}/articles"
+    expect(page).to have_content('article list for this campaign is too long to be displayed')
+  end
+
+  it 'filters articles by title and computed views' do
+    other = create(:article, title: '100 dollars')
+    create(:articles_course, course:, article: other, first_revision: 10.days.ago,
+                             average_views: 100.0, view_count: 0)
+
+    visit "/campaigns/#{campaign.slug}/articles?view_count_from=500"
+    expect(page).to have_content('100 dollars')
+    expect(page).not_to have_content('ExampleArticle')
+
+    visit "/campaigns/#{campaign.slug}/articles?title=100%25"
+    expect(page).not_to have_content('100 dollars')
+  end
+
+  it 'sorts server-side when selecting from the sort dropdown' do
+    visit "/campaigns/#{campaign.slug}/articles"
+    find('select.sorts').select('Title')
+    expect(page).to have_current_path(/sort=title&direction=asc/)
   end
 end

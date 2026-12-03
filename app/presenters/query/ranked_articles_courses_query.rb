@@ -5,7 +5,7 @@
 # This is used to cleanly separate query logic from presenter code.
 # It uses a deferred join via a subquery for improved performance on large datasets.
 class Query::RankedArticlesCoursesQuery
-  def initialize(courses:, per_page:, offset:, too_many:, article_title: nil, course_title: nil,
+  def initialize(courses:, per_page:, offset:, too_many:, article_title: nil,
                  char_added_from: nil, char_added_to: nil,
                  references_count_from: nil, references_count_to: nil,
                  view_count_from: nil, view_count_to: nil, school: nil,
@@ -15,7 +15,6 @@ class Query::RankedArticlesCoursesQuery
     @offset = offset
     @too_many = too_many
     @article_title = article_title
-    @course_title = course_title
     @school = school
     @char_added_from = char_added_from
     @char_added_to = char_added_to
@@ -101,11 +100,8 @@ class Query::RankedArticlesCoursesQuery
     q = query
 
     if @article_title.present?
-      q = q.joins(:article).where('articles.title LIKE ?', "%#{@article_title}%")
-    end
-    if @course_title.present?
-      like = "%#{@course_title}%"
-      q = q.joins(:course).where('courses.title LIKE ?', like)
+      sanitized = ActiveRecord::Base.sanitize_sql_like(@article_title)
+      q = q.joins(:article).where('articles.title LIKE ?', "%#{sanitized}%")
     end
 
     if @school.present?
@@ -117,10 +113,9 @@ class Query::RankedArticlesCoursesQuery
   end
 
   def apply_range_filters(query)
-    q = query
-    q = apply_min_max(q, :character_sum, @char_added_from, @char_added_to)
+    q = apply_min_max(query, :character_sum, @char_added_from, @char_added_to)
     q = apply_min_max(q, :references_count, @references_count_from, @references_count_to)
-    apply_min_max(q, :view_count, @view_count_from, @view_count_to)
+    apply_views_filter(q)
   end
 
   def apply_min_max(query, column, min_val, max_val)
@@ -128,6 +123,13 @@ class Query::RankedArticlesCoursesQuery
     q = query
     q = q.where(table[column].gteq(min_val)) if min_val.present?
     q = q.where(table[column].lteq(max_val)) if max_val.present?
+    q
+  end
+
+  def apply_views_filter(query)
+    q = query
+    q = q.where("#{VIEWS_SQL} >= ?", @view_count_from.to_f) if @view_count_from.present?
+    q = q.where("#{VIEWS_SQL} <= ?", @view_count_to.to_f) if @view_count_to.present?
     q
   end
 end

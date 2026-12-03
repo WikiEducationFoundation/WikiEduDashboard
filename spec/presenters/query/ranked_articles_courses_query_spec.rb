@@ -78,4 +78,132 @@ describe Query::RankedArticlesCoursesQuery do
     expect(sql).to include('INNER JOIN (SELECT `articles_courses`.`id` FROM `articles_courses`')
     expect(sql).not_to include('`articles`.`title` AS')
   end
+
+  describe 'filters' do
+    let(:other_course) { create(:course, school: 'Other University', slug: 'Other/Course_(2025)') }
+    let(:courses) { Course.where(id: [course.id, other_course.id]) }
+    let(:filter_params) { {} }
+    let(:filtered_query) do
+      described_class.new(
+        courses:, per_page: 25, offset: 0, too_many: false, **filter_params
+      )
+    end
+
+    describe 'article_title' do
+      let(:percent_article) { create(:article, title: '100% Pure') }
+      let(:dollars_article) { create(:article, title: '100 dollars') }
+      let(:underscore_article) { create(:article, title: 'P_zza') }
+      let(:pizza_article) { create(:article, title: 'Pizza') }
+
+      before do
+        [percent_article, dollars_article, underscore_article, pizza_article].each do |article|
+          create(:articles_course, course:, article:, tracked: true)
+        end
+      end
+
+      it 'matches substrings of article titles' do
+        result = described_class.new(
+          courses:, per_page: 25, offset: 0, too_many: false, article_title: 'Kep'
+        )
+        expect(result.scope.map(&:article_id)).to eq([kept.id])
+      end
+
+      it 'escapes % wildcards in article_title' do
+        result = described_class.new(
+          courses:, per_page: 25, offset: 0, too_many: false, article_title: '100%'
+        )
+        expect(result.scope.map(&:article_id)).to eq([percent_article.id])
+      end
+
+      it 'escapes _ wildcards in article_title' do
+        result = described_class.new(
+          courses:, per_page: 25, offset: 0, too_many: false, article_title: 'P_zza'
+        )
+        expect(result.scope.map(&:article_id)).to eq([underscore_article.id])
+      end
+    end
+
+    describe 'school' do
+      let(:other_article) { create(:article, title: 'OtherSchoolArticle') }
+
+      before do
+        create(:articles_course, course: other_course, article: other_article, tracked: true)
+      end
+
+      it 'filters by selected schools and ignores blank entries' do
+        result = described_class.new(
+          courses:, per_page: 25, offset: 0, too_many: false, school: ['Other University', '']
+        )
+        expect(result.scope.map(&:article_id)).to eq([other_article.id])
+      end
+    end
+
+    describe 'character_sum range' do
+      it 'filters by char_added_from and char_added_to' do
+        result = described_class.new(
+          courses:, per_page: 25, offset: 0, too_many: false,
+          char_added_from: '200', char_added_to: '600'
+        )
+        expect(result.scope.map(&:article_id)).to eq([deleted.id])
+      end
+    end
+
+    describe 'references_count range' do
+      let(:many_refs) { create(:article, title: 'ManyRefs') }
+      let(:few_refs) { create(:article, title: 'FewRefs') }
+
+      before do
+        create(:articles_course, course:, article: many_refs, tracked: true, references_count: 15)
+        create(:articles_course, course:, article: few_refs, tracked: true, references_count: 3)
+      end
+
+      it 'filters by references_count_from and references_count_to' do
+        result = described_class.new(
+          courses:, per_page: 25, offset: 0, too_many: false,
+          references_count_from: '5', references_count_to: '20'
+        )
+        expect(result.scope.map(&:article_id)).to eq([many_refs.id])
+      end
+    end
+
+    describe 'views range' do
+      let(:timeslice_article) { create(:article, title: 'TimesliceViews', average_views: 100.0) }
+      let(:historical_article) { create(:article, title: 'HistoricalViews') }
+
+      before do
+        # 10 days * 100 views/day = 1000 computed views, even though view_count is 0
+        create(:articles_course, course:, article: timeslice_article, tracked: true,
+                                 first_revision: 10.days.ago, average_views: 100.0, view_count: 0)
+        # No first_revision, falls back to stored view_count = 300
+        create(:articles_course, course:, article: historical_article, tracked: true,
+                                 view_count: 300)
+      end
+
+      it 'filters using computed views matching the views column' do
+        result = described_class.new(
+          courses:, per_page: 25, offset: 0, too_many: false,
+          view_count_from: '500', view_count_to: '1500'
+        )
+        expect(result.scope.map(&:article_id)).to eq([timeslice_article.id])
+      end
+
+      it 'includes historical articles via stored view_count fallback' do
+        result = described_class.new(
+          courses:, per_page: 25, offset: 0, too_many: false,
+          view_count_from: '200', view_count_to: '400'
+        )
+        expect(result.scope.map(&:article_id)).to eq([historical_article.id])
+      end
+    end
+
+    describe '#total_count' do
+      it 'returns the total matching rows regardless of pagination limit' do
+        result = described_class.new(
+          courses:, per_page: 1, offset: 0, too_many: false, char_added_from: '50'
+        )
+        expect(result.scope.to_a.size).to eq(1)
+        expect(result.total_count).to eq(2)
+      end
+    end
+  end
 end
