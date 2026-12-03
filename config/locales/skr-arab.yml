@@ -117,8 +117,11 @@ skr-arab:
       accurate_options:
         "yes": جیا
         partly: جزوی
-      show_to_participants_options:
         "no": کو
+      show_to_participants_options:
+        "yes": جیا
+        "no": کو
+      comment: تبصرہ
       save: بچاؤ
       user: ورتکار
   article_statuses:
