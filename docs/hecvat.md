@@ -7,7 +7,8 @@
 > infrastructure details, then reviewed and confirmed by Wiki Education (Sage Ross,
 > Chief Technology Officer).
 >
-> **Last reviewed:** 2026-09-22.
+> **Last reviewed:** 2026-09-22. AI answers updated 2026-12-03 for Article Audit
+> and GPTZero.
 
 This is a Higher Education Community Vendor Assessment Toolkit (HECVAT) response for the Wiki Education Dashboard's Canvas (LTI 1.3) integration, covering the **critical ("Core") questions** — the asterisked subset EDUCAUSE recommends for a Lite-style review. (Full HECVAT 4 has 332 questions across seven tabs; this Core answers the critical and identification questions.) Answers use **Yes / No / N/A**; the Notes field is optional context.
 
@@ -145,7 +146,7 @@ Sections such as HIPAA, PCI DSS, and Consulting Services apply only if the produ
 
 **Answer:** Yes
 
-**Notes:** Wiki Education develops no generative AI and hosts no AI model of its own. As part of normal operation the Dashboard calls two third-party machine-learning services, both only on public Wikipedia content and neither on institutional data: Wikimedia's article-quality models (ORES/LiftWing), to display an article's quality rating, and the Pangram API, to flag suspected LLM-generated text in a student's Wikipedia edits. Wiki Education staff also have an admin-only page for evaluating AI-detection services against public Wikipedia text on demand; it is used rarely, by staff only, and is not part of any course workflow.
+**Notes:** Wiki Education develops, trains, and hosts no AI model of its own. As part of normal operation the Dashboard calls two third-party machine-learning services, both only on public Wikipedia content and neither on institutional data: Wikimedia's article-quality models (ORES/LiftWing), to display an article's quality rating, and the Pangram API, to flag suspected LLM-generated text in a student's Wikipedia edits. Wiki Education staff also have admin-only tools, used on demand and not part of any course workflow, that send public Wikipedia text to further third-party AI services: a page for evaluating AI-detection services (Pangram, GPTZero, Originality.ai); GPTZero's hallucination check, which checks an article's citations; and Article Audit, which sends an article's text to a large language model (Anthropic's Claude) and shows staff the problems it finds. None of these receives institutional data. Article Audit is planned to become available to non-admin users; the answers below that rely on staff review describe its current, admin-only use.
 
 **REQU-05** — Does your solution process protected health information (PHI) or any data covered by the Health Insurance Portability and Accountability Act (HIPAA)?
 
@@ -496,19 +497,19 @@ _Additional Information_
 
 **Answer:** N/A
 
-**Notes:** Not applicable: Wiki Education develops and hosts no AI model of its own, so there is no model development to risk-model. The third-party services it calls (Wikimedia article-quality models; the Pangram LLM-detection API) operate only on public Wikipedia content, not on institutional data — see REQU-04.
+**Notes:** Not applicable: Wiki Education develops and hosts no AI model of its own, so there is no model development to risk-model. The third-party services it calls operate only on public Wikipedia content, not on institutional data — see REQU-04.
 
 **AIGN-02** — Can your solution's AI features be disabled by tenant and/or user?
 
 **Answer:** No
 
-**Notes:** Neither can be switched off per institution or per user; there is no such control. Article-quality ratings are shown to everyone. LLM-detection of student edits runs only on the Wiki Education Dashboard, only for English Wikipedia, and only while a course is still running — but those are limits on where it applies, not settings an institution can change. Both services operate only on public Wikipedia content, so an institution's own data is not sent to either regardless.
+**Notes:** Neither can be switched off per institution or per user; there is no such control. Article-quality ratings are shown to everyone. LLM-detection of student edits runs only on the Wiki Education Dashboard, only for English Wikipedia, and only while a course is still running — but those are limits on where it applies, not settings an institution can change. Both services operate only on public Wikipedia content, so an institution's own data is not sent to either regardless. The admin-only staff tools in REQU-04 are not part of any institution's courses.
 
 **AIGN-03** — Have your staff completed responsible AI training?
 
 **Answer:** No
 
-**Notes:** Wiki Education staff have not completed a formal responsible-AI training programme. The AI the Dashboard uses is two traditional machine-learning classifiers — Wikimedia's article-quality models and an LLM-detection service — rather than open-ended generative AI: each takes public Wikipedia text or an article identifier and returns a score or rating, and neither generates content, takes actions, or receives institutional data. Wiki Education develops and trains no model of its own.
+**Notes:** Wiki Education staff have not completed a formal responsible-AI training programme. The AI in the Dashboard's normal operation is two traditional machine-learning classifiers — Wikimedia's article-quality models and an LLM-detection service: each takes public Wikipedia text or an article identifier and returns a score or rating, and neither generates content, takes actions, or receives institutional data. The one generative model, in the admin-only Article Audit, is used by Wiki Education staff, who review its output; it too receives only public Wikipedia text. Wiki Education develops and trains no model of its own.
 
 ## AI Policy
 
@@ -522,19 +523,19 @@ _Additional Information_
 
 **Answer:** No
 
-**Notes:** Wiki Education has not carried out a formal AI risk assessment. The judgement behind that: the AI it uses is two traditional machine-learning classifiers — Wikimedia's article-quality models and an LLM-detection service — not open-ended generative AI. Each takes public Wikipedia text or an article identifier and returns a score or a rating. Neither generates content, takes actions, holds a conversation, or receives institutional data, so the risks a generative system raises — prompt injection, fabricated output presented as fact, training on customer data, unbounded tool use — do not arise here.
+**Notes:** Wiki Education has not carried out a formal AI risk assessment. The judgement behind that: the AI in the Dashboard's normal operation is two traditional machine-learning classifiers — Wikimedia's article-quality models and an LLM-detection service. Each takes public Wikipedia text or an article identifier and returns a score or a rating; neither generates content, takes actions, holds a conversation, or receives institutional data. The one generative model, in the admin-only Article Audit, receives an article's public text, has no tools and can take no actions, and returns structured findings that Wiki Education staff read and judge. Its main risk — wrong findings, including findings steered by text planted in the article — is caught by that staff review and does not reach institutions or students. Article Audit is planned to open to non-admin users (see REQU-04); that change will need its own review of these risks. No AI service receives institutional data, and none is trained on it.
 
 **AIPL-03** — In the event of an incident, can your solution's AI features be disabled in a timely manner?
 
 **Answer:** Yes
 
-**Notes:** There is no purpose-built off switch. The operational lever is withdrawing the third-party API credential, which stops the LLM-detection calls promptly and can be done by Wiki Education at any time without a release. Article-quality ratings come from Wikimedia's own public service and would require a code change to remove. Neither service receives institutional data, so an incident at either does not expose an institution's roster, grades, or accounts.
+**Notes:** There is no purpose-built off switch. The operational lever is withdrawing the relevant third-party API credential (Pangram, GPTZero, Originality.ai, or Anthropic), which stops calls to that service promptly and can be done by Wiki Education at any time without a release. Article-quality ratings come from Wikimedia's own public service and would require a code change to remove. Neither service receives institutional data, so an incident at either does not expose an institution's roster, grades, or accounts.
 
 **AIPL-04** — If disabled because of an incident, can your solution's AI features be re-enabled in a timely manner?
 
 **Answer:** Yes
 
-**Notes:** Restoring the withdrawn credential resumes LLM detection; no release is required.
+**Notes:** Restoring the withdrawn credential resumes that service; no release is required.
 
 ## AI Data Security
 
@@ -554,7 +555,7 @@ _Additional Information_
 
 **Answer:** Yes
 
-**Notes:** Every LLM-detection check is recorded against the revision it examined, with the contributing user, the course, the article, the check type, whether it was run automatically or by a named staff member, and the timestamp. Results are retained with that record.
+**Notes:** Every LLM-detection check is recorded against the revision it examined, with the contributing user, the course, the article, the check type, whether it was run automatically or by a named staff member, and the timestamp. Results are retained with that record. Article Audits and hallucination checks likewise record the staff member who requested them, the page and revision, and the time, with their results.
 
 ## AI Machine Learning
 
@@ -575,9 +576,9 @@ _Additional Information_
 
 **AILM-01** — Do you limit your solution's LLM privileges by default?
 
-**Answer:** N/A
+**Answer:** Yes
 
-**Notes:** Not applicable: this concerns an AI or LLM model that the vendor develops, trains, or hosts, and Wiki Education has none. The AI features it does have (see REQU-04) are calls to third-party services over public Wikipedia content, with no model, training data, or fine-tuning of its own.
+**Notes:** The Dashboard's one use of an LLM, the admin-only Article Audit, gives the model no tools and no access to the Dashboard's data or systems: it receives an article's public text and returns findings as structured data, which the Dashboard stores for staff to read.
 
 **AILM-02** — Is your LLM training data vetted, validated, and verified before training the solution's AI model?
 
@@ -587,15 +588,15 @@ _Additional Information_
 
 **AILM-03** — Do any actions taken by your solution's LLM features or plugins require human intervention?
 
-**Answer:** N/A
+**Answer:** Yes
 
-**Notes:** Not applicable: this concerns an AI or LLM model that the vendor develops, trains, or hosts, and Wiki Education has none. The AI features it does have (see REQU-04) are calls to third-party services over public Wikipedia content, with no model, training data, or fine-tuning of its own.
+**Notes:** The LLM takes no actions. Article Audit's findings are shown only to Wiki Education staff, and anything done about them is done by staff.
 
 **AILM-04** — Do you limit multiple LLM model plugins being called as part of a single input?
 
 **Answer:** N/A
 
-**Notes:** Not applicable: this concerns an AI or LLM model that the vendor develops, trains, or hosts, and Wiki Education has none. The AI features it does have (see REQU-04) are calls to third-party services over public Wikipedia content, with no model, training data, or fine-tuning of its own.
+**Notes:** Not applicable: Article Audit's model is given no plugins or tools.
 
 
 ## Privacy-Specific Company Details
@@ -652,7 +653,7 @@ Three limits on that combination: the student establishes it themselves by loggi
 
 **Answer:** No
 
-**Notes:** What these services receive is public Wikipedia content — an article's identifiers for quality rating, and the text of a student's Wikipedia edit for LLM detection — not institutional data, and not the roster, grade, or account data an LMS integration exchanges. Detection results are stored by the Dashboard against the revision. Note for completeness that a Pangram submission also produces a report hosted by Pangram at a URL that is not access-controlled; its content is the public Wikipedia text that was submitted.
+**Notes:** What these services receive is public Wikipedia content — an article's identifiers for quality rating, the text of a student's Wikipedia edit for LLM detection, and an article's text for the admin-only staff tools — not institutional data, and not the roster, grade, or account data an LMS integration exchanges. Detection results are stored by the Dashboard against the revision. Note for completeness that a Pangram submission also produces a report hosted by Pangram at a URL that is not access-controlled; its content is the public Wikipedia text that was submitted.
 
 **DPAI-03** — Do you have agreements in place with third parties or subprocessors regarding the protection of customer data and use of AI?
 
