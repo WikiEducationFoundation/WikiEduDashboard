@@ -417,7 +417,7 @@ describe Course, type: :model do
   end
 
   describe '#articles_from_timeslices' do
-    let(:course) { create(:course) }
+    let(:course) { create(:course, flags: { use_acuwt: true }) }
     let(:wiki) { course.home_wiki }
     let(:user) { create(:user) }
     let(:article_with_acuwt) { create(:article, title: 'ACUWT Article', wiki:) }
@@ -430,20 +430,8 @@ describe Course, type: :model do
              start: course.start, end: course.start + 1.day)
     end
 
-    context 'when the course uses ACUWT' do
-      before do
-        course.add_flag(key: :use_acuwt)
-      end
-
-      it 'returns articles based on article course user wiki timeslices' do
-        expect(course.articles_from_timeslices(wiki.id)).to contain_exactly(article_with_acuwt)
-      end
-    end
-
-    context 'when the course does not use ACUWT' do
-      it 'returns articles based on article course timeslices' do
-        expect(course.articles_from_timeslices(wiki.id)).to contain_exactly(article_with_act)
-      end
+    it 'returns articles based on article course user wiki timeslices' do
+      expect(course.articles_from_timeslices(wiki.id)).to contain_exactly(article_with_acuwt)
     end
   end
 

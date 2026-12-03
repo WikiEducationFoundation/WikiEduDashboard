@@ -446,7 +446,9 @@ describe UpdateCourseStats do
   end
 
   context 'when article status Replica requests fail' do
-    let(:course) { create(:course, start: 1.year.ago, end: 1.year.from_now) }
+    let(:course) do
+      create(:course, start: 1.year.ago, end: 1.year.from_now, flags: { use_acuwt: true })
+    end
 
     it 'records the Replica failure in the course update log' do
       wiki = course.home_wiki
@@ -454,7 +456,8 @@ describe UpdateCourseStats do
                        namespace: 0, updated_at: 2.days.ago)
       create(:course_wiki_timeslice, course:, wiki:,
              start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
-      create(:article_course_timeslice, course:, article_id: article.id,
+      create(:article_course_user_wiki_timeslice, course:, wiki:, user: create(:user),
+             article_id: article.id,
              start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
 
       allow(Features).to receive(:wiki_ed?).and_return(true)

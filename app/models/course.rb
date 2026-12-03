@@ -456,9 +456,7 @@ class Course < ApplicationRecord
   # Retrieve articles based on the existing article course user wiki timeslices.
   # This includes both tracked and untracked articles, such as those that
   # don't belong to a tracked namespace.
-  # For non-ACUWT courses, it falls back to the legacy ACT-based query.
   def articles_from_timeslices(wiki_id)
-    return articles_from_timeslices_legacy(wiki_id) unless use_acuwt?
     Article.joins(:article_course_user_wiki_timeslices)
            .where(article_course_user_wiki_timeslices: { course_id: id, wiki_id: })
            .distinct
