@@ -1,0 +1,194 @@
+name: Security audit
+
+# Security checks run separately from the CI build, and the two kinds of
+# check are treated differently.
+#
+# Brakeman analyses our own code, so its findings only change when the code
+# does. It fails on any finding not in config/brakeman.ignore.
+#
+# The dependency audits check Gemfile.lock and yarn.lock against advisory
+# databases that change independently of our code, so a new advisory can
+# appear on any day, against any commit. They fail the check only when
+# something can act on the result:
+#
+# - on a pull request that changes the dependency files, so a dependency
+#   change can't add or leave a vulnerable version;
+# - on the daily scheduled run, which keeps one open issue, labelled
+#   `security-audit`, up to date with what master needs (it comments when a
+#   new advisory turns up and closes the issue once the audits pass);
+# - when run by hand (workflow_dispatch).
+#
+# Anywhere else, findings show up as warnings and in the job summary
+# without failing the check.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 13 * * *' # daily, 13:17 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  brakeman:
+    if: ${{ github.event_name != 'schedule' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout
+        uses: actions/checkout@v5
+
+      - name: setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+           ruby-version: 3.4.8
+           bundler-cache: true
+
+      # Every baselined warning in config/brakeman.ignore carries a written
+      # justification. A new finding means either a real issue or a pattern
+      # that needs reviewing and, if genuinely safe, adding to the baseline
+      # with its reasoning -- not a blanket suppression.
+      - name: Ruby security static analysis
+        run: bundle exec brakeman --no-pager -q -i config/brakeman.ignore
+
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v5
+
+      - name: setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+           ruby-version: 3.4.8
+           bundler-cache: true
+
+      - name: setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'yarn'
+
+      - name: Decide whether findings fail the check
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          strict=false
+          case "$EVENT" in
+            schedule|workflow_dispatch)
+              strict=true
+              ;;
+            pull_request)
+              if gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
+                   --jq '.[].filename' |
+                 grep -qxE 'Gemfile|Gemfile\.lock|package\.json|yarn\.lock|\.yarnrc\.yml'; then
+                strict=true
+              fi
+              ;;
+          esac
+          echo "strict=$strict" >> "$GITHUB_OUTPUT"
+          echo "Findings fail this check: $strict"
+
+      # Fails when Gemfile.lock contains a gem with a published security
+      # advisory (ruby-advisory-db, refreshed on each run).
+      - name: Ruby dependency vulnerability audit
+        id: ruby
+        continue-on-error: ${{ steps.mode.outputs.strict != 'true' }}
+        run: |
+          set -o pipefail
+          bundle exec bundle-audit check --update | tee "$RUNNER_TEMP/ruby-audit.txt"
+
+      # Mirrors the Ruby audit for the JavaScript dependency tree: fails
+      # when yarn.lock resolves a package with a published npm advisory of
+      # moderate severity or higher. `--recursive` covers transitive
+      # dependencies, where nearly all such advisories land. Advisories that
+      # have been reviewed and don't apply are listed, with the reasoning, in
+      # npmAuditIgnoreAdvisories in .yarnrc.yml. Reads the lockfile directly,
+      # so it needs no `yarn install`.
+      - name: JavaScript dependency vulnerability audit
+        id: js
+        if: ${{ !cancelled() }}
+        continue-on-error: ${{ steps.mode.outputs.strict != 'true' }}
+        env:
+          YARN_ENABLE_COLORS: 'false'
+        run: |
+          set -o pipefail
+          yarn npm audit --recursive --severity moderate |
+            tee "$RUNNER_TEMP/js-audit.txt"
+
+      - name: Summarize findings
+        if: ${{ !cancelled() }}
+        env:
+          RUBY_OUTCOME: ${{ steps.ruby.outcome }}
+          JS_OUTCOME: ${{ steps.js.outcome }}
+        run: |
+          {
+            echo '## Dependency audit'
+            echo ''
+            for audit in Ruby:ruby:"$RUBY_OUTCOME" JavaScript:js:"$JS_OUTCOME"; do
+              IFS=: read -r name file outcome <<< "$audit"
+              echo "### $name: $outcome"
+              echo ''
+              if [ "$outcome" = failure ] && [ -f "$RUNNER_TEMP/$file-audit.txt" ]; then
+                echo '```'
+                cat "$RUNNER_TEMP/$file-audit.txt"
+                echo '```'
+                echo ''
+              fi
+            done
+          } > "$RUNNER_TEMP/summary.md"
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RUBY_OUTCOME" = failure ] || [ "$JS_OUTCOME" = failure ]; then
+            echo "::warning title=Dependency audit::Dependencies have published security advisories. See the job summary."
+          fi
+
+      # Keeps a single open `security-audit` issue in step with master.
+      - name: Update the tracking issue
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        env:
+          RUBY_OUTCOME: ${{ steps.ruby.outcome }}
+          JS_OUTCOME: ${{ steps.js.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          label=security-audit
+          gh label create "$label" --color B60205 \
+            --description 'Opened by the scheduled dependency audit' 2>/dev/null || true
+          issue=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
+
+          if [ "$RUBY_OUTCOME" != failure ] && [ "$JS_OUTCOME" != failure ]; then
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" --comment "The dependency audits pass as of $RUN_URL."
+            fi
+            exit 0
+          fi
+
+          body="$RUNNER_TEMP/issue.md"
+          {
+            echo "The scheduled dependency audit on master is failing. Latest run: $RUN_URL"
+            echo ''
+            echo 'This issue is opened and updated by the security-audit workflow, and closed once the audits pass.'
+            echo ''
+            cat "$RUNNER_TEMP/summary.md"
+          } > "$body"
+          ids() { grep -oE 'GHSA(-[0-9a-z]{4}){3}' "$1" | sort -u; }
+
+          if [ -z "$issue" ]; then
+            gh issue create --title 'Dependency security audit failing on master' \
+              --label "$label" --body-file "$body"
+            exit 0
+          fi
+
+          gh issue view "$issue" --json body --jq .body > "$RUNNER_TEMP/old.md"
+          new_ids=$(comm -13 <(ids "$RUNNER_TEMP/old.md") <(ids "$body") | paste -sd ' ')
+          gh issue edit "$issue" --body-file "$body"
+          if [ -n "$new_ids" ]; then
+            gh issue comment "$issue" --body "New advisories: $new_ids. See $RUN_URL."
+          fi
