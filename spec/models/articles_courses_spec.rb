@@ -49,43 +49,27 @@ describe ArticlesCourses, type: :model do
     end
 
     it 'updates data for article-course relationships' do
+      wiki = Wiki.get_or_create(language: 'en', project: 'wikipedia')
       # Run a cache update without any timeslices.
       described_class.update_all_caches_from_timeslices(course, described_class.all)
 
-      # Add two timeslices.
-      create(:article_course_timeslice,
-             article:,
-             course:,
-             start: '2024-07-06',
-             end: '2024-07-07',
-             character_sum: 9000,
-             references_count: 4,
-             user_ids: [2, 3],
+      # Add timeslices for three users.
+      create(:article_course_user_wiki_timeslice, article:, course:, wiki:, user_id: 2,
+             start: '2024-07-06', end: '2024-07-07', revision_count: 1,
+             character_sum: 9000, references_count: 4,
              first_revision: '2024-07-06 03:45:04')
-
-      create(:article_course_timeslice,
-             article:,
-             course:,
-             start: '2024-07-07',
-             end: '2024-07-08',
-             character_sum: 12,
-             references_count: 5,
-             user_ids: [2, user.id],
-             new_article: true,
+      create(:article_course_user_wiki_timeslice, article:, course:, wiki:, user_id: 3,
+             start: '2024-07-06', end: '2024-07-07', revision_count: 1)
+      create(:article_course_user_wiki_timeslice, article:, course:, wiki:, user_id: user.id,
+             start: '2024-07-07', end: '2024-07-08', revision_count: 1,
+             character_sum: 12, references_count: 5, new_article: true,
              first_revision: '2024-07-07 20:10:24')
 
-      # Empty timeslice, which should not count towards stats.
-      create(:article_course_timeslice,
-             article:,
-             course:,
-             start: '2024-06-25',
-             end: '2024-06-26',
-             character_sum: 0,
-             references_count: 0,
-             user_ids: nil,
-             first_revision: nil)
+      # Timeslice without revisions, which should not count towards stats.
+      create(:article_course_user_wiki_timeslice, article:, course:, wiki:, user_id: 4,
+             start: '2024-06-25', end: '2024-06-26', revision_count: 0)
 
-      # Run the cache update again with an existing revision.
+      # Run the cache update again with existing timeslices.
       described_class.update_all_caches_from_timeslices(course, described_class.all)
 
       # Fetch the updated ArticlesCourses entry
@@ -93,7 +77,7 @@ describe ArticlesCourses, type: :model do
 
       expect(article_course.character_sum).to eq(9012)
       expect(article_course.references_count).to eq(9)
-      expect(article_course.user_ids).to eq([2, 3, user.id])
+      expect(article_course.user_ids).to match_array([2, 3, user.id])
       expect(article_course.view_count).to eq(0)
       expect(article_course.new_article).to be true
       expect(article_course.first_revision).to eq('2024-07-06 03:45:04')
@@ -110,10 +94,12 @@ describe ArticlesCourses, type: :model do
       create(:articles_course, article:, course: other_course)
       course.flags['update_logs'] = { 1 => { 'end_time' => '2024-07-10'.to_datetime } }
       course.save
-      create(:article_course_timeslice, article:, course:,
-             start: '2024-07-11', end: '2024-07-12', character_sum: 500)
-      create(:article_course_timeslice, article:, course: other_course,
-             start: '2024-07-11', end: '2024-07-12', character_sum: 900)
+      wiki = Wiki.get_or_create(language: 'en', project: 'wikipedia')
+      create(:article_course_user_wiki_timeslice, article:, course:, wiki:, user_id: 2,
+             start: '2024-07-11', end: '2024-07-12', revision_count: 1, character_sum: 500)
+      create(:article_course_user_wiki_timeslice, article:, course: other_course, wiki:,
+             user_id: 2, start: '2024-07-11', end: '2024-07-12', revision_count: 1,
+             character_sum: 900)
     end
 
     it 'updates the caches for the given course' do
@@ -124,26 +110,6 @@ describe ArticlesCourses, type: :model do
     it 'does not update the caches for other courses sharing the same article' do
       described_class.update_required_caches_from_timeslices(course)
       expect(described_class.find_by(course: other_course).character_sum).to eq(0)
-    end
-  end
-
-  describe '.update_required_caches_from_timeslices for a course that uses ACUWT' do
-    let(:wiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
-
-    before do
-      course.add_flag(key: :use_acuwt)
-      create(:articles_course, article:, course:)
-      course.flags['update_logs'] = { 1 => { 'end_time' => '2024-07-10'.to_datetime } }
-      course.save
-      # There is no article_course_timeslice, so only the ACUWT records can select
-      # this article for a cache update.
-      create(:article_course_user_wiki_timeslice, article:, course:, wiki:, user_id: 2,
-             start: '2024-07-11', end: '2024-07-12', revision_count: 1, character_sum: 500)
-    end
-
-    it 'picks the articles to update from the ACUWT timeslices' do
-      described_class.update_required_caches_from_timeslices(course)
-      expect(described_class.find_by(course:).character_sum).to eq(500)
     end
   end
 
