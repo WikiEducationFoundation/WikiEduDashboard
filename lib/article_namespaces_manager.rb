@@ -79,7 +79,7 @@ class ArticleNamespacesManager
         tracked_without_articles_courses = tracked.reject do |a|
           existing_article_ids.include?(a.id)
         end
-        @cleaner.reset_included(tracked_without_articles_courses, wiki)
+        @cleaner.reset_included(tracked_without_articles_courses)
       end
     end
   end
