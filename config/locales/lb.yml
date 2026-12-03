@@ -103,7 +103,7 @@ lb:
       responses: Äntwerten
       user: Benotzer
   article_statuses:
-    not_yet_started: Fir unzefänken
+    not_yet_started: Éischt Schrëtt
     in_progress: An enger Sandkaul schaffen
     ready_for_review: Schabloun erweideren
     ready_for_mainspace: Aarbecht an den Haaptnummraum réckelen
@@ -724,7 +724,7 @@ lb:
     delete_timeline_and_start_over: Zäitplang läschen
     done: Fäerdeg
     due_default: Nächst Woch fälleg
-    empty_week_1: Fir unzefänken.
+    empty_week_1: Fir unzefänken,
     empty_week_3: oder
     first_week_title: Éischt aktiv Woch
     gradeable_value: Wäert
@@ -1004,6 +1004,7 @@ lb:
     assignment_view:
       status:
         in_progress: Amgaang
+        not_started: Net ugefaangen
       open_on_wikipedia: Op Wikipedia opmaachen
       show: Weisen
       hide: Verstoppen
@@ -1016,6 +1017,8 @@ lb:
         status: Status
         sandbox: Sandkaul
       article_work:
+        created: Ugefaangen
+        not_created_yet: Net ugefaangen
         characters: Zeechen derbäigesat
         references: Referenzen derbäigesat
         revisions: Ännerungen

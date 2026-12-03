@@ -197,6 +197,7 @@ kn:
     file_name: ಕಡತದ ಹೆಸರು
     image: ಚಿತ್ರ
   users:
+    assign_articles_done: ಮುಗಿಯಿತು
     contributions: ಬಳಕೆದಾರರ ಕಾಣಿಕೆಗಳು
     editors: ಸಂಪಾದಕರು
     edits: ಸಂಪಾದನೆಗಳು
@@ -212,6 +213,7 @@ kn:
     role:
       student: ವಿದ್ಯಾರ್ಥಿ
   wizard:
+    read_more: ಇನ್ನೂ ಓದಿ
     summary: ಸಾರಾಂಶ
   error_404:
     header: ಪುಟ ಸಿಗಲಿಲ್ಲ :-(

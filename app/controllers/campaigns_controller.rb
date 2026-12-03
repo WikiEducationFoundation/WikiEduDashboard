@@ -87,22 +87,9 @@ class CampaignsController < ApplicationController
     end
   end
 
-  # rubocop:disable Metrics/MethodLength
   def users
     respond_to do |format|
-      format.html do
-        set_presenter
-
-        if @presenter.too_large?
-          @too_many_message = t('campaign.too_large')
-          render 'too_many_articles'
-          return
-        end
-
-        @courses_users = CoursesUsers.where(
-          course: @campaign.nonprivate_courses, role: CoursesUsers::Roles::STUDENT_ROLE
-        ).eager_load(:user, :course).order(revision_count: :desc)
-      end
+      format.html { render_campaign_users }
 
       format.json do
         set_campaign
@@ -110,7 +97,6 @@ class CampaignsController < ApplicationController
       end
     end
   end
-  # rubocop:enable Metrics/MethodLength
 
   def assignments
     set_campaign
@@ -273,6 +259,39 @@ class CampaignsController < ApplicationController
   def programs_presenter
     CampaignProgramsPresenter.new(
       courses: @presenter.courses,
+      page: @page,
+      sort_column: @sort_column,
+      sort_direction: @sort_direction
+    )
+  end
+
+  def render_campaign_users
+    set_presenter
+    if @presenter.too_large?
+      @too_many_message = t('campaign.too_large')
+      render 'too_many_articles'
+      return
+    end
+
+    @users_presenter = campaign_users_presenter
+    filters = extract_user_filters
+    @search_terms = @users_presenter.build_search_terms(filters)
+    @courses_users = @users_presenter.filter_users(filters)
+  end
+
+  def extract_user_filters
+    params.slice(:username_query, :edit_count_min, :edit_count_max, :program)
+  end
+
+  def campaign_users_presenter
+    nonprivate_courses = @campaign.nonprivate_courses
+    courses_users = CoursesUsers.where(
+      course: nonprivate_courses, role: CoursesUsers::Roles::STUDENT_ROLE
+    ).eager_load(:user, :course)
+
+    CampaignUsersPresenter.new(
+      courses_users:,
+      courses: nonprivate_courses,
       page: @page,
       sort_column: @sort_column,
       sort_direction: @sort_direction

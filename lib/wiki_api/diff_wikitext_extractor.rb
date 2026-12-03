@@ -9,11 +9,29 @@ class WikiApi
   # Extracted from GetRevisionPlaintext so that other services can work
   # with the isolated wikitext of an edit.
   class DiffWikitextExtractor
-    attr_reader :changed_wikitext
+    # changes: one hash per diff row that contributed text, in order. Each has the row's
+    # kind, the text extracted from it, the line it replaced (before; nil for a new line),
+    # the old revision's line number where the text goes (line) and the diff hunk it's in
+    # (hunk, counted from the diff's "Line N:" headers):
+    # - :new_line, a line with nothing on the deleted side;
+    # - :inserted_sentences, whole sentences inserted into an otherwise unchanged line
+    #   (only the insertions are extracted);
+    # - :rewritten_line, an existing line changed some other way (the whole new line is
+    #   extracted).
+    # deletions: lines the diff removed without a counterpart, with line and hunk. A
+    # replacement different enough from what it replaced shows up as a deletion and a new
+    # line in the same hunk.
+    attr_reader :changed_wikitext, :changes, :deletions
 
     def initialize(diff_table_html)
       @diff_table_html = diff_table_html
       extract_changed_wikitext
+    end
+
+    # Whether the diff marks a paragraph as moved: existing text that would show up here
+    # as added.
+    def moved_text?
+      @diff_table_html.to_s.include?('mw-diff-movedpara')
     end
 
     private
@@ -23,7 +41,9 @@ class WikiApi
     # when new text is an independent sentence addition.
     def extract_changed_wikitext
       doc = Nokogiri::HTML(@diff_table_html)
-      @changed_wikitext = extract_changed_parts(doc).reject(&:empty?).join("\n\n")
+      @deletions = []
+      @changes = extract_changed_parts(doc).reject { |change| change[:text].empty? }
+      @changed_wikitext = @changes.pluck(:text).join("\n\n")
     end
 
     # Iterates over each <tr> in the diff table.
@@ -49,11 +69,33 @@ class WikiApi
     #     </tr>
     #   </table>
     #
-    # Returns an array of extracted text from each <tr>.
+    # Returns a change hash (see changes) for each <tr> that adds text, recording
+    # deletion-only rows as it goes. Tracks the old revision's line number from each
+    # "Line N:" header through the context and deleted lines after it.
     def extract_changed_parts(doc)
+      line = nil
+      hunk = 0
       doc.css('tr').filter_map do |row|
-        extract_row_content(row)
+        header = row.at_css('td.diff-lineno')
+        if header
+          line = header.text[/[\d,]+/]&.delete(',')&.to_i
+          hunk += 1
+          next
+        end
+
+        change = row_change(row, line, hunk)
+        line += 1 if line && row.at_css('.diff-context, .diff-deletedline')
+        change
       end
+    end
+
+    def row_change(row, line, hunk)
+      change = extract_row_content(row)
+      return change.merge(line:, hunk:) if change
+
+      deleted = row.at_css('.diff-deletedline')&.text
+      @deletions << { before: deleted, line:, hunk: } if deleted.present?
+      nil
     end
 
     # Extracts new content from a single diff <tr>.
@@ -82,8 +124,16 @@ class WikiApi
       deleted = row.at_css('.diff-deletedline')
       return nil if added.nil? || added.text.strip.empty?
 
+      before = deleted&.text.presence
       ranges = independent_sentence_ranges(added, deleted)
-      ranges ? ranges.map { |range| added.text[range] }.join(' ') : added.text
+      if ranges
+        { kind: :inserted_sentences, text: ranges.map { |range| added.text[range] }.join(' '),
+          before: }
+      elsif before.nil? || before.strip.empty?
+        { kind: :new_line, text: added.text, before: }
+      else
+        { kind: :rewritten_line, text: added.text, before: }
+      end
     end
 
     # When the edit only inserts whole sentences into an otherwise

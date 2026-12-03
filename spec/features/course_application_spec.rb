@@ -29,6 +29,7 @@ describe 'applying to a Scholars & Scientists course', type: :feature, js: true 
     within('.apply-card') do
       expect(page).to have_content(I18n.t('course_applications.accepting'))
       expect(page).to have_content(I18n.t('course_applications.account_needed'))
+      expect(page).to have_content(I18n.t('course_applications.oauth_note'))
       expect(page).to have_content(I18n.t('application.log_in_extended'))
       expect(page).to have_button(I18n.t('application.sign_up_extended'))
       expect(page).to have_no_link(I18n.t('course_applications.apply'))

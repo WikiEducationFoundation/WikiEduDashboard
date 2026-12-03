@@ -175,7 +175,9 @@ ScoreDetectorComparisonCore.status                                  # progress, 
 ScoreDetectorComparisonCore.stop                                    # stop after the current chunk
 ```
 
-`start(detectors: [...])` limits the run to some detectors. The run stops on its own,
+`start(detectors: [...])` limits the run to some detectors, and `plan` and `start` with
+`sample_names: [...]` score those samples' units instead of the core texts, with the same
+safeguards (see Short texts below). The run stops on its own,
 saying why in `status['message']`, when:
 - a vendor answers with a different model version;
 - ten calls in a row fail, or 50 calls of one detector fail;
@@ -204,6 +206,137 @@ bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/lo
 ```
 
 The export holds scores and window or segment details, no text.
+
+## Short texts
+
+The core texts are at least 88 words long (the human ones at least 125), so they can't show
+where detectors stop being reliable on short text. The short-text round (December 2026) uses
+a new, independent sample from one sentence to about 300 words: pre-ChatGPT student edits,
+each paired with an AI edit of the same article. Its samples go below the 500-character floor
+of production alerting, so they're built with `min_text_length:`; production alerting keeps
+its floor. Originality refuses texts under 50 words, so it has no result there.
+
+### Student edits (`BuildAiDetectionSampleFromShortStudentEdits`)
+
+In a production console. It takes single article edits by students in pre-ChatGPT Wiki Ed
+courses and fills 200 texts per sentence band (1, 2–3, 4–6, 7–12, 13+ up to 300 words),
+half additions and half edits of existing text. In short:
+- **Students:** each student once, in a random order fixed by the seed, with the article
+  edits from all their pre-ChatGPT English Wikipedia courses (`usercontribs`, within course
+  dates and never after ChatGPT's release on 2022-11-30) in their own seeded order. At most 10
+  edits are fetched per student, and at most 2 units kept, 1 per page. A student whose edit
+  listing fails is tried again on the next run; visited students are remembered in a
+  `Setting`.
+- **Left out:** the student's own reverts; every page behind the core comparison's texts, and
+  any unit whose text is a core text; page creations; edits whose diff marks moved text;
+  edits that changed more than one place in the article; edits with no prose or over 300
+  words.
+- **Text:** each unit is the text `GetRevisionPlaintext` extracts from the edit, counted in
+  prose sentences (`ProseSentences`).
+- **Edit type** (`DiffEditSummary`): an edit that rewrote a line, or deleted prose and added
+  new lines in the same place, is an edit; one that only added lines or whole sentences is
+  an addition.
+- **Copyedits:** an edit must have written at least 15% of its unit's prose words
+  (`changed_fraction`, counted with `WikitextProse`, so a link or reference change isn't
+  writing). Below that it's a copyedit that brings someone else's paragraph along.
+- **Metadata** keeps what generating the AI partner needs (page, parent revision, the line
+  where the edit landed, the text it replaced) and the edit's new prose words and
+  `changed_fraction`.
+
+```ruby
+terms = %w[fall_2019 spring_2020 summer_2020 fall_2020 spring_2021 summer_2021 fall_2021 spring_2022]
+builder = BuildAiDetectionSampleFromShortStudentEdits.new(sample_name: 'short_student_edits_2026_12', terms:)
+builder.report  # units per band and type, what the run fetched and skipped
+```
+
+A run stops when every band and type is full or after `max_fetches:` (10,000) edit texts. The
+same call again continues where it stopped. In a 479-fetch trial on a local copy of Wiki Ed's
+database (2 units per band and type), about a third of fetched edits qualified; the rest had
+no prose (111), were copyedits (73), changed several places (73), moved text (41), were over
+300 words (21), or were page creations (11).
+
+### AI partner edits (`exemplars/generate_short_edits.py`, `short_texts/extract_ai_edits.rb`)
+
+Each student edit gets one AI partner from the six current models, which take turns within
+each band and edit type. The model sees the whole article as it stood just before the
+student's edit, has web access, and is asked for the same kind of edit in the same place and
+of about the same size, with nothing about what the student wrote:
+- an addition: "Add about N sentences of new information to the "S" section", or "Add a new
+  section … after the "S" section" when the student's addition began with a heading;
+- an edit of existing text: "Improve this passage from the "S" section: <the passage before
+  the student's edit> … The result should be about W words."
+
+The prompts are in the script (drafted by Claude Code, approved by Sage, 2026-12-01). First
+export the human sample's units in a production console and copy the file here:
+
+```ruby
+File.write('/home/sage/student_edits.json', AiDetectionSample.where(sample_name: 'short_student_edits_2026_12').map(&:attributes).to_json)
+```
+
+Then, on a workstation (the generator uses the local Claude Code, Codex and Gemini API set-up
+described under Building exemplars):
+
+```sh
+python exemplars/generate_short_edits.py --units ~/detector_short_texts/student_edits.json \
+  --store ~/detector_short_texts/ai_edits
+python exemplars/generate_short_edits.py --units ~/detector_short_texts/student_edits.json \
+  --store ~/detector_short_texts/ai_edits --assemble ~/detector_short_texts/ai_edits.jsonl
+bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/short_texts/extract_ai_edits.rb \
+  ~/detector_short_texts/ai_edits.jsonl ~/detector_short_texts/ai_edit_rows.jsonl
+```
+
+The model assignments are saved in the store (`schedule.json`), so a later or larger units
+file keeps them. An edit whose passage can't be placed in the parent article (missing, repeated,
+or in pieces with other text between them) is skipped before any call. Each pair gets at most two
+model calls (`attempts.json`), whether a call fails or its reply is unusable; a parent article
+that can't be fetched just skips the pair for that run. A call that fails on the account's spend
+or usage limit isn't counted, and that vendor makes no more calls in the run while the others
+carry on. The pilot (2026-12-01) hit the Claude org spend limit after about 20 Claude calls, so
+the full run is spread out: run again after a limit resets, and it picks up where each vendor
+stopped. `--models` runs only some models (for example
+`--models claude-sonnet-5-5,claude-fable-5-1`), and `--limit` caps the new calls in one run.
+Prompts go to the Claude and Codex CLIs on stdin, since a whole article can be longer than the
+128 KiB Linux allows for one command-line argument. `--assemble` cleans each reply and applies
+it to the parent revision's wikitext: an addition goes in where the student's edit went (after
+the paragraph, when the student inserted sentences into one), an edit replaces the passage.
+Replies that can't be used are marked with a reason and tried again while the pair has a call
+left: empty, a refusal, far longer than asked (a whole article), or copied, meaning more than 20%
+of the reply's 8-word runs are already in the article or in the student's edit (which is on the
+live article, where web access can reach it).
+`extract_ai_edits.rb` diffs each proposed article against the parent revision with
+`GetProposedEditPlaintext` and extracts it exactly as `GetRevisionPlaintext` extracts a real
+edit; nothing is saved to Wikipedia. On the 20 demo student edits, applying each student's own
+saved revision this way reproduced the real extraction exactly (20/20). Rows are `ai` for
+additions and `ai_assisted` for edits (the passage revised was a student's), with the partner's
+revision id, the AI text's own band, and how much of it the AI wrote. As on the student side,
+AI edits that are copyedits (under 15% of their prose written), over 300 words, or without prose
+are left out. Pairs are lost on the AI side for these reasons, so the analysis should report the
+losses by model and band and compare matched pairs as well as the two whole samples. Build the sample in a
+production console:
+
+```ruby
+rows = File.readlines('/home/sage/ai_edit_rows.jsonl').map { |line| JSON.parse(line) }
+BuildAiDetectionSampleFromRows.new(sample_name: 'short_ai_edits_2026_12', rows:, min_text_length: 1).summary
+```
+
+### Scoring
+
+Score both samples with the core job, a small pilot first:
+
+```ruby
+detectors = [RevisionAiScore::PANGRAM_V4_1_KEY, RevisionAiScore::ORIGINALITY_5_KEY,
+             RevisionAiScore::GPTZERO_5_0B_KEY, RevisionAiScore::PARATRACE_V10_KEY]
+samples = %w[short_student_edits_2026_12 short_ai_edits_2026_12]
+ScoreDetectorComparisonCore.plan(sample_names: samples, detectors:)
+# Pilot: stops once a vendor's spend passes its small cap.
+ScoreDetectorComparisonCore.start(sample_names: samples, detectors:,
+                                  max_credits: { originality: 30, paratrace: 30, gptzero: 3_000 })
+# When the pilot's results look right, start again with caps from the plan's estimates.
+```
+
+Pangram 4.1 has no credit balance to cap; the run's ten-failures-in-a-row stop covers its
+timeouts (seen on 2026-12-01). `ExportDetectorComparisonScores` includes these samples'
+scores, identified by sample name and text hash.
 
 ## Exemplars and challenge cases
 

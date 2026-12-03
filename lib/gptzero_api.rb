@@ -15,6 +15,13 @@
 # - Errors come back as { "error": "..." }. An unknown key gets a 403.
 # - Cloudflare refuses some generic client user agents, so every request names the
 #   Dashboard.
+# - POST /v2/hallucination-check/text takes { document } and holds the connection open
+#   until the check finishes, which can take several minutes. It is billed at 4 credits
+#   per word plus 400 per reference. A check that fails once the response has started
+#   comes back as HTTP 200 with { error, status, code } as the body. Verified on
+#   2026-12-01: a 38-word text with one reference took about a minute and cost exactly
+#   552 credits. The response's `version` was 2, and citation, claim and source ids
+#   start at 0.
 class GptzeroApi
   class Error < StandardError; end
 
@@ -41,6 +48,7 @@ class GptzeroApi
   API_URL = 'https://api.gptzero.me'
   OPEN_TIMEOUT = 5 # seconds to establish a connection
   REQUEST_TIMEOUT = 120 # seconds per request; texts run to tens of thousands of characters
+  HALLUCINATION_CHECK_TIMEOUT = 900 # seconds; a check looks up every cited source
 
   def self.model_5_0b
     new(version: '2026-11-04-base')
@@ -54,13 +62,28 @@ class GptzeroApi
     JSON.parse(response.body).dig('data', 'credits_left')
   end
 
-  def self.connection
+  # Checks the citations and claims in one document and returns the parsed result.
+  # Raises RequestError when GPTZero refuses the check, including a refusal that
+  # arrives after the response has started.
+  def self.hallucination_check(text)
+    response = connection(timeout: HALLUCINATION_CHECK_TIMEOUT)
+               .post('v2/hallucination-check/text') do |req|
+      req.body = { document: text }.to_json
+    end
+    raise RequestError.new(response.status, response.body) unless response.success?
+
+    result = JSON.parse(response.body)
+    raise RequestError.new(result['status'], response.body) if result['error']
+    result
+  end
+
+  def self.connection(timeout: REQUEST_TIMEOUT)
     Faraday.new(url: "#{API_URL}/",
                 headers: { 'Content-Type' => 'application/json',
                            'Accept' => 'application/json',
                            'x-api-key' => ENV['gpt_zero_api_key'].to_s,
                            'User-Agent' => "#{ENV['dashboard_url']} #{Rails.env}" },
-                request: { open_timeout: OPEN_TIMEOUT, timeout: REQUEST_TIMEOUT })
+                request: { open_timeout: OPEN_TIMEOUT, timeout: })
   end
 
   def initialize(version:)

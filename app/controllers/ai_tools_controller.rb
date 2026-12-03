@@ -6,6 +6,7 @@ require_dependency "#{Rails.root}/lib/wiki_api/article_content"
 
 class AiToolsController < ApplicationController
   before_action :require_admin_permissions
+  before_action :set_hallucination_checks
 
   def show; end
 
@@ -21,6 +22,11 @@ class AiToolsController < ApplicationController
   private
 
   MAX_CONCURRENCY = 6
+
+  # Recent GPTZero hallucination checks, listed under their form.
+  def set_hallucination_checks
+    @hallucination_checks = HallucinationCheck.recent
+  end
 
   # The detectors whose checkbox was ticked, in registry order.
   def selected_detectors

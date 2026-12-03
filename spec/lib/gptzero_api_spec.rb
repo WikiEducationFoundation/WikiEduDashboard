@@ -70,4 +70,43 @@ describe GptzeroApi do
 
     expect(described_class.credit_balance).to eq(19_998_653)
   end
+
+  describe '.hallucination_check' do
+    let(:check_url) { "#{GptzeroApi::API_URL}/v2/hallucination-check/text" }
+    # Shape recorded from the live API on 2026-12-01, shortened.
+    let(:check_result) do
+      { 'version' => 2, 'inputText' => text,
+        'bibliographic_citations' => [{ 'id' => 0, 'text' => '[1] Author. Title.',
+                                        'citation_exists' => { 'status' => 'fake' } }],
+        'claims' => [], 'sources' => [] }
+    end
+
+    it 'posts the document and returns the parsed result' do
+      stub = stub_request(:post, check_url)
+             .with(body: { document: text }.to_json, headers: { 'x-api-key' => 'gz_test' })
+             .to_return(status: 200, body: check_result.to_json)
+
+      expect(described_class.hallucination_check(text)).to eq(check_result)
+      expect(stub).to have_been_requested
+    end
+
+    it 'raises RequestError for an error that arrives after the response started' do
+      late_error = { error: 'Not enough credits', status: 429, code: 'out_of_credits' }
+      stub_request(:post, check_url).to_return(status: 200, body: late_error.to_json)
+
+      expect { described_class.hallucination_check(text) }
+        .to raise_error(GptzeroApi::RequestError) do |e|
+          expect(e.status).to eq(429)
+          expect(e.message).to include('out_of_credits')
+        end
+    end
+
+    it 'raises RequestError on a refusal' do
+      stub_request(:post, check_url)
+        .to_return(status: 400, body: { error: 'Text too long' }.to_json)
+
+      expect { described_class.hallucination_check(text) }
+        .to raise_error(GptzeroApi::RequestError, /HTTP 400.*Text too long/)
+    end
+  end
 end

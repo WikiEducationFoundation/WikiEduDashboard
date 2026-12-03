@@ -121,12 +121,37 @@ document.onreadystatechange = () => {
   // Student sorting
   // only sort if there are tables to sort
   let studentsList;
-  if (isTableValid('#users') && document.querySelector('#users .list')) {
+  if (isTableValid('#users') && !window.DISABLE_USERS_LISTJS && document.querySelector('#users .list')) {
     studentsList = new List('users', {
       page: 10000,
       valueNames: [
         'username', 'revision-count', 'title'
       ]
+    });
+  } else if (isTableValid('#users') && window.DISABLE_USERS_LISTJS) {
+    document.querySelectorAll('#users_table th[data-backend-column]').forEach((th) => {
+      th.addEventListener('click', (e) => {
+        const thEl = e.currentTarget;
+        const backendColumn = thEl.getAttribute('data-backend-column');
+        const defaultOrder = thEl.getAttribute('data-default-order') || 'asc';
+        const urlParams = new URLSearchParams(window.location.search);
+        const currentSort = urlParams.get('sort');
+        const currentDirection = urlParams.get('direction');
+
+        let newDirection = defaultOrder;
+        if (currentSort === backendColumn) {
+          newDirection = currentDirection === 'asc' ? 'desc' : 'asc';
+        } else if (thEl.classList.contains('asc')) {
+          newDirection = 'desc';
+        } else if (thEl.classList.contains('desc')) {
+          newDirection = 'asc';
+        }
+
+        urlParams.set('sort', backendColumn);
+        urlParams.set('direction', newDirection);
+        urlParams.delete('page');
+        window.location.search = urlParams.toString();
+      });
     });
   }
 
@@ -172,11 +197,19 @@ document.onreadystatechange = () => {
 }
 
   return document.querySelectorAll('select.sorts').forEach(item => item?.addEventListener('change', function () {
-    if ((window.DISABLE_COURSES_LISTJS && this.getAttribute('rel') === 'courses') ||
-        (window.DISABLE_ARTICLES_LISTJS && this.getAttribute('rel') === 'campaign-articles')) {
+    const rel = this.getAttribute('rel');
+    let backendTableSelector = null;
+    if (window.DISABLE_COURSES_LISTJS && rel === 'courses') {
+      backendTableSelector = '#courses_table';
+    } else if (window.DISABLE_USERS_LISTJS && rel === 'users') {
+      backendTableSelector = '#users_table';
+    } else if (window.DISABLE_ARTICLES_LISTJS && rel === 'campaign-articles') {
+      backendTableSelector = '#campaign-articles table';
+    }
+
+    if (backendTableSelector) {
       const sortValue = this.value;
-      const tableSelector = this.getAttribute('rel') === 'courses' ? '#courses_table' : '#campaign-articles table';
-      const th = document.querySelector(`${tableSelector} th[data-sort="${sortValue}"][data-backend-column]`);
+      const th = document.querySelector(`${backendTableSelector} th[data-sort="${sortValue}"][data-backend-column]`);
       if (th) {
         const backendColumn = th.getAttribute('data-backend-column');
         const defaultOrder = th.getAttribute('data-default-order') || 'asc';
@@ -186,9 +219,6 @@ document.onreadystatechange = () => {
         const currentDirection = urlParams.get('direction');
 
         let newDirection = defaultOrder;
-        // Only flip direction if the user selects the same option again from the dropdown?
-        // Actually, the select keeps its selection. Let's just use the selected option's rel for direction if available,
-        // or toggle if it's the same column.
         if (currentSort === backendColumn) {
           newDirection = currentDirection === 'asc' ? 'desc' : 'asc';
         } else {

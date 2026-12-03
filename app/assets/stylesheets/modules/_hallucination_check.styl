@@ -1,0 +1,98 @@
+// GPTZero hallucination check result page (/ai_tools/hallucination_checks/:id).
+.hallucination-check
+  // Verdict colors, shared by the tally bars, legend swatches and the
+  // highlighted document (see GptzeroHallucinationPresenter::TONES).
+  &--good
+    --tone sprout
+    --tone-tint #DDEFEA
+  &--bad
+    --tone warning
+    --tone-tint $warning-background
+  &--other
+    --tone suit
+    --tone-tint athens
+  // A claim with no verdict, such as an uncited one: underlined only.
+  &--none
+    --tone suit
+    --tone-tint transparent
+
+  &__summary
+    display flex
+    flex-wrap wrap
+    gap 16px 48px
+    margin 16px 0 24px
+
+  &__tally
+    flex 1 1 320px
+
+  &__bar
+    display flex
+    height 16px
+    margin 6px 0
+    border-radius 3px
+    overflow hidden
+
+  &__segment
+    background var(--tone)
+
+    & + &
+      border-left 2px solid #fff
+
+  &__legend
+    display flex
+    flex-wrap wrap
+    gap 4px 16px
+    margin 0
+    padding 0
+    list-style none
+    font-size 14px
+
+    li
+      margin 0
+      padding 0
+
+  &__swatch
+    display inline-block
+    width 10px
+    height 10px
+    margin-right 4px
+    border-radius 2px
+    background var(--tone)
+
+  &__document
+    max-width 760px
+    padding 16px
+    border 1px solid $border_lt
+    background #fff
+    margin-bottom 24px
+    white-space pre-wrap
+    line-height 1.8
+
+  &__mark
+    color inherit
+    text-decoration none
+    background var(--tone-tint)
+    border-bottom 2px solid var(--tone)
+
+    &:hover,
+    &:focus
+      background var(--tone)
+      color #fff
+
+  &__mark--citation
+    border-bottom-style dashed
+
+  &__table-wrapper
+    overflow-x auto
+    max-width 100%
+
+    tr
+      scroll-margin-top $nav_height + 16px
+
+    tr:target td
+      background $survey_results_color + 70%
+
+  // Citations and source links can be long URLs with nothing to break at,
+  // which would otherwise widen the table past the screen.
+  &__breakable
+    overflow-wrap anywhere

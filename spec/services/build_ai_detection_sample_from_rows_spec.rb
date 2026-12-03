@@ -127,6 +127,15 @@ describe BuildAiDetectionSampleFromRows do
       .to eq(['no revision in url', 'not enough text', 'not enough text'])
   end
 
+  it 'keeps a short sentence when the sample sets a lower floor, for a study of short text' do
+    sentence = 'The strike ended in March 1903.'
+    builder = described_class.new(sample_name: 'short', rows: [{ text: sentence }, { text: 'Hi' }],
+                                  min_text_length: 20)
+
+    expect(builder.created.map(&:plain_text)).to eq([sentence])
+    expect(builder.skipped.map { |s| s[:reason] }).to eq(['not enough text'])
+  end
+
   it 'skips a unit whose text cannot be fetched' do
     allow(GetRevisionPlaintext).to receive(:new).and_raise(MediawikiApi::ApiError.new(nil))
 

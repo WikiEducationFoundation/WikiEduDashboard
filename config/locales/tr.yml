@@ -19,6 +19,7 @@
 # Author: Joseph
 # Author: Katpatuka
 # Author: KorkmazO
+# Author: Leo
 # Author: Mavrikant
 # Author: Mirzali
 # Author: MuratTheTurkish
@@ -52,6 +53,7 @@ tr:
   application:
     back: Geri
     cancel: İptal
+    close: Kapat
     next: Sonraki
     skip_to_main_content: Ana içeriğe atla
     cookie_consent: Bu site oturumunuzu açık tutmak için çerezleri kullanır ve Vikipedi

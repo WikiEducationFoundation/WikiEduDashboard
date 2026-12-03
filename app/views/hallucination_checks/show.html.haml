@@ -1,0 +1,30 @@
+- content_for :before_title, 'Hallucination Check — '
+- unless @check.finished?
+  - content_for :head do
+    %meta{ 'http-equiv' => 'refresh', content: '15' }
+%header.main-page
+  .container
+    %h1 GPTZero hallucination check
+.container
+  %section
+    %p= link_to 'AI Tools', '/ai_tools'
+    - if @check.url
+      %p= link_to @check.url, @check.url, target: '_blank', rel: 'noopener'
+    - else
+      %p Pasted text
+    %p Status: #{@check.display_status}
+    %p Requested: #{@check.created_at.to_fs(:db)} by #{@check.requester&.username}
+    - if @check.completed_at
+      %p Finished: #{@check.completed_at.to_fs(:db)}
+    %p Words: #{@check.word_count}
+    - if @check.reference_count
+      %p References: #{@check.reference_count}
+    - if @check.estimated_credits
+      %p Estimated credits: #{number_with_delimiter(@check.estimated_credits)}
+    - if @check.error
+      %p.notice= @check.error
+    - if @check.status == HallucinationCheck::COMPLETE
+      = render 'result', presenter: @presenter
+    %details
+      %summary Document sent
+      %pre{ style: 'white-space: pre-wrap' }= @check.document

@@ -397,17 +397,15 @@ divergences:
         article edited in two courses counts twice. Private courses are left
         out.
       - **Per-wiki CSV columns** (for example en.wikipedia.org_articles_edited):
-        every article the course has a record for on that wiki, including
-        untracked ones.
+        tracked articles that still exist on that wiki.
       - **Campaign intersection analytics:** mainspace only, and each
         article counts once across all the courses.
       - **User profiles:** mainspace articles that still exist, counted once
-        across all the student's courses. The headline figure includes
-        untracked articles; the by-language and per-course figures don't.
+        across all the student's courses. Untracked articles are left out
+        of the headline, by-language and per-course figures.
 
-      Most of these are intentional, since each place counts what it's
-      about. The user profile headline and the per-wiki CSV columns
-      including untracked articles are bugs (#7313).
+      These differences are intentional, since each place counts what it's
+      about.
     code:
       - ruby: Course#edited_articles_courses
       - ruby: CoursesPresenter#course_sums
@@ -417,5 +415,4 @@ divergences:
         path: lib/analytics/course_statistics.rb
       - ruby: IndividualStatisticsTimeslicePresenter#article_course_records
       - ruby: UserProfileAnalytics#student_articles_count_by_course
-    status: bug
-    issue: 7313
+    status: intentional

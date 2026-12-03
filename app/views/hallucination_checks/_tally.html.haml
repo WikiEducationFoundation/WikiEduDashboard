@@ -1,0 +1,13 @@
+-# One verdict tally as a stacked bar, with the counts as text beside it.
+.hallucination-check__tally
+  %strong= label
+  - if counts.any?
+    .hallucination-check__bar{ 'aria-hidden' => 'true' }
+      - counts.each do |verdict, count|
+        %span{ class: "hallucination-check__segment hallucination-check--#{GptzeroHallucinationPresenter.tone(verdict)}",
+               style: "flex-grow: #{count}", title: "#{verdict}: #{count}" }
+    %ul.hallucination-check__legend
+      - counts.each do |verdict, count|
+        %li
+          %span{ class: "hallucination-check__swatch hallucination-check--#{GptzeroHallucinationPresenter.tone(verdict)}" }
+          #{verdict}: #{count}

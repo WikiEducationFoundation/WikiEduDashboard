@@ -18,12 +18,13 @@ class BuildAiDetectionSampleFromRows < BuildAiDetectionSample
   # everything else is kept as metadata. ground_truth and provenance given here
   # apply to rows that do not set their own.
   def self.from_csv(sample_name:, path:, url_column: 'url', text_column: 'text',
-                    ground_truth: nil, provenance: nil, verbose: false)
+                    ground_truth: nil, provenance: nil, verbose: false,
+                    min_text_length: MIN_PLAIN_TEXT_LENGTH)
     defaults = { ground_truth:, provenance: }
     rows = CSV.foreach(path, headers: true).map do |csv_row|
       csv_row_to_unit(csv_row.to_h, url_column, text_column, defaults, File.basename(path))
     end
-    new(sample_name:, rows:, verbose:)
+    new(sample_name:, rows:, verbose:, min_text_length:)
   end
 
   def self.csv_row_to_unit(fields, url_column, text_column, defaults, source)
@@ -37,8 +38,8 @@ class BuildAiDetectionSampleFromRows < BuildAiDetectionSample
   private_class_method :csv_row_to_unit
 
   # rows: hashes with :url and/or :text, plus optional unit attributes.
-  def initialize(sample_name:, rows:, verbose: false)
-    super(sample_name:, verbose:)
+  def initialize(sample_name:, rows:, verbose: false, min_text_length: MIN_PLAIN_TEXT_LENGTH)
+    super(sample_name:, verbose:, min_text_length:)
     rows.each do |row|
       attrs = row.to_h.symbolize_keys.compact
       text = attrs.delete(:text)
