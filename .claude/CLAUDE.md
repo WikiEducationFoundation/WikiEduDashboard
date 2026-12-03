@@ -163,6 +163,8 @@ with 51.1); the script's header lists the packages, and the helpers are in
 
 Reach for one when a change is about what a screen reader announces. The
 Chrome accessibility tree shows structure, not what gets spoken or when.
+`docs/screen_reader_specs.md` covers the helpers, including real key presses,
+and how to work out why Orca says something.
 
 ## Specs
 
