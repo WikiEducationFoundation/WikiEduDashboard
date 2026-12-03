@@ -33,6 +33,7 @@ module.exports = (env) => {
     survey_results: [`${jsSource}/surveys/survey-results.jsx`],
     campaigns: [`${jsSource}/campaigns.js`],
     campaigns_programs: [`${jsSource}/campaigns_programs.js`],
+    campaigns_users: [`${jsSource}/campaigns_users.js`],
     charts: [`${jsSource}/charts.js`],
     accordian: [`${jsSource}/accordian.js`],
     course_application: [`${jsSource}/course_application.js`],

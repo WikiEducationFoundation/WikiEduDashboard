@@ -1,4 +1,9 @@
 - content_for :before_title, t('courses.campaign_users', title: @campaign.title) + ' — '
+- sort_class = ->(backend_column) { @sort_column == backend_column ? @sort_direction.downcase : '' }
+- has_advanced_filters = params[:edit_count_min].present? || params[:edit_count_max].present? || Array(params[:program]).any?(&:present?)
+- course_label = t("#{@presenter.course_string_prefix}.course")
+
+= hot_javascript_tag 'campaigns_users'
 
 #react_root{data: {slug: @campaign.slug}}
 
@@ -10,22 +15,53 @@
     .section-header
       %h3
         = t("#{@presenter.course_string_prefix}.students")
+      = form_tag users_campaign_path(@campaign.slug, anchor: 'users_table'), method: :get, accept_charset: 'UTF-8', id: 'campaign_users_search_form', onsubmit: 'this.action = this.action.replace(/#.*$/, "") + "#users_table";' do
+        = hidden_field_tag :sort, params[:sort]
+        = hidden_field_tag :direction, params[:direction]
+        .form-fields
+          .form-row
+            = text_field_tag :username_query, params[:username_query], placeholder: "#{t('form_search.search')} #{t('users.username')}", id: 'username_query', class: 'w100', 'aria-label': t('users.username')
+          .form-row
+            %button.button.border.small.advanced-search-toggle-button#toggle_advanced_search{type: 'button'}
+              = t('form_search.advanced_search')
+          .advanced-search.advanced-search-container#advanced_search_fields{class: ('hidden' unless has_advanced_filters)}
+            .form-row.relative.advanced-search-grid-large
+              %label{for: 'program_select'}= course_label
+              .program-select-wrapper.grid-span-3
+                = select_tag 'program[]', options_for_select(@users_presenter.program_options, params[:program]), multiple: true, id: 'program_select', 'data-placeholder': "#{t('assignments.select')} #{course_label}..."
+            .form-row.advanced-search-grid-small
+              %label{for: 'edit_count_min'}= t('courses.edit_count')
+              .input-group.flex-input-group
+                = number_field_tag :edit_count_min, params[:edit_count_min], id: 'edit_count_min', min: 0, class: 'form-control input-sm', placeholder: t('form_search.from'), 'aria-label': "#{t('courses.edit_count')} #{t('form_search.from')}"
+                %span -
+                = number_field_tag :edit_count_max, params[:edit_count_max], id: 'edit_count_max', min: 0, class: 'form-control input-sm', placeholder: t('form_search.to'), 'aria-label': "#{t('courses.edit_count')} #{t('form_search.to')}"
+        .form-actions
+          %button.button{type: 'submit'}= t('campaign.search')
+          %button.button.button--clear#clear_filters{type: 'button'}= t('form_search.clear')
       .sort-select
-        %select.sorts{rel: "users", 'aria-label': t('application.sort')}
-          %option{rel: "asc", value: "username"}= t('users.username')
-          %option{rel: "desc", value: "revision-count"}= t('courses.edit_count')
-          %option{rel: "desc", value: "title"}= t("#{@presenter.course_string_prefix}.course")
-    %table.table.table--hoverable.table--sortable
+        %select.sorts{rel: 'users', 'aria-label': t('application.sort')}
+          %option{rel: 'asc', value: 'username', selected: @sort_column == 'username'}= t('users.username')
+          %option{rel: 'desc', value: 'revision-count', selected: @sort_column == 'revision_count'}= t('courses.edit_count')
+          %option{rel: 'asc', value: 'title', selected: %w[title course_title].include?(@sort_column)}= course_label
+
+    - if @search_terms.present?
+      - total = @courses_users.total_entries
+      - if total == 1
+        %h4= t('application.search_results.one', search_terms: @search_terms, count: total)
+      - else
+        %h4= t('application.search_results.other', search_terms: @search_terms, count: total)
+
+    %table.table.table--hoverable.table--sortable{id: 'users_table'}
       %thead
         %tr
-          %th.sort.sortable{"data-default-order" => "asc", "data-sort" => "username"}
+          %th.sort.sortable{class: sort_class.call('username'), 'data-default-order' => 'asc', 'data-sort' => 'username', 'data-backend-column' => 'username'}
             = t('users.username')
             %span.sortable-indicator
-          %th.sort.sortable.desc{"data-default-order" => "desc", "data-sort" => "revision-count"}
+          %th.sort.sortable{class: sort_class.call('revision_count'), 'data-default-order' => 'desc', 'data-sort' => 'revision-count', 'data-backend-column' => 'revision_count'}
             = t('courses.edit_count')
             %span.sortable-indicator
-          %th.sort.sortable{"data-default-order" => "asc", "data-sort" => "title"}
-            = t("#{@presenter.course_string_prefix}.course")
+          %th.sort.sortable{class: sort_class.call('course_title'), 'data-default-order' => 'asc', 'data-sort' => 'title', 'data-backend-column' => 'course_title'}
+            = course_label
             %span.sortable-indicator
       %tbody.list
         - @courses_users.each do |cu|
@@ -37,3 +73,9 @@
             %td.title
               %small
                 = link_to cu.course.title, course_slug_path(cu.course.slug)
+
+    - if @courses_users.respond_to?(:total_pages)
+      = will_paginate @courses_users, renderer: WillPaginate::LinkRenderer, previous_label: t('articles.previous'), next_label: t('articles.next'), inner_window: 1, outer_window: 1
+      - if @courses_users.any?
+        .page-entries-info{style: 'text-align: center; color: #666; font-size: 14px; margin-top: 10px;'}
+          = t('articles.page_info', current: @courses_users.current_page, total_pages: @courses_users.total_pages, count: @courses_users.length, total: @courses_users.total_entries)
