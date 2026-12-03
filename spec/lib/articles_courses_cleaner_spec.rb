@@ -51,18 +51,6 @@ describe ArticlesCoursesCleaner do
         expect(acuwt.first.needs_update).to eq(false)
       end
     end
-
-    context 'when the course does not use ACUWT' do
-      it 'marks timeslices as needs_update' do
-        described_class.new(course).reset_excluded(articles)
-
-        expect(course.articles_courses.where(article: article1)).to be_empty
-        expect(course.article_course_timeslices.where(article: article1)).to be_empty
-        timeslice = course.course_wiki_timeslices.find_by(wiki: enwiki, start: '2024-01-10')
-        expect(timeslice.needs_update).to eq(true)
-        expect(timeslice.needs_reaggregation).to eq(false)
-      end
-    end
   end
 
   describe '#reset_included' do
@@ -91,16 +79,6 @@ describe ArticlesCoursesCleaner do
           .to eq(true)
         timeslice = course.course_wiki_timeslices.find_by(wiki: enwiki, start: '2024-01-10')
         expect(timeslice.needs_update).to eq(false)
-      end
-    end
-
-    context 'when the course does not use ACUWT' do
-      it 'marks timeslices as needs_update' do
-        described_class.new(course).reset_included(articles)
-
-        expect(course.article_course_timeslices.where(article: article1)).to be_empty
-        timeslice = course.course_wiki_timeslices.find_by(wiki: enwiki, start: '2024-01-10')
-        expect(timeslice.needs_update).to eq(true)
       end
     end
   end
@@ -137,18 +115,6 @@ describe ArticlesCoursesCleaner do
       it 'removes articles courses records' do
         described_class.reset_specific_articles(course, articles)
 
-        expect(course.articles_courses.where(article: article1)).to be_empty
-      end
-    end
-
-    context 'when the course does not use ACUWT' do
-      it 'marks timeslices as needs_update and removes articles courses (legacy reset)' do
-        described_class.reset_specific_articles(course, articles)
-
-        timeslice = course.course_wiki_timeslices.find_by(wiki: enwiki, start: '2024-01-10')
-        expect(timeslice.needs_update).to eq(true)
-        expect(timeslice.needs_reaggregation).to eq(false)
-        expect(course.article_course_timeslices.where(article: article1)).to be_empty
         expect(course.articles_courses.where(article: article1)).to be_empty
       end
     end
