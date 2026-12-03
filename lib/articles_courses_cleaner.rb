@@ -121,10 +121,7 @@ class ArticlesCoursesCleaner # rubocop:disable Metrics/ClassLength
   # aggregation filters exclude the articles). ACUWT rows are kept, so the articles can
   # be re-included later without a full re-fetch
   # (see ArticlesCourses.create_records_and_mark_acuwt).
-  # For non-ACUWT courses, it falls back to the legacy reset.
   def reset_excluded(articles)
-    return reset_legacy(articles) unless @course.use_acuwt?
-
     article_ids = articles.pluck(:id)
     acuwt = ArticleCourseUserWikiTimeslice.where(course: @course, article_id: article_ids)
     TimesliceCleaner.new(@course).mark_timeslices_for_reaggregation_from_acuwt(acuwt)
@@ -138,10 +135,7 @@ class ArticlesCoursesCleaner # rubocop:disable Metrics/ClassLength
   # ArticlesCourses.create_records_and_mark_acuwt creates the records and marks the
   # articles' ACUWT rows as needs_update, so they are re-scored and the affected
   # timeslices reaggregated. No re-fetch of full periods is needed.
-  # For non-ACUWT courses, it falls back to the legacy reset.
-  def reset_included(articles, wiki = nil)
-    return reset_legacy(articles, wiki) unless @course.use_acuwt?
-
+  def reset_included(articles)
     ArticlesCourses.create_records_and_mark_acuwt(@course, articles.map(&:id))
   end
 
@@ -160,10 +154,7 @@ class ArticlesCoursesCleaner # rubocop:disable Metrics/ClassLength
   # The article course records are deleted too (as in the legacy reset), since the
   # revisions are re-attributed to the live copy, so these articles keep no
   # timeslices to refresh their caches from.
-  # For non-ACUWT courses, it falls back to the legacy reset.
   def reset_specific_articles(articles)
-    return reset_legacy(articles) unless @course.use_acuwt?
-
     article_ids = articles.map(&:id)
     acuwt = ArticleCourseUserWikiTimeslice.where(course: @course, article_id: article_ids)
     TimesliceCleaner.new(@course).reset_timeslices_for_update_from_acuwt(acuwt)
