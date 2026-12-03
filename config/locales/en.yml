@@ -2667,6 +2667,8 @@ en:
     advanced_search: "Advanced Search"
     clear: "Clear"
     program_date: "Program Date"
+    min: "Min"
+    max: "Max"
     from: "From"
     to: "To"
 

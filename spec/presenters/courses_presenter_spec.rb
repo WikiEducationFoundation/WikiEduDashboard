@@ -274,4 +274,41 @@ describe CoursesPresenter do
       end
     end
   end
+
+  describe '#article_search_terms' do
+    it 'returns an empty string when no article filters are set' do
+      presenter = described_class.new(current_user: nil)
+      expect(presenter.article_search_terms).to eq('')
+    end
+
+    it 'formats active text, school, and range filters' do
+      presenter = described_class.new(
+        current_user: nil,
+        article_title: 'Physics',
+        school: ['GLAM Bibliotecas da USP', ''],
+        char_added_from: '100',
+        char_added_to: '500',
+        view_count_from: '10'
+      )
+      expect(presenter.article_search_terms).to eq(
+        'title: Physics, school: GLAM Bibliotecas da USP, char_added: 100 - 500, views: 10 - '
+      )
+    end
+  end
+
+  describe '#article_sort_class' do
+    it 'defaults to descending on char_added when no sort column is set' do
+      presenter = described_class.new(current_user: nil)
+      expect(presenter.article_sort_class('char_added', 'desc')).to eq('desc')
+      expect(presenter.article_sort_class('title', 'asc')).to eq('')
+    end
+
+    it 'returns the downcased direction for the active sort column' do
+      presenter = described_class.new(
+        current_user: nil, sort_column: 'title', sort_direction: 'ASC'
+      )
+      expect(presenter.article_sort_class('title', 'asc')).to eq('asc')
+      expect(presenter.article_sort_class('char_added', 'desc')).to eq('')
+    end
+  end
 end
