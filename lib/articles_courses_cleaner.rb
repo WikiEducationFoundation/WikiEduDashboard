@@ -19,12 +19,12 @@ class ArticlesCoursesCleaner # rubocop:disable Metrics/ClassLength
     new(course).remove_articles_courses_for_user_ids(user_ids)
   end
 
-  def self.clean_articles_courses_prior_to_course_start(course)
-    new(course).remove_articles_courses_for_dates_prior_to_start_date
+  def self.clean_articles_courses_prior_to_course_start(course, article_ids)
+    new(course).remove_articles_courses_for_dates_prior_to_start_date(article_ids)
   end
 
-  def self.clean_articles_courses_after_course_end(course)
-    new(course).remove_articles_courses_for_dates_after_end_date
+  def self.clean_articles_courses_after_course_end(course, article_ids)
+    new(course).remove_articles_courses_for_dates_after_end_date(article_ids)
   end
 
   def self.reset_specific_articles(course, articles)
@@ -69,40 +69,26 @@ class ArticlesCoursesCleaner # rubocop:disable Metrics/ClassLength
     Rails.logger.info "Deleted #{to_delete.size} ArticlesCourses from #{@course.title}"
   end
 
-  def remove_articles_courses_for_dates_prior_to_start_date
-    # Articles to be deleted are those that were edited only before the current start date
-    article_ids_to_delete = article_ids_edited_beofre_start - article_ids_edited_after_start
-
-    delete_article_course(article_ids_to_delete)
-
-    # Delete article course timeslices for deleted articles
-    delete_in_batches(
-      ArticleCourseTimeslice.where(course: @course, article_id: article_ids_to_delete)
-    )
+  # Takes the ids of the articles whose ACUWT rows prior to the start date were just
+  # deleted (see TimesliceCleaner#delete_article_course_user_wiki_timeslices_prior_to_start_date).
+  def remove_articles_courses_for_dates_prior_to_start_date(article_ids)
+    remove_articles_courses_without_edits(article_ids)
 
     # Delete article course timeslices for dates prior to the course start date
-    prior_timeslices = ArticleCourseTimeslice.where(course: @course)
-                                             .where('end <= ?', @course.start)
-    touch_timeslices(prior_timeslices.distinct.pluck(:article_id))
-    delete_in_batches(prior_timeslices)
+    delete_in_batches(
+      ArticleCourseTimeslice.where(course: @course).where('end <= ?', @course.start)
+    )
   end
 
-  def remove_articles_courses_for_dates_after_end_date
-    # Articles to be deleted are those that were edited only after the current end date
-    article_ids_to_delete = article_ids_edited_after_end - article_ids_edited_before_end
-
-    delete_article_course(article_ids_to_delete)
-
-    # Delete article course timeslices for deleted articles
-    delete_in_batches(
-      ArticleCourseTimeslice.where(course: @course, article_id: article_ids_to_delete)
-    )
+  # Takes the ids of the articles whose ACUWT rows after the end date were just
+  # deleted (see TimesliceCleaner#delete_article_course_user_wiki_timeslices_after_end_date).
+  def remove_articles_courses_for_dates_after_end_date(article_ids)
+    remove_articles_courses_without_edits(article_ids)
 
     # Delete article course timeslices for dates after the course end date
-    after_timeslices = ArticleCourseTimeslice.where(course: @course)
-                                             .where('start > ?', @course.end)
-    touch_timeslices(after_timeslices.distinct.pluck(:article_id))
-    delete_in_batches(after_timeslices)
+    delete_in_batches(
+      ArticleCourseTimeslice.where(course: @course).where('start > ?', @course.end)
+    )
   end
 
   # Legacy reset (full re-fetch). It involves the following actions:
@@ -162,6 +148,27 @@ class ArticlesCoursesCleaner # rubocop:disable Metrics/ClassLength
   end
 
   private
+
+  # Articles to be deleted are those with no live revisions left in the course
+  # (rows for system or deleted revisions only have revision_count 0).
+  def remove_articles_courses_without_edits(article_ids)
+    article_ids.each_slice(DELETE_BATCH_SIZE) do |slice|
+      article_ids_to_delete = slice - article_ids_with_edits(slice)
+      delete_article_course(article_ids_to_delete)
+
+      # Delete article course timeslices for deleted articles
+      delete_in_batches(
+        ArticleCourseTimeslice.where(course: @course, article_id: article_ids_to_delete)
+      )
+    end
+  end
+
+  def article_ids_with_edits(article_ids)
+    ArticleCourseUserWikiTimeslice.where(course: @course, article_id: article_ids)
+                                  .where('revision_count > 0')
+                                  .distinct
+                                  .pluck(:article_id)
+  end
 
   # Returns article ids for every article edited before the current course start date
   def article_ids_edited_beofre_start
