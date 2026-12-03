@@ -76,12 +76,9 @@ class ArticlesCourses < ApplicationRecord
   # Reads the same table the caches are computed from, so that the articles selected
   # here and the stats written for them cannot disagree.
   def self.articles_with_updated_timeslices(course, last_update)
-    timeslices = if course.use_acuwt?
-                   ArticleCourseUserWikiTimeslice.where(course_id: course.id)
-                 else
-                   course.article_course_timeslices
-                 end
-    timeslices.where('updated_at >= ?', last_update).distinct.pluck(:article_id)
+    ArticleCourseUserWikiTimeslice.where(course_id: course.id)
+                                  .where('updated_at >= ?', last_update)
+                                  .distinct.pluck(:article_id)
   end
 
   def self.update_required_caches_from_timeslices(course)
