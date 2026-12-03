@@ -688,6 +688,8 @@ qqq:
     view: Label for the number of article views.
     descriptions: '{{identical|Description}}'
     labels: '{{identical|Label}}'
+    other: Heading for the group of other Wikidata edit counts (qualifiers, references,
+      redirects, reverts, restorations) in the Wikidata stats panel.
     form_qualifiers: Formaly used
   namespace:
     main: Long label for the Main namespace.

@@ -97,10 +97,8 @@ ignored:
     metrics.wiki_ed_help: Update status message.
     # Not used anywhere in the app (checked 2026-11-23)
     metrics.activity: Not used anywhere.
-    metrics.aliases: Not used; the Wikidata panel hardcodes "Aliases" (#7309).
     metrics.char: Not used anywhere.
     metrics.char_changed: Not used anywhere.
-    metrics.descriptions: Not used; the Wikidata panel hardcodes "Descriptions" (#7309).
     metrics.label: Not used anywhere.
     metrics.no_data: Not used anywhere.
     users.training_doc: Not used anywhere.

@@ -38,6 +38,9 @@ metrics:
       - i18n: metrics.removed
       - i18n: metrics.added
       - i18n: metrics.labels
+      - i18n: metrics.descriptions
+      - i18n: metrics.aliases
+      - i18n: metrics.other
       - i18n: metrics.qualifiers_added
       - i18n: metrics.references_added
       - i18n: metrics.redirects_created
