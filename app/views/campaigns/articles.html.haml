@@ -1,5 +1,4 @@
 - content_for :before_title, t('courses.campaign_articles', title: @campaign.title) + ' — '
-- sort_class = ->(backend_column, default_order) { @sort_column.blank? ? (backend_column == 'char_added' ? default_order : '') : (@sort_column == backend_column ? @sort_direction.downcase : '') }
 
 = hot_javascript_tag 'campaigns_articles'
 
@@ -23,6 +22,10 @@
             = t("metrics.references_count")
           %option{rel: 'desc', value: 'views', selected: @sort_column == 'views'}
             = t("metrics.view")
+          %option{rel: 'asc', value: 'lang_project', selected: @sort_column == 'lang_project'}
+            = t("articles.wiki")
+          %option{rel: 'asc', value: 'course_title', selected: @sort_column == 'course_title'}
+            = t("#{@presenter.course_string_prefix}.courses")
       = form_tag(articles_campaign_path(@campaign.slug), method: :get, class: 'course-filters campaign-articles-search-form') do
         = hidden_field_tag :sort, params[:sort]
         = hidden_field_tag :direction, params[:direction]
@@ -75,34 +78,34 @@
     %table.table.table--hoverable.table--sortable.table-responsive
       %thead
         %tr
-          %th.sort.sortable{class: sort_class.call('title', 'asc'), 'data-default-order' => 'asc', 'data-sort' => 'title', 'data-backend-column' => 'title'}
+          %th.sort.sortable{class: @presenter.article_sort_class('title', 'asc'), 'data-default-order' => 'asc', 'data-sort' => 'title', 'data-backend-column' => 'title'}
             = t('articles.title')
             %span.sortable-indicator
-          %th.sort.sortable{class: sort_class.call('char_added', 'desc'), 'data-default-order' => 'desc', 'data-sort' => 'char_added', 'data-backend-column' => 'char_added'}
+          %th.sort.sortable{class: @presenter.article_sort_class('char_added', 'desc'), 'data-default-order' => 'desc', 'data-sort' => 'char_added', 'data-backend-column' => 'char_added'}
             .tooltip-trigger
               = t('metrics.char_added')
               %span.sortable-indicator
               %span.tooltip-indicator
               .tooltip.dark
                 %p= t('articles.character_doc')
-          %th.sort.sortable{class: sort_class.call('references', 'desc'), 'data-default-order' => 'desc', 'data-sort' => 'references', 'data-backend-column' => 'references'}
+          %th.sort.sortable{class: @presenter.article_sort_class('references', 'desc'), 'data-default-order' => 'desc', 'data-sort' => 'references', 'data-backend-column' => 'references'}
             .tooltip-trigger
               = t('metrics.references_count')
               %span.sortable-indicator
               %span.tooltip-indicator
               .tooltip.dark
                 %p= t('metrics.references_doc')
-          %th.sort.sortable{class: sort_class.call('views', 'desc'), 'data-default-order' => 'desc', 'data-sort' => 'views', 'data-backend-column' => 'views'}
+          %th.sort.sortable{class: @presenter.article_sort_class('views', 'desc'), 'data-default-order' => 'desc', 'data-sort' => 'views', 'data-backend-column' => 'views'}
             .tooltip-trigger
               = t('metrics.view')
               %span.sortable-indicator
               %span.tooltip-indicator
               .tooltip.dark
                 %p= t('articles.view_doc')
-          %th.sort.sortable{'data-sort' => 'lang_project'}
+          %th.sort.sortable{class: @presenter.article_sort_class('lang_project', 'asc'), 'data-default-order' => 'asc', 'data-sort' => 'lang_project', 'data-backend-column' => 'lang_project'}
             = t('articles.wiki')
             %span.sortable-indicator
-          %th.sort.sortable{'data-sort' => 'course_title'}
+          %th.sort.sortable{class: @presenter.article_sort_class('course_title', 'asc'), 'data-default-order' => 'asc', 'data-sort' => 'course_title', 'data-backend-column' => 'course_title'}
             = t("#{@presenter.course_string_prefix}.courses")
             %span.sortable-indicator
 

@@ -44,4 +44,24 @@ describe 'campaign articles page', type: :feature, js: true do
     find('select.sorts').select('Title')
     expect(page).to have_current_path(/sort=title&direction=asc/)
   end
+
+  it 'lists deleted articles after live articles by default' do
+    deleted = create(:article, title: 'DeletedBigArticle', deleted: true)
+    create(:articles_course, course:, article: deleted, character_sum: 9999)
+    articles_course.update!(character_sum: 10)
+
+    visit "/campaigns/#{campaign.slug}/articles"
+    titles = all('tbody.list td.title').map(&:text)
+    expect(titles.first).to include('ExampleArticle')
+    expect(titles.last).to include('DeletedBigArticle')
+  end
+
+  it 'sorts server-side when clicking Wiki and Course headers' do
+    visit "/campaigns/#{campaign.slug}/articles"
+    find('th[data-backend-column="lang_project"]').click
+    expect(page).to have_current_path(/sort=lang_project&direction=asc/)
+
+    find('th[data-backend-column="course_title"]').click
+    expect(page).to have_current_path(/sort=course_title&direction=asc/)
+  end
 end

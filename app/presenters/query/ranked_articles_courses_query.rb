@@ -37,10 +37,12 @@ class Query::RankedArticlesCoursesQuery
              'ON ranked_articles.id = articles_courses.id')
       .select(:article_id, :course_id, :character_sum, :references_count,
               :first_revision, :average_views, :view_count, :updated_at)
-      .then { |q| @too_many ? q : q.joins(ARTICLES_JOIN).order(order_clause) }
+      .then { |q| @too_many ? q : apply_outer_sort_joins(q).order(order_clause) }
   end
 
   ARTICLES_JOIN = 'LEFT OUTER JOIN articles ON articles.id = articles_courses.article_id'
+  WIKIS_JOIN = 'LEFT OUTER JOIN wikis ON wikis.id = articles.wiki_id'
+  COURSES_JOIN = 'LEFT OUTER JOIN courses ON courses.id = articles_courses.course_id'
 
   def total_count
     base_subquery.count
@@ -56,6 +58,8 @@ class Query::RankedArticlesCoursesQuery
   VIEWS_SQL = 'COALESCE(DATEDIFF(UTC_DATE(), articles_courses.first_revision) * ' \
               'COALESCE(articles_courses.average_views, articles.average_views), ' \
               'articles_courses.view_count)'
+  WIKI_SQL = "CONCAT(COALESCE(wikis.language, ''), '.', COALESCE(wikis.project, ''))"
+  COURSE_SQL = "REPLACE(courses.slug, '_', ' ')"
   # Sort parameter => SQL to order by. The keys are the names the controller accepts.
   SORT_COLUMNS = {
     'title' => 'articles.title',
@@ -64,8 +68,11 @@ class Query::RankedArticlesCoursesQuery
     'character_sum' => 'articles_courses.character_sum',
     'char_added' => 'articles_courses.character_sum',
     'references_count' => 'articles_courses.references_count',
-    'references' => 'articles_courses.references_count'
+    'references' => 'articles_courses.references_count',
+    'lang_project' => WIKI_SQL,
+    'course_title' => COURSE_SQL
   }.freeze
+  CHAR_SORT_COLUMNS = %w[character_sum char_added].freeze
   DIRECTIONS = %w[ASC DESC].freeze
   DEFAULT_ORDER = 'articles.deleted ASC, articles_courses.character_sum DESC'
 
@@ -74,7 +81,7 @@ class Query::RankedArticlesCoursesQuery
   # Rails eager-load it and select every articles column into the subquery.
   def subquery
     base_subquery
-      .then { |q| @too_many ? q : q.order(order_clause) }
+      .then { |q| @too_many ? q : apply_subquery_sort_joins(q).order(order_clause) }
       .limit(@per_page)
       .offset(@offset)
   end
@@ -89,11 +96,30 @@ class Query::RankedArticlesCoursesQuery
     q.select(:id)
   end
 
+  def apply_subquery_sort_joins(query)
+    case @sort_column
+    when 'lang_project' then query.joins(WIKIS_JOIN)
+    when 'course_title' then query.joins(:course)
+    else query
+    end
+  end
+
+  def apply_outer_sort_joins(query)
+    q = query.joins(ARTICLES_JOIN)
+    q = q.joins(WIKIS_JOIN) if @sort_column == 'lang_project'
+    q = q.joins(COURSES_JOIN) if @sort_column == 'course_title'
+    q
+  end
+
   def order_clause
     column = SORT_COLUMNS[@sort_column]
     direction = DIRECTIONS.find { |d| d.casecmp?(@sort_direction.to_s) }
     return DEFAULT_ORDER unless column && direction
-    Arel.sql(column).public_send(direction.downcase)
+
+    primary = Arel.sql(column).public_send(direction.downcase)
+    return [Arel.sql('articles.deleted ASC'), primary] if CHAR_SORT_COLUMNS.include?(@sort_column)
+
+    primary
   end
 
   def apply_text_filters(query)

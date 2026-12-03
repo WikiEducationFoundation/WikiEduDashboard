@@ -152,6 +152,16 @@ class CoursesPresenter
     end
   end
 
+  def article_sort_class(column, default_order = 'desc')
+    if @sort_column.blank?
+      column == 'char_added' ? default_order : ''
+    elsif @sort_column == column
+      @sort_direction.to_s.downcase
+    else
+      ''
+    end
+  end
+
   # Create paginated collection for articles_courses data
   def paginated_articles_courses
     total = listed_count(

@@ -295,4 +295,20 @@ describe CoursesPresenter do
       )
     end
   end
+
+  describe '#article_sort_class' do
+    it 'defaults to descending on char_added when no sort column is set' do
+      presenter = described_class.new(current_user: nil)
+      expect(presenter.article_sort_class('char_added', 'desc')).to eq('desc')
+      expect(presenter.article_sort_class('title', 'asc')).to eq('')
+    end
+
+    it 'returns the downcased direction for the active sort column' do
+      presenter = described_class.new(
+        current_user: nil, sort_column: 'title', sort_direction: 'ASC'
+      )
+      expect(presenter.article_sort_class('title', 'asc')).to eq('asc')
+      expect(presenter.article_sort_class('char_added', 'desc')).to eq('')
+    end
+  end
 end

@@ -22,6 +22,66 @@ describe Query::RankedArticlesCoursesQuery do
     expect(query.scope.map(&:article_id)).to eq([kept.id, deleted.id])
   end
 
+  context 'sorted by char_added (default campaign articles sort)' do
+    let(:sort_column) { 'char_added' }
+    let(:sort_direction) { 'DESC' }
+
+    it 'still ranks live articles ahead of deleted ones' do
+      expect(query.scope.map(&:article_id)).to eq([kept.id, deleted.id])
+    end
+  end
+
+  context 'sorted by wiki (lang_project)' do
+    let(:sort_column) { 'lang_project' }
+    let(:sort_direction) { 'asc' }
+    let(:fr_wiki) { Wiki.get_or_create(language: 'fr', project: 'wikipedia') }
+    let(:de_wiki) { Wiki.get_or_create(language: 'de', project: 'wikipedia') }
+    let(:fr_article) { create(:article, title: 'FrArticle', wiki: fr_wiki) }
+    let(:de_article) { create(:article, title: 'DeArticle', wiki: de_wiki) }
+
+    before do
+      create(:articles_course, course:, article: fr_article, tracked: true)
+      create(:articles_course, course:, article: de_article, tracked: true)
+    end
+
+    it 'ranks by wiki language and project' do
+      ids = query.scope.map(&:article_id)
+      expect(ids.index(de_article.id)).to be < ids.index(fr_article.id)
+    end
+  end
+
+  context 'sorted by course (course_title)' do
+    let(:sort_column) { 'course_title' }
+    let(:sort_direction) { 'asc' }
+    let(:alpha_course) { create(:course, slug: 'Alpha/Course_(2025)', school: 'Alpha') }
+    let(:zeta_course) { create(:course, slug: 'Zeta/Course_(2025)', school: 'Zeta') }
+    let(:alpha_article) { create(:article, title: 'AlphaArticle') }
+    let(:zeta_article) { create(:article, title: 'ZetaArticle') }
+
+    before do
+      create(:articles_course, course: zeta_course, article: zeta_article, tracked: true)
+      create(:articles_course, course: alpha_course, article: alpha_article, tracked: true)
+    end
+
+    it 'ranks by course slug' do
+      result = described_class.new(
+        courses: Course.where(id: [alpha_course.id, zeta_course.id]),
+        per_page: 25, offset: 0, too_many: false,
+        sort_column:, sort_direction:
+      )
+      expect(result.scope.map(&:article_id)).to eq([alpha_article.id, zeta_article.id])
+    end
+
+    it 'works alongside a school filter without duplicate table joins' do
+      result = described_class.new(
+        courses: Course.where(id: [alpha_course.id, zeta_course.id]),
+        per_page: 25, offset: 0, too_many: false,
+        school: ['Alpha'], sort_column:, sort_direction:
+      )
+      expect(result.scope.map(&:article_id)).to eq([alpha_article.id])
+    end
+  end
+
   context 'sorted by title' do
     let(:sort_column) { 'title' }
     let(:sort_direction) { 'asc' }
