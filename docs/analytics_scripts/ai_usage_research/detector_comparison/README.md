@@ -312,6 +312,12 @@ python exemplars/generate_short_edits.py --units ~/detector_short_texts/student_
 Qwen gets the same prompt as the other models, including "use the web", which it can't; its
 rows are marked `tools: none` instead of `web`, so the analysis can report it apart.
 
+Fable 5.2 came out while the Fable pairs were under way. On 2026-12-03, with 106 Fable 5.1
+replies done, the 49 Fable pairs without a reply went to `claude-fable-5-2` (`--replace
+claude-fable-5-1 --with claude-fable-5-2`). The 5.1 replies stay. The sample isn't sized to
+measure each model on its own; what matters is whether a new frontier model is much harder to
+detect, and each row's `model` lets the analysis show 5.2 apart from 5.1.
+
 Prompts go to the Claude and Codex CLIs on stdin, since a whole article can be longer than the
 128 KiB Linux allows for one command-line argument. `--assemble` cleans each reply and applies
 it to the parent revision's wikitext: an addition goes in where the student's edit went (after

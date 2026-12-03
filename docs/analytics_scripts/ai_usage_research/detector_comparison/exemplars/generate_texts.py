@@ -130,6 +130,8 @@ MODELS = {
                                    thinking='high'),
     'claude-sonnet-5-5': dict(vendor='anthropic', tier='free', era='current', runner='claude'),
     'claude-fable-5-1': dict(vendor='anthropic', tier='frontier', era='current', runner='claude'),
+    # The short-edit pairs that Fable 5.1 hadn't reached when Fable 5.2 came out (2026-12-03).
+    'claude-fable-5-2': dict(vendor='anthropic', tier='frontier', era='current', runner='claude'),
     # Wikimedia's public Lift Wing endpoint (open weights, no web access), for the short-edit pairs
     # first scheduled for the Gemini API models once their prepaid credits ran out (2026-12-02).
     'llm-qwen36-27b': dict(vendor='alibaba', tier='open', era='current', runner='wikimedia', web=False,

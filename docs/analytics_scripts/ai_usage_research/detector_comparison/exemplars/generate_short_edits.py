@@ -49,8 +49,10 @@ Usage:
 import argparse
 import datetime
 import json
+import os
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 from collections import defaultdict
@@ -59,8 +61,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # runs under python -I too
 import generate_texts as gt  # noqa: E402
 
-# The models in the comparison's current-model averages, through the same runners as the core set.
-MODELS = ['claude-sonnet-5-5', 'claude-fable-5-1', 'gpt-5.6-luna', 'gpt-6-astra', 'gemini-3.6-flash',
+# The models in the comparison's current-model averages, through the same runners as the core set. New
+# units go to Fable 5.2; Fable 5.1 keeps the replies it wrote before 5.2 came out (2026-12-03).
+MODELS = ['claude-sonnet-5-5', 'claude-fable-5-2', 'gpt-5.6-luna', 'gpt-6-astra', 'gemini-3.6-flash',
           'gemini-3.1-pro-preview']
 CONDITIONS = {'addition': 'short_addition', 'edit': 'short_edit'}
 MAX_ATTEMPTS = 2
@@ -72,10 +75,11 @@ SHINGLE = 8
 REPLY_TOKENS = 4_096
 CHARS_PER_TOKEN = 3.3
 # A failed call whose error says the account is out of money or quota: Claude Code's spend and
-# 5-hour limits (seen 2026-12-01), Codex's usage limit, and the Gemini API's 429 once
+# 5-hour limits (seen 2026-12-01), Codex's usage limit and "Your workspace is out of credits" (seen
+# 2026-12-02), and the Gemini API's 402 (prepaid credits depleted) or 429 once
 # generate_texts.gemini_request has run out of retries.
-USAGE_LIMIT = re.compile(r'spend limit|usage limit|hit your \S+( \S+)? limit|(?m:^429:)|RESOURCE_EXHAUSTED|quota',
-                         re.IGNORECASE)
+USAGE_LIMIT = re.compile(r'spend limit|usage limit|hit your \S+( \S+)? limit|out of credits|(?m:^429:)|'
+                         r'RESOURCE_EXHAUSTED|quota', re.IGNORECASE)
 
 # Research instrument: drafted by Claude Code and approved by Sage on 2026-12-01. Keep the wording
 # fixed once a run has started. Filled by plain replacement.
@@ -214,14 +218,28 @@ def passage_problem(unit, wikitext):
     return None
 
 
+def read_attempts(attempts_path, tries=10):
+    """attempts.json, read again after a moment if it's caught half-written by a run started before
+    count_call renamed its writes into place (2026-12-03)."""
+    for _ in range(tries - 1):
+        try:
+            return json.loads(attempts_path.read_text()) if attempts_path.exists() else {}
+        except json.JSONDecodeError:
+            time.sleep(0.5)
+    return json.loads(attempts_path.read_text())
+
+
 def count_call(attempts_path, key, change=0):
     """The pair's model calls so far, after adding change. attempts.json is read afresh each time, so two
     runs on different models (2026-12-02: Claude and GPT in one, Wikimedia's Qwen in another) don't
-    overwrite each other's counts."""
-    attempts = json.loads(attempts_path.read_text()) if attempts_path.exists() else {}
+    overwrite each other's counts. The new file is written beside it and renamed into place, so the other
+    run never reads it half-written."""
+    attempts = read_attempts(attempts_path)
     if change:
         attempts[key] = attempts.get(key, 0) + change
-        attempts_path.write_text(json.dumps(attempts, indent=1))
+        partial = attempts_path.with_name(f'{attempts_path.name}.{os.getpid()}')
+        partial.write_text(json.dumps(attempts, indent=1))
+        os.replace(partial, attempts_path)
     return attempts.get(key, 0)
 
 
@@ -416,8 +434,9 @@ def assemble(store, units, out):
                                                      'raw_output', 'models_used', 'tools', 'web_searches',
                                                      'web_fetches', 'tool_version', 'generated_at', 'attempt')}
             # The prompt after the article, which the parent revision id recovers: whole articles
-            # don't fit a unit's metadata.
-            row['prompt_task'] = record['prompt'].split(wikitext.strip(), 1)[-1].strip()
+            # don't fit a unit's metadata. A blanked parent (926516535) leaves only the header before it.
+            article = wikitext.strip() or '\n\n'
+            row['prompt_task'] = record['prompt'].split(article, 1)[-1].strip()
             row['copied_fraction'] = copied_fraction(text, unit, wikitext)
             file.write(json.dumps({**row, 'reply_wikitext': text, 'proposed_wikitext': proposed,
                                    'partner_text': unit['plain_text']},
