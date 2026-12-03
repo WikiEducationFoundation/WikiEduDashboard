@@ -28,8 +28,7 @@ class ArticleStatusManager
   def self.update_article_status_for_course(course)
     course.wikis.each do |wiki|
       # Retrieve articles based on timeslices to also include current untracked articles.
-      # For ACUWT courses this reads ACUWT rows (which exist for tracked and untracked
-      # articles alike); for legacy courses it falls back to the ACT-based query.
+      # ACUWT rows exist for tracked and untracked articles alike.
       update_status_in_batches(course, wiki, course.articles_from_timeslices(wiki.id))
       # Assigned articles may have no timeslices, for example a page created
       # by an instructor and then deleted, or an existing article no student

@@ -15,7 +15,9 @@ describe ArticleStatusManager do
   # because ArticleStatusManager updates articles updated more than 1 day ago
   # For update_status, it is not required, because it does not implement that logic
 
-  let(:course) { create(:course, start: 1.year.ago, end: 1.year.from_now) }
+  let(:course) do
+    create(:course, start: 1.year.ago, end: 1.year.from_now, flags: { use_acuwt: true })
+  end
   let(:user) { create(:user) }
   let(:wiki) { course.home_wiki }
   let!(:courses_user) { create(:courses_user, course:, user:) }
@@ -32,7 +34,7 @@ describe ArticleStatusManager do
         create(:articles_course, course:, article_id: 1)
         create(:course_wiki_timeslice, course:, wiki:, start: 2.days.ago.beginning_of_day,
                end: 1.day.ago.beginning_of_day)
-        create(:article_course_timeslice, course:, article_id: 1,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 1,
                start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
 
         described_class.update_article_status_for_course(course)
@@ -53,7 +55,7 @@ describe ArticleStatusManager do
                          updated_at: 2.days.ago)
         assignment = create(:assignment, article_title: 'Noarticle', article:, course:)
         expect(assignment.article_id).to eq(article.id)
-        create(:article_course_timeslice, course:, article_id: 1,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 1,
                start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
         described_class.update_article_status_for_course(course)
         expect(Article.find(1).deleted).to be true
@@ -109,7 +111,7 @@ describe ArticleStatusManager do
         article = create(:article, id: 848, mw_page_id: 848, title: 'Audi', namespace: 0,
                          updated_at: 2.days.ago)
         create(:assignment, article_title: 'Audi', article:, course:)
-        create(:article_course_timeslice, course:, article_id: 848,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 848,
                start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
         allow(described_class).to receive(:new).and_call_original
 
@@ -129,7 +131,7 @@ describe ArticleStatusManager do
                wiki_id: wiki.id,
                updated_at: 2.days.ago)
         create(:articles_course, course:, article_id: 100)
-        create(:article_course_timeslice, course:, article_id: 100,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 100,
                start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
 
         # es.wikipedia - article 1 does not exist
@@ -142,7 +144,7 @@ describe ArticleStatusManager do
                wiki_id: 2,
                updated_at: 2.days.ago)
         create(:articles_course, course:, article_id: 1)
-        create(:article_course_timeslice, course:, article_id: 1,
+        create(:article_course_user_wiki_timeslice, course:, wiki_id: 2, user:, article_id: 1,
                start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
 
         described_class.update_article_status_for_course(course)
@@ -161,7 +163,7 @@ describe ArticleStatusManager do
                namespace: 0,
                updated_at: 2.days.ago)
         create(:articles_course, course:, article_id: 100)
-        create(:article_course_timeslice, course:, article_id: 100,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 100,
                start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
         create(:course_wiki_timeslice, course:, wiki:, start: 2.days.ago.beginning_of_day,
               end: 1.day.ago.beginning_of_day)
@@ -171,7 +173,7 @@ describe ArticleStatusManager do
                title: 'Audi',
                namespace: 0)
         create(:articles_course, course:, article_id: 848)
-        create(:article_course_timeslice, course:, article_id: 848,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 848,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
         create(:course_wiki_timeslice, course:, wiki:, start: 3.days.ago.beginning_of_day,
               end: 2.days.ago.beginning_of_day)
@@ -194,14 +196,14 @@ describe ArticleStatusManager do
                          namespace: 0,
                          updated_at: 2.days.ago)
         assignment = create(:assignment, article_title: 'Noarticle', article:, course:)
-        create(:article_course_timeslice, course:, article_id: 100,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 100,
                start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
         create(:article,
                id: 848,
                mw_page_id: 848,
                title: 'Audi',
                namespace: 0)
-        create(:article_course_timeslice, course:, article_id: 848,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 848,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
 
         expect(assignment.article_id).to eq(article.id)
@@ -218,7 +220,7 @@ describe ArticleStatusManager do
                title: 'Audi_Cars', # 'Audi' is the actual title
                namespace: 2,
                updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 848,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 848,
                start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
 
         described_class.update_article_status_for_course(course)
@@ -235,7 +237,7 @@ describe ArticleStatusManager do
                title: 'Audi_Cars', # 'Audi' is the actual title
                namespace: 2,
                updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 848,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 848,
                start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
         allow(Sentry).to receive(:capture_message)
 
@@ -261,10 +263,10 @@ describe ArticleStatusManager do
              deleted: true,
              updated_at: 2.days.ago)
       create(:articles_course, course:, article_id: 53001516)
-      create(:article_course_timeslice, course:, article_id: 53001516,
+      create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 53001516,
              start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
       create(:articles_course, course:, article_id: 53058287)
-      create(:article_course_timeslice, course:, article_id: 53058287,
+      create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 53058287,
              start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
       # Create course wiki timeslices
       TimesliceManager.new(course).create_timeslices_for_new_course_wiki_records([course.home_wiki])
@@ -273,7 +275,7 @@ describe ArticleStatusManager do
         described_class.update_article_status_for_course(course)
       end
       expect(course.articles_courses.count).to eq(1)
-      expect(course.article_course_timeslices.count).to eq(1)
+      expect(ArticleCourseUserWikiTimeslice.where(course:).count).to eq(1)
       timeslice = course.course_wiki_timeslices.find_by(start: 3.days.ago.beginning_of_day)
       expect(timeslice.needs_update).to eq(true)
     end
@@ -285,7 +287,7 @@ describe ArticleStatusManager do
              title: 'Port_of_Spain_Gazette',
              deleted: true,
              updated_at: 2.days.ago)
-      create(:article_course_timeslice, course:, article_id: 53058287,
+      create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 53058287,
              start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
       # Create course wiki timeslices
       TimesliceManager.new(course).create_timeslices_for_new_course_wiki_records([course.home_wiki])
@@ -333,7 +335,7 @@ describe ArticleStatusManager do
                title: 'Yōji Sakate',
                namespace: 0,
                updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 46745170,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 46745170,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
 
         create(:article,
@@ -343,7 +345,7 @@ describe ArticleStatusManager do
                title: 'Yōji_Sakate',
                namespace: 0,
                updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 46364485,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 46364485,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
 
         described_class.update_article_status_for_course(course)
@@ -359,7 +361,7 @@ describe ArticleStatusManager do
                           deleted: true,
                           namespace: 1,
                           updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 3914927,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 3914927,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
         article2 = create(:article,
                           id: 46394760,
@@ -368,7 +370,7 @@ describe ArticleStatusManager do
                           deleted: false,
                           namespace: 1,
                           updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 46394760,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 46394760,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
 
         described_class.update_article_status_for_course(course)
@@ -385,7 +387,7 @@ describe ArticleStatusManager do
                title: 'Audi',
                namespace: 0,
                updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 848,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 848,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
         create(:article,
                id: 1,
@@ -393,7 +395,7 @@ describe ArticleStatusManager do
                title: 'Noarticle',
                namespace: 0,
                updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 1,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 1,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
 
         allow_any_instance_of(Replica).to receive(:get_existing_articles_by_id).and_return(nil)
@@ -411,7 +413,7 @@ describe ArticleStatusManager do
                title: 'Audi',
                namespace: 0,
                updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 848,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 848,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
         create(:article,
                id: 1,
@@ -419,7 +421,7 @@ describe ArticleStatusManager do
                title: 'Noarticle',
                namespace: 0,
                updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 1,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 1,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
 
         allow_any_instance_of(Replica).to receive(:post_existing_articles_by_title).and_return(nil)
@@ -438,7 +440,7 @@ describe ArticleStatusManager do
                namespace: 0,
                deleted: true,
                updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 50661367,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 50661367,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
         # Create course wiki timeslices
         TimesliceManager.new(course).create_timeslices_for_new_course_wiki_records(
@@ -459,7 +461,7 @@ describe ArticleStatusManager do
                title: 'Antiochis_of_Tlos',
                namespace: 0,
                updated_at: 2.days.ago)
-        create(:article_course_timeslice, course:, article_id: 50661367,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 50661367,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
         described_class.update_article_status_for_course(course)
         expect(Article.find(50661367).updated_at > 30.seconds.ago).to eq(true)
@@ -474,40 +476,10 @@ describe ArticleStatusManager do
                title: 'Antiochis_of_Tlos',
                namespace: 0,
                updated_at: 12.hours.ago)
-        create(:article_course_timeslice, course:, article_id: 50661367,
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:, article_id: 50661367,
                start: 3.days.ago.beginning_of_day, end: 2.days.ago.beginning_of_day)
         described_class.update_article_status_for_course(course)
         expect(Article.find(50661367).updated_at <= 12.hours.ago).to eq(true)
-      end
-    end
-
-    context 'when the course uses ACUWT' do
-      before { course.add_flag(key: :use_acuwt) }
-
-      it 'marks deleted an article surfaced only by its ACUWT rows (no ACT rows)' do
-        VCR.use_cassette 'article_status_manager/main' do
-          create(:article, id: 1, mw_page_id: 1, title: 'Noarticle', namespace: 0,
-                 updated_at: 2.days.ago)
-          create(:article_course_user_wiki_timeslice, course:, wiki:, article_id: 1, user:,
-                 start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
-
-          described_class.update_article_status_for_course(course)
-          expect(Article.find(1).deleted).to be true
-        end
-      end
-    end
-
-    context 'when the course does not use ACUWT' do
-      it 'ignores an article that has only ACUWT rows (no ACT rows)' do
-        VCR.use_cassette 'article_status_manager/main' do
-          create(:article, id: 1, mw_page_id: 1, title: 'Noarticle', namespace: 0,
-                 updated_at: 2.days.ago)
-          create(:article_course_user_wiki_timeslice, course:, wiki:, article_id: 1, user:,
-                 start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
-
-          described_class.update_article_status_for_course(course)
-          expect(Article.find(1).deleted).to be false
-        end
       end
     end
   end
@@ -543,8 +515,9 @@ describe ArticleStatusManager do
         create(:course_wiki_timeslice, course:, wiki:, start: 2.days.ago.beginning_of_day,
               end: 1.day.ago.beginning_of_day)
         expect(course.course_wiki_timeslices.first.needs_update).to eq(false)
-        create(:article_course_timeslice, course:, article_id: deleted_article.id,
-              start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
+        create(:article_course_user_wiki_timeslice, course:, wiki:, user:,
+               article_id: deleted_article.id,
+               start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
         VCR.use_cassette 'article_status_manager/duplicate_mw_page_ids' do
           described_class.new(course).update_status([deleted_article])
         end
