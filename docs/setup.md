@@ -10,6 +10,7 @@
 - [Importing data and using the development environment](#importing-data-and-using-the-development-environment)
   - [Set up OAuth integration (optional — skip unless you are working on WikiEdits features)](#set-up-oauth-integration-optional--skip-unless-you-are-working-on-wikiedits-features)
   - [Populate example data](#populate-example-data)
+  - [Working with a copy of production data](#working-with-a-copy-of-production-data)
   - [Develop](#develop)
   - [Design](#design)
   - [Hot Module Replacement](#hot-module-replacement)
@@ -210,6 +211,27 @@ with a few example events with editing activity.
   - Start Sidekiq in a separate terminal:
     - $ `bundle exec sidekiq`
   - Alternatively, run updates manually via the rails console.
+
+## Working with a copy of production data
+
+Wiki Education staff sometimes load a production database dump for local work.
+A dump holds personal data that isn't public — email addresses, real names,
+support-ticket messages, feedback, account credentials — so scrub it
+immediately after loading, and before running anything else against it,
+including an AI coding agent:
+
+1. Keep the dump outside the repository, and delete it once it is loaded.
+2. Load it into your development database. A production dump names its own
+   database; strip the `CREATE DATABASE` and `USE` lines first, e.g.
+   `sed -e '/^CREATE DATABASE /d' -e '/^USE \`dashboard\`;/d'`.
+3. $ `bin/rails db:environment:set RAILS_ENV=development`
+4. $ `bin/rails dev:scrub_personal_data`
+
+The scrub reports only how many rows it changed. What it overwrites, and what it
+deliberately keeps (usernames, survey responses, user profiles, private courses,
+passcodes), is listed in `config/personal_data_columns.yml`. When a migration
+adds a text column, `spec/lib/scrub_personal_data_spec.rb` fails until the
+column is added to one of those lists.
 
 ## Develop
 1. **Start Redis** (if not already running as daemon)

@@ -257,6 +257,10 @@ repo. Don't leave untracked files for a later session to puzzle over.
   production dumps, and anything else holding users' emails, real names, or
   student writing that isn't public on a wiki, go outside the repo (for
   example `~/<project>/`). Console scripts write to `~` by default.
+- **Never load or read a raw production dump.** A development database loaded
+  from one must be scrubbed with `bin/rails dev:scrub_personal_data` before an
+  agent works against it (`docs/setup.md`). If you don't know whether the
+  development database has been scrubbed, ask the user before querying it.
 - **Ignore rules that protect data** go in the committed `.gitignore`, or in
   `.git/info/exclude` if they only matter on this machine. Never leave one as
   an uncommitted edit: workflows that switch branches stash uncommitted
