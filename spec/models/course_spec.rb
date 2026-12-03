@@ -620,10 +620,13 @@ describe Course, type: :model do
 
     describe '#set_needs_update_for_timeslice' do
       let(:enwiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
+      # A date change moves the end to another day: set_default_times runs first and
+      # would round a same-day change back to the original end of day.
+      let(:new_end) { course.end + 1.day }
       let(:timeslice) do
         create(:course_wiki_timeslice, course:, wiki: enwiki,
-                                       start: course.end.beginning_of_day,
-                                       end: course.end.beginning_of_day + 1.day)
+                                       start: new_end.beginning_of_day,
+                                       end: new_end.beginning_of_day + 1.day)
       end
 
       before do
@@ -633,7 +636,7 @@ describe Course, type: :model do
 
       context 'when the course does not use ACUWT' do
         it 'moves the course to ACUWT with a full update on a date change' do
-          course.update(end: course.end + 1.day)
+          course.update(end: new_end)
           expect(course.reload.use_acuwt?).to eq(true)
           expect(course.needs_update).to eq(true)
           expect(timeslice.reload.needs_update).to eq(false)
@@ -644,7 +647,7 @@ describe Course, type: :model do
         before { course.update(flags: { use_acuwt: true }) }
 
         it 'flags the timeslice of the changed date' do
-          course.update(end: course.end - 1.hour)
+          course.update(end: new_end)
           expect(timeslice.reload.needs_update).to eq(true)
           expect(course.reload.needs_update).to eq(false)
         end
