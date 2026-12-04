@@ -2706,8 +2706,9 @@ en:
     not_applicable: "—"
 
   process_health:
-    title: "Process health"
-    summary: "Unhealthy Processes"
+    title: "System health"
+    summary: "System health"
+    needs_attention: "Needs attention"
     process: "Process"
     status: "Status"
     failing_since: "Failing since"

@@ -10,10 +10,12 @@
       Open Tickets:
       = TicketDispenser::Ticket.where(status: TicketDispenser::Ticket::Statuses::OPEN).count
 
+  - healthy = @process_health.problem_count.zero?
   %h1
-    %a{href: '/admin/health'}
-      #{t('process_health.summary')}:
-      = @process_health.problem_count
+    %a.system-health{href: '/admin/health', class: healthy ? 'system-health--ok' : 'system-health--problem'}
+      %span.system-health__indicator{'aria-hidden': 'true'}= healthy ? '✓' : '!'
+      = t('process_health.summary')
+      %span.sr-only= healthy ? t('process_health.statuses.ok') : t('process_health.needs_attention')
 
   .admin-links-grid
     .admin-links-column

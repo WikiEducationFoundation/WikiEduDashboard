@@ -21,11 +21,21 @@ describe 'Process health page', type: :request do
     expect(row).to have_text('Faraday::TimeoutError: slow')
   end
 
-  it 'counts the problems on the admin page' do
+  it 'shows a problem indicator on the admin page when something is wrong' do
     login_as admin
     get '/admin'
     link = Capybara.string(response.body).find_link(href: '/admin/health')
-    expect(link.text.squish).to end_with(': 1')
+    expect(link[:class]).to include('system-health--problem')
+    expect(link).to have_text('Needs attention')
+  end
+
+  it 'shows a healthy indicator on the admin page when nothing is wrong' do
+    ProcessHealthCheck.destroy_all
+    login_as admin
+    get '/admin'
+    link = Capybara.string(response.body).find_link(href: '/admin/health')
+    expect(link[:class]).to include('system-health--ok')
+    expect(link).to have_text('System health')
   end
 
   it 'is not available to other users' do
