@@ -1,53 +1,29 @@
 %link{rel: 'stylesheet', href:'/mailer.css'}
+%h1.headline= alert_type_name(@type)
 %p.paragraph
   Please investigate:
   %a.link{ href: @alert.url }= @alert.main_subject
 
-- if @alert.course
-  %p.paragraph
-    %a.link{href: @alert.course_url} Course page
-
-- if @alert.user_contributions_url
-  %p.paragraph
-    %a.link{href: @alert.user_contributions_url}= "#{@alert.user.username} contributions"
+= render 'alert_mailer/links', alert: @alert
 
 - if @message
-  %p.paragraph.preserve-whitespace
-    = "Message from #{@alert.user.username}:"
-    = @message
+  - author = @alert.user
+  %h2.headline.minor= author ? "Message from #{author.username}" : 'Message'
+  %p.paragraph.preserve-whitespace= @message
+  - if author
+    %ul.paragraph
+      %li= "User email: #{author.email}"
+      - if author.real_name.present?
+        %li= "User real name: #{author.real_name}"
 
-  %p.paragraph
-    User email:
-    = @alert.user.email
-
-  %p.paragraph
-    User real name:
-    = @alert.user.real_name
-
-- if @alert.article
-  %p.paragraph
-    Article:
-    %a.link{href: @alert.article.url}= @alert.article.title
-
-- if @alert.revision_id
-  %p.paragraph
-    %a.link{href: @alert.revision_url} diff
-
-- if @details.present?
-  %p.paragraph.preserve-whitespace
-    Alert details:
-    = @details
-
-- if @details[:ai_edit_alert_ids]
-  %p.paragraph.preserve-whitespace
-    AI Edit Alerts:
-    - @details[:ai_edit_alert_ids].each do |id|
-      %a.link{href: "https://#{ENV['dashboard_url']}/alerts_list/#{id}"}= id
+- if @type_partial
+  = render @type_partial, alert: @alert, details: @details
+- elsif @details.present?
+  %h2.headline.minor Details
+  = render 'alert_mailer/detail_list', details: @details
 
 - if @recipient.admin? && @resolvable
-  %table.row
-    %tbody
-      %tr
-        %p.paragraph
-          = @alert.resolve_explanation
-          = link_to('Resolve.', resolve_alert_url(@alert.id), method: :put, class: 'link')
+  %h2.headline.minor Resolve
+  %p.paragraph
+    = @alert.resolve_explanation
+    = link_to('Resolve this alert', resolve_alert_url(@alert.id), class: 'link')

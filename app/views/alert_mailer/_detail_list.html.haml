@@ -1,0 +1,17 @@
+-# Renders an alert's details hash as a list of 'Label: value' items.
+-# Nested hashes become nested lists; ids of other alerts become links.
+%ul.paragraph
+  - details.each do |key, value|
+    - next unless alert_detail_present?(value)
+    %li
+      = "#{alert_detail_label(key)}:"
+      - if value.is_a?(Hash)
+        = render 'alert_mailer/detail_list', details: value
+      - elsif alert_id_key?(key)
+        = safe_join(Array(value).map { |id| link_to("alert #{id}", alert_page_url(id), class: 'link') }, ', ')
+      - elsif value.is_a?(Array)
+        = value.join(', ')
+      - elsif value.to_s.include?("\n")
+        %span.preserve-whitespace= value
+      - else
+        = value

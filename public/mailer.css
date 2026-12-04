@@ -38,7 +38,7 @@ li.numbered-item {
 }
 
 .preserve-whitespace {
-  white-space: pre;
+  white-space: pre-wrap;
 }
 
 .link-cell {
@@ -182,4 +182,9 @@ a.training {
 
 .main-content{
   margin: 20px 0;
+}
+
+.headline.minor {
+  font-size: 24px;
+  margin: 24px 0 8px;
 }

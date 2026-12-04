@@ -1,0 +1,19 @@
+%h2.headline.minor Details
+= render 'alert_mailer/detail_list', details: details.slice(:high_priority_alert_count)
+
+- tally = details[:recent_alert_tally_by_type]
+- if tally.present?
+  %h2.headline.minor= alert_detail_label(:recent_alert_tally_by_type)
+  %ul.paragraph
+    - tally.sort_by { |_page_type, count| -count }.each do |page_type, count|
+      %li= "#{alert_detail_label(page_type)}: #{count}"
+
+- priority_alerts = alert.priority_alerts
+- if priority_alerts.any?
+  %h2.headline.minor= alert_detail_label(:recent_priority_alerts)
+  %ul.paragraph
+    - priority_alerts.each do |ai_alert|
+      %li
+        = "#{ai_alert.user&.username}:"
+        %a.link{href: alert_page_url(ai_alert.id)}= ai_alert.article_title || ai_alert.article&.title
+        = "(#{alert_detail_label(ai_alert.page_type)})"
