@@ -16,8 +16,24 @@ describe DetectorComparisonController, type: :request do
     it 'serves the page introduction and the size of each published dataset for the index' do
       get '/detector_comparison.json'
       expect(response.parsed_body['intro']).to include('preamble_html', 'views')
-      expect(response.parsed_body['counts']).to eq('topics' => 4, 'known_human' => 1)
+      expect(response.parsed_body['counts'])
+        .to eq('topics' => 4, 'known_human' => 1, 'short_texts' => 2)
       expect(response.parsed_body['published_at']).to be_present
+    end
+
+    it 'serves an earlier edition of the introduction at its own address' do
+      get '/detector_comparison/editions/2026-10'
+      expect(response.body).to include('react_root')
+
+      get '/detector_comparison/editions/2026-10.json'
+      intro = response.parsed_body['intro']
+      expect(intro['edition']).to eq('2026-10')
+      expect(intro['editions'].map { |edition| edition['key'] }).to include('2026-10')
+    end
+
+    it 'answers not found for an edition that does not exist' do
+      get '/detector_comparison/editions/2019-01.json'
+      expect(response).to have_http_status(:not_found)
     end
 
     it 'serves the published 16-topic data' do
@@ -30,6 +46,12 @@ describe DetectorComparisonController, type: :request do
     it 'serves the published known-human data' do
       get '/detector_comparison/known_human.json'
       expect(response.parsed_body['units'].map { |unit| unit['id'] }).to eq([human.id])
+    end
+
+    it 'serves the published short-text data' do
+      get '/detector_comparison/short_texts.json'
+      expect(response.parsed_body['units'].map { |unit| unit['id'] })
+        .to contain_exactly(short_student.id, short_ai.id)
     end
 
     it 'sends the gzipped copy to a browser that takes gzip' do
@@ -53,7 +75,8 @@ describe DetectorComparisonController, type: :request do
     end
 
     it 'serves the page shell for each dataset' do
-      %w[/detector_comparison/topics /detector_comparison/known_human].each do |path|
+      %w[/detector_comparison/topics /detector_comparison/known_human
+         /detector_comparison/short_texts].each do |path|
         get path
         expect(response.body).to include('react_root')
       end

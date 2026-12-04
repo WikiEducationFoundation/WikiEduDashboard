@@ -1,0 +1,22 @@
+# Pairs left out of the short-text dataset of the detector comparison page
+# (SummarizeShortTexts), each by the student edit's revision id. Leaving out a pair drops
+# both its texts, so every detector is judged on the same texts. Chosen on 2026-12-03 by
+# reading the texts a heuristic screen flagged (short lines, little sentence punctuation,
+# citation patterns) and the AI replies with first-person or meta text; see
+# docs/analytics_scripts/ai_usage_research/detector_comparison/README.md ("Short texts").
+
+# Student edits that aren't article prose: pasted reference lists and bibliographies.
+references: [929724440, 938227011, 951436253, 954364744, 961556534, 986046272, 991254241, 994332572,
+  1015876156, 1016359953, 1019138898, 1059005600]
+# Student edits that are lists, bare headings or drafting notes.
+lists_headings_notes: [920327703, 920686294, 925613241, 929238404, 930489632, 943299769, 944998061, 950397822,
+  954182983, 977789107, 993515488, 1013798649, 1018647301, 1018842074, 1048576138,
+  1055310204, 1074172967, 1074395498, 1086036410, 1086037751]
+# Student edits that turned a page into a redirect.
+redirects: [1063073885, 1069085464]
+# AI replies that include the model's own commentary ("I have everything I need now…",
+# notes on sources, or a "Sources:" list of links) along with the edit.
+ai_commentary: [922589988, 929471402, 930818401, 930827035, 954352667, 970335605, 990682225, 993754142,
+  1007744625, 1013359281, 1045920573, 1051476698, 1084602659]
+# Either text contains a rendered "Cite error" message (issue #7362).
+cite_errors: [918137379, 929120609, 942817770, 954364744, 1055506912, 1055952103, 1069382323]

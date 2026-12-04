@@ -676,8 +676,11 @@ Rails.application.routes.draw do
 
   # AI detector comparison data (public, Wiki Ed only)
   get 'detector_comparison' => 'detector_comparison#index'
+  get 'detector_comparison/editions/:edition' => 'detector_comparison#index',
+      constraints: { edition: /\d{4}-\d{2}/ }
   get 'detector_comparison/topics' => 'detector_comparison#topics'
   get 'detector_comparison/known_human' => 'detector_comparison#known_human'
+  get 'detector_comparison/short_texts' => 'detector_comparison#short_texts'
   get 'detector_comparison/units/:id' => 'detector_comparison#unit'
   get 'detector_comparison/topics/:topic' => 'detector_comparison#topic'
 

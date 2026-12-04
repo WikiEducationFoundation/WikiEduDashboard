@@ -11,11 +11,11 @@ export const INDEX_AUTHORSHIP_NOTE = '‡ The text from "Datasets" to the end of
 
 // Detector vendors that donated scoring credits, in the order the thanks names them. To thank
 // another donor, add its name here.
-export const CREDIT_DONORS = ['Pangram', 'originality.ai'];
+export const CREDIT_DONORS = ['Pangram', 'originality.ai', 'ParaTrace', 'GPTZero'];
 export const CREDITS_ID = 'detector-comparison-credits';
 export const CREDITS_NOTE = `† This work was supported by donated credits from ${new Intl.ListFormat('en').format(CREDIT_DONORS)}. Thank you for supporting Wiki Education and the Wikipedia community!`;
 
-// The two tables the page presents, each on its own page.
+// The tables the page presents, each on its own page.
 export const DATASETS = [
   {
     key: 'topics',
@@ -29,19 +29,39 @@ export const DATASETS = [
     title: 'Known human writing',
     description: 'Pre-ChatGPT student contributions to English Wikipedia, scored by every detector to measure false positives.',
   },
+  {
+    key: 'short_texts',
+    label: 'Short texts',
+    title: 'Short texts',
+    description: 'Pre-ChatGPT student edits of one sentence to a few paragraphs, each paired with an AI edit of the same article, to find where detectors stop being reliable.',
+  },
 ];
 
 
+// url: the detector's own page, linked from the index's list of detectors.
 export const DETECTORS = {
+  // Stored as 'Pangram 4': every comparison score under that name is from 4.0 (see data.js).
   'Pangram 4': {
-    label: 'Pangram 4',
-    short: 'P4',
-    description: 'The detector behind Dashboard alerts since September 2026. Verdict: the document label; AI and Mixed count as a detection, Human does not.',
+    label: 'Pangram 4.0',
+    url: 'https://www.pangram.com/blog/introducing-pangram-4',
+    short: 'P4.0',
+    description: 'The detector behind Dashboard alerts from September 2026 until Pangram moved to 4.1 on 19 October 2026; scored in October. Verdict: the document label; AI and Mixed count as a detection, Human does not.',
   },
   'Pangram 4 alert': {
-    label: 'Pangram 4 alert rule',
-    short: 'P4 alert',
-    description: 'What the Dashboard alerts on: any Pangram 4 window scoring above 0.9.',
+    label: 'Pangram 4.0 alert rule',
+    short: 'P4.0 alert',
+    description: 'What the Dashboard alerted on under 4.0: any Pangram 4.0 window scoring above 0.9.',
+  },
+  'Pangram 4.1': {
+    label: 'Pangram 4.1',
+    url: 'https://www.pangram.com',
+    short: 'P4.1',
+    description: 'The detector behind Dashboard alerts since 19 October 2026; scored in November. Verdict: the document label; AI and Mixed count as a detection, Human does not.',
+  },
+  'Pangram 4.1 alert': {
+    label: 'Pangram 4.1 alert rule',
+    short: 'P4.1 alert',
+    description: 'What the Dashboard alerts on: any Pangram 4.1 window scoring above 0.9.',
   },
   'Pangram 3': {
     label: 'Pangram 3',
@@ -50,32 +70,68 @@ export const DETECTORS = {
   },
   'Originality AI Allowance 40': {
     label: 'Originality AI Allowance 40',
+    url: 'https://originality.ai/blog/introducing-ai-allowance',
     short: 'A40',
     description: "Originality.ai's AI Allowance mode at its 40% threshold, which tolerates some AI assistance. Verdict: Originality's AI classification.",
   },
   'Originality AI Allowance 15': {
     label: 'Originality AI Allowance 15',
+    url: 'https://originality.ai/blog/introducing-ai-allowance',
     short: 'A15',
     description: "Originality.ai's AI Allowance mode at 15%, the setting Originality calls Moderate and recommends for most uses. Not run on the 250- and 1,000-word prompts or the open-weight ladder.",
+  },
+  'Originality 5.0': {
+    label: 'Originality 5.0',
+    url: 'https://originality.ai',
+    short: 'O5',
+    description: "Originality.ai's 5.0 model, which replaces AI Allowance; scored in November 2026. Verdict: its label; AI and Mixed count as a detection.",
+  },
+  'Originality 5.0 Max': {
+    label: 'Originality 5.0 Max',
+    url: 'https://originality.ai',
+    short: 'O5 Max',
+    description: "Originality.ai's 5.0 Max model, scored in November 2026 alongside 5.0. Verdict: its label; AI and Mixed count as a detection.",
+  },
+  'GPTZero 5.0b': {
+    label: 'GPTZero 5.0b',
+    url: 'https://gptzero.me',
+    short: 'GPTZero',
+    description: "GPTZero's model 2026-11-04-base (5.0b), scored in November 2026. Verdict: its predicted class; AI and Mixed count as a detection.",
+  },
+  'ParaTrace v10': {
+    label: 'ParaTrace v10',
+    url: 'https://paratrace.net',
+    short: 'ParaTrace',
+    description: "ParaTrace's detector v10 at its strict operating point, scored in November 2026. Verdict: its label; AI and Mixed count as a detection.",
+  },
+  'Desklib v1.01': {
+    label: 'Desklib v1.01',
+    url: 'https://huggingface.co/desklib/ai-text-detector-v1.01',
+    short: 'Desklib',
+    description: "Desklib's open AI text detector, scored offline by Wiki Education in November 2026. Verdict: AI when its score is 0.5 or more.",
   },
   'Originality Turbo': { label: 'Originality Turbo', short: 'Turbo', description: 'Originality.ai Turbo, scored in March 2026.' },
   'Originality Academic': { label: 'Originality Academic', short: 'Academic', description: 'Originality.ai Academic, scored in March 2026.' },
   'Open Pangram EditLens Llama': {
     label: 'Open Pangram (Llama)',
+    url: 'https://huggingface.co/pangram/editlens_Llama-3.2-3B',
     short: 'OP Llama',
     research: true,
     description: "Pangram's open EditLens model on Llama 3.2 3B, scored offline by Wiki Education. Research only: licensed CC BY-NC-SA, and Pangram says it must not be used to enforce AI policy in education. Verdict: its most likely level; AI and the AI-edited levels count as a detection.",
   },
   'Open Pangram EditLens RoBERTa': {
     label: 'Open Pangram (RoBERTa)',
+    url: 'https://huggingface.co/pangram/editlens_roberta-large',
     short: 'OP RoBERTa',
     research: true,
     description: "Pangram's open EditLens model on RoBERTa-large, scored offline. Research only, like the Llama model.",
   },
 };
 
-export const DETECTOR_ORDER = ['Pangram 4', 'Pangram 4 alert', 'Originality AI Allowance 40', 'Originality AI Allowance 15',
-  'Open Pangram EditLens Llama', 'Open Pangram EditLens RoBERTa', 'Pangram 3', 'Originality Turbo', 'Originality Academic'];
+export const DETECTOR_ORDER = ['Pangram 4', 'Pangram 4 alert', 'Pangram 4.1', 'Pangram 4.1 alert', 'Originality AI Allowance 40',
+  'Originality AI Allowance 15', 'Originality 5.0', 'Originality 5.0 Max', 'GPTZero 5.0b', 'ParaTrace v10',
+  'Open Pangram EditLens Llama', 'Open Pangram EditLens RoBERTa', 'Desklib v1.01', 'Pangram 3', 'Originality Turbo',
+  'Originality Academic'];
 
 export const MODELS = {
   'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5', group: 'current', detail: "Anthropic's free default, through Claude Code" },
@@ -91,6 +147,9 @@ export const MODELS = {
   'gemma2:27b-instruct-q4_K_M': { label: 'Gemma 2 27B', group: 'ladder', detail: 'June 2024: stands in for GPT-4o and 4o mini' },
   'gemma3:27b-it-q4_K_M': { label: 'Gemma 3 27B', group: 'ladder', detail: 'February 2025: stands in for the updated GPT-4o' },
   'qwen3:30b-a3b-instruct-2507-q4_K_M': { label: 'Qwen3 30B A3B', group: 'ladder', detail: 'August 2025: stands in for GPT-5, then GPT-5.1 Instant' },
+  // Used only in the short-text dataset, so they are in no group the 16-topic table lists.
+  'claude-fable-5-2': { label: 'Claude Fable 5.2', group: 'short_texts', detail: "Anthropic's frontier model from 3 December 2026, through Claude Code" },
+  'llm-qwen36-27b': { label: 'Qwen3.6 27B', group: 'short_texts', detail: "An open-weight model, through Wikimedia's hosted LLM service, without web search" },
 };
 
 export const MODEL_GROUPS = [
@@ -135,14 +194,13 @@ export const SOURCE_FORMATS = {
 export const HIGHLIGHT_HELP = "Shading shows each Pangram window's score; darker is more likely AI.";
 export const APPROXIMATE_HIGHLIGHT = 'Pangram measured a slightly different length of text, so window boundaries are approximate.';
 
-// What the grid shows before anyone changes the selection: how Pangram 4 and Originality
-// Allowance 40 compare, and how detection changes from a simple prompt without tools to complex
-// prompts with web access, on the free default model of each vendor.
+// What the grid shows before anyone changes the selection: the four commercial detectors scored
+// in November 2026, on the reference texts and the averaged current models, every strategy.
 export const DEFAULT_SELECTION = {
   models: ['reference:after', 'reference:today', 'reference:agpedia', 'average:models'],
   strategies: ['one_line', 'detailed', 'one_line_250', 'one_line_1000', 'one_line_web', 'detailed_web', 'assignment',
     'assignment_web', 'chatgpt_prompt_web'],
-  detectors: ['p4', 'a40'],
+  detectors: ['p41', 'o5', 'gz', 'pt'],
   topics: 'all',
 };
 

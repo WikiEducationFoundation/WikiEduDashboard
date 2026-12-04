@@ -27,9 +27,11 @@ class SummarizeDetectorComparison
 
   attr_reader :result
 
-  # Texts in samples still in use, of one provenance.
+  # Texts in samples still in use, of one provenance. The short-text samples are a dataset
+  # of their own (SummarizeShortTexts).
   def self.current_units(provenance)
     AiDetectionSample.where(provenance:).where.not('sample_name LIKE ?', RETIRED_SAMPLES)
+                     .where.not(sample_name: SummarizeShortTexts::SAMPLES)
   end
 
   def self.flagged?(label)

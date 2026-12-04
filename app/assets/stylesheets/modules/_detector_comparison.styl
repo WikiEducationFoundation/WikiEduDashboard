@@ -52,6 +52,15 @@
     min-width 76px
     color $text_dk
 
+  // The short-text page's tables follow one another, each named by its caption.
+  &__short-rates
+    margin-bottom 32px
+
+    caption
+      font-weight 600
+      text-align left
+      padding-bottom 8px
+
   &__group-row th
     background $bg_med
     text-align left
@@ -364,6 +373,42 @@
   &__preamble
     max-width 760px
 
+  // An earlier edition of the conclusions: said before the preamble, styled like the panel that
+  // names the conclusion a table is showing.
+  &__edition-notice
+    max-width 760px
+    padding 12px 18px
+    background #f7f6fd
+    border 1px solid blue-violet
+    border-left 4px solid blue-violet
+    border-radius 4px
+
+  // The index's list of detectors: each opens its data, then its website.
+  // Columns read down, so each vendor's detectors stay together.
+  &__detector-list ul
+    max-width 820px
+    list-style none
+    padding 0
+    columns 340px
+    column-gap 24px
+
+    li
+      margin-bottom 4px
+      break-inside avoid
+
+    svg
+      margin-right 6px
+
+  &__detector-site
+    font-size 13px
+
+  &__editions ul
+    list-style none
+    padding 0
+    display flex
+    flex-wrap wrap
+    gap 6px 24px
+
   // Curated views: a list of cards, each a headline that sets the table, then the operator's
   // gloss. The whole card is the click target, so it looks and behaves like one.
   &__views
@@ -410,6 +455,10 @@
   &__view-description
     p
       margin 0 0 8px
+
+    // The option of a conclusion the table is showing.
+    a[aria-current]
+      font-weight bold
 
   &__view-cue
     margin 0

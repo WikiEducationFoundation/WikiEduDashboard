@@ -8,16 +8,22 @@ require_dependency "#{Rails.root}/lib/ai/pangram_window_segments"
 # detectors scored, the text as written, the prompts that produced it, its
 # factors and metadata, and each detector's result (including results stored on
 # an identical copy of the text), with Pangram's windows mapped onto the text.
-# Only units the page lists, in either dataset, can be described; the datasets
-# are the results of SummarizeDetectorComparison and SummarizeKnownHumanTexts.
+# Only units the page lists, in any dataset, can be described; the datasets are
+# the results of SummarizeDetectorComparison, SummarizeKnownHumanTexts and
+# SummarizeShortTexts. A short-text student edit's metadata leaves out the
+# student's username; the edit's diff link shows it on Wikipedia.
 class DescribeDetectorComparisonUnit
   attr_reader :result
 
-  def initialize(id, topics:, known_human:)
+  PRIVATE_METADATA = %w[prompts user].freeze
+
+  def initialize(id, topics:, known_human:, short_texts: { units: [] })
     @topics = topics
-    @datasets = { 'topics' => topics, 'known_human' => known_human }
+    @datasets = { 'topics' => topics, 'known_human' => known_human, 'short_texts' => short_texts }
                 .select { |_, dataset| dataset[:units].any? { |unit| unit[:id] == id.to_i } }.keys
     raise ActiveRecord::RecordNotFound if @datasets.empty?
+
+    @short_text = short_texts[:units].find { |unit| unit[:id] == id.to_i }
 
     @unit = AiDetectionSample.find(id)
     @scores = CollectDetectorComparisonScores.new([@unit]).result[@unit.id].sort_by(&:check_type)
@@ -31,10 +37,11 @@ class DescribeDetectorComparisonUnit
       ground_truth: @unit.ground_truth, provenance: @unit.provenance, url: @unit.url,
       words: @unit.word_count,
       notes: @unit.notes, factors: @unit.factors,
-      metadata: @unit.metadata.except('prompts'), prompts: @unit.metadata['prompts'],
+      metadata: @unit.metadata.except(*PRIVATE_METADATA), prompts: @unit.metadata['prompts'],
       pair_topic:, topic_page:, prior_article_url:, text: @unit.plain_text,
       source_text: @unit.source_text, source_format: @unit.source_format,
-      scores: @scores.map { |score| score_detail(score) }, highlight: }
+      scores: @scores.map { |score| score_detail(score) }, highlight:,
+      partner_id: @short_text&.dig(:partner_id) }
   end
 
   def score_detail(score)

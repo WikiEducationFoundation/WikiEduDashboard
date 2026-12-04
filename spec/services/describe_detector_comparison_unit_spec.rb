@@ -7,10 +7,11 @@ describe DescribeDetectorComparisonUnit do
 
   let(:topics) { SummarizeDetectorComparison.new.result }
   let(:known_human) { SummarizeKnownHumanTexts.new.result }
+  let(:short_texts) { SummarizeShortTexts.new.result }
   let(:result) { describe_unit(generated) }
 
   def describe_unit(unit)
-    described_class.new(unit.id, topics:, known_human:).result
+    described_class.new(unit.id, topics:, known_human:, short_texts:).result
   end
 
   it 'includes the text, the text as written, the prompts and the prior article link' do
@@ -45,6 +46,13 @@ describe DescribeDetectorComparisonUnit do
     end
     expect(result[:datasets]).to eq(['topics'])
     expect(describe_unit(human)[:datasets]).to eq(%w[topics known_human])
+  end
+
+  it 'describes a short-text edit without the student username' do
+    short = describe_unit(short_student)
+    expect(short[:datasets]).to eq(['short_texts'])
+    expect(short[:metadata]).to eq('title' => 'Alan Baddeley')
+    expect { describe_unit(excluded_short_student) }.to raise_error(ActiveRecord::RecordNotFound)
   end
 
   it 'marks each verdict that found AI' do

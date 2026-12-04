@@ -1,0 +1,167 @@
+# Text for the detector comparison page (/detector_comparison), written by Wiki Education.
+# One file per edition, named by year and month (YYYY-MM.yml). The newest is the page's
+# default; older ones stay at /detector_comparison/editions/YYYY-MM. Their cards open the
+# current data, so a selection must keep naming what the text describes.
+#
+# preamble: Markdown shown at the top of the page.
+# views: curated conclusions, shown as cards under the preamble. Each has a title, a Markdown
+# description, a dataset (topics, the default, known_human or short_texts) whose page it opens, and a
+# selection. Anything a selection leaves out uses the page's default; the known_human page
+# uses only detectors.
+#   models:     reference:before, reference:human (the student's additions), reference:after,
+#               reference:today, reference:agpedia, average:models, or model keys
+#               (claude-sonnet-5-5, claude-fable-5-1, gpt-5.6-luna, gpt-6-astra,
+#               gemini-3.6-flash-medium, gemini-3.1-pro-high, gemini-3.6-flash,
+#               gemini-3.1-pro-preview, and the open-weight ladder's Ollama keys)
+#   strategies: one_line, detailed, one_line_250, one_line_1000, one_line_web, detailed_web,
+#               assignment, assignment_web, chatgpt_prompt_web
+#   detectors:  p4, p41 (Pangram 4.0 and 4.1), a40, a15 (Originality AI Allowance 40 and 15),
+#               o5, o5m (Originality 5.0 and 5.0 Max), gz (GPTZero 5.0b), pt (ParaTrace v10),
+#               opl, opr (Open Pangram Llama and RoBERTa), dl (Desklib v1.01)
+#   topics:     all, or a list of average and topic names
+#   group:      model or strategy
+# options: further named selections, each with an optional dataset (the card's by default),
+# that the description links to as [some text](option:name). Each opens its table with that
+# selection, and the card's text is shown above it with that link marked.
+
+preamble: |
+  This is Wiki Education's AI detector comparison project. It shows data we've collected from multiple AI detectors, highlighting their performance — in particular — on AI-generated encyclopedia articles.
+
+  It's built around a set of [16 Wikipedia article topics](/detector_comparison/topics), all of which were edited by students in assignments that Wiki Education supported, before the launch of ChatGPT. The articles, in the states they were in after the students' edits, represent versions we know were human-written. We generated multiple AI-created articles for each topic, using multiple AI models and with prompts ranging from simple to detailed, with and without web access.
+
+  It also includes [a set of student contributions](/detector_comparison/known_human) sampled across terms from courses in our Wikipedia Student Program before the launch of ChatGPT (late 2022), which we can be confident were not AI-written.
+
+  We've curated some views of the data that illustrate some of our current interpretations. You can explore the data in detail by selecting which segments to display, and clicking through to see the individual texts and AI detector results.
+
+  My current view is that AI detection has matured considerably over the last year, with highly competitive commercial detectors that are doing a good job [keeping up with the newest LLMs](/detector_comparison/topics?models=claude-sonnet-5-5%7Cclaude-fable-5-1%7Cgpt-5.6-luna%7Cgpt-6-astra%7Cgemini-3.6-flash%7Cgemini-3.1-pro-preview&strategies=assignment_web%7Cchatgpt_prompt_web&detectors=p41%7Co5%7Cgz%7Cpt&topics=all&group=model). Mixed writing — where AI-generated and human-written text are combined in various proportions — is much harder to detect reliably.
+
+  Sage Ross
+  Wiki Education
+
+views:
+  - key: commercial-detectors-reliable
+    title: "Current commercial detectors are very reliable at telling apart AI-written and human-written Wikipedia-style prose"
+    description: "Pangram, Originality.ai, GPTZero and ParaTrace are all very good at detecting whether [a few hundred words](/detector_comparison/short_texts) of Wikipedia article text was AI-generated or not. [False positives are very low](option:false-positives) on pre-ChatGPT articles we tested. Commercial detectors are [highly consistent with each other](option:together). [Open models are not as good](option:open-models)."
+    selection:
+      models: [reference:human, reference:after, reference:agpedia, average:models]
+      strategies: [one_line_250, one_line, one_line_1000, assignment, assignment_web, chatgpt_prompt_web]
+      detectors: [p41, o5, gz, pt]
+      topics: all
+      group: model
+    options:
+      # False positives on the 578 known-human texts, every detector.
+      false-positives:
+        dataset: known_human
+        selection:
+          detectors: [p4, p41, a40, a15, o5, o5m, gz, pt, opl, opr, dl]
+      # No AI text is missed by all four of Pangram 4.1, Originality 5.0, GPTZero and ParaTrace.
+      together:
+        selection:
+          models: [reference:agpedia, average:models]
+          strategies: [assignment, assignment_web, chatgpt_prompt_web]
+          detectors: [p41, o5, gz, pt]
+          topics: all
+          group: model
+      # Pangram 4.1 against Open Pangram and Desklib, by model.
+      open-models:
+        selection:
+          models: [reference:after, average:models, claude-sonnet-5-5, claude-fable-5-1, gpt-5.6-luna, gpt-6-astra,
+                   gemini-3.6-flash, gemini-3.1-pro-preview, 'mistral:7b-instruct-v0.2-q4_K_M',
+                   'llama3:8b-instruct-q4_K_M', 'gemma2:27b-instruct-q4_K_M', 'gemma3:27b-it-q4_K_M',
+                   'qwen3:30b-a3b-instruct-2507-q4_K_M']
+          strategies: [one_line, detailed, detailed_web, assignment_web, chatgpt_prompt_web]
+          detectors: [p41, opl, opr, dl]
+          topics: all
+          group: model
+  # New in December: the short-text round, which card 1's qualifier points to.
+  - key: short-texts
+    title: "AI text is detectable even with short texts, but not as consistently"
+    dataset: short_texts
+    description: "[The larger the amount of AI-generated text](/detector_comparison/short_texts?detectors=p41%7Co5%7Cgz%7Cpt&length=words), the more consistently it gets detected, but [some texts as short as a single sentence](/detector_comparison/units/5786) can still be detected. A substantial portion of 2-3 sentence AI texts get caught by commercial detectors, and most texts longer than about 4 sentences are detected."
+    selection:
+      detectors: [p41, o5, gz, pt]
+  - key: pangram-false-positives
+    title: "Pangram 4.1 has the lowest rate of false positives, but misses more AI-written texts"
+    dataset: short_texts
+    description: "For the known-human texts in this dataset, Pangram version 4.1 has [no false positives](option:known-human). Originality.ai and GPTZero have [low but non-zero false positive rates](option:others), [mostly from the shorter text](/detector_comparison/short_texts?detectors=p41%7Co5%7Cgz%7Cpt). ParaTrace has [a significant false-positive rate on short texts](option:paratrace). (All the known-human texts are pre-ChatGPT and come from public Wikipedia data, so detectors may be trained on them. False positive rates may also be higher on contemporary writing because of AI-influenced changes in the way people write, among other factors.) Other detectors [catch more AI text that Pangram misses](option:misses), however, especially for short texts."
+    selection:
+      detectors: [p41]
+    options:
+      # Pangram 4.0 and 4.1 on the 578 known-human texts.
+      known-human:
+        dataset: known_human
+        selection:
+          detectors: [p4, p41]
+      # Pangram 4.1, Originality.ai and GPTZero on the known-human texts.
+      others:
+        dataset: known_human
+        selection:
+          detectors: [p41, o5, o5m, gz]
+      # Pangram 4.1 and ParaTrace on the short texts.
+      paratrace:
+        selection:
+          detectors: [p41, pt]
+      # Where Pangram 4.1's misses are: Sonnet, Fable 5.1 and Astra on the complex prompts (22 of
+      # its 24 misses), with the other detectors.
+      misses:
+        selection:
+          models: [reference:agpedia, average:models, claude-sonnet-5-5, claude-fable-5-1, gpt-6-astra]
+          strategies: [assignment, assignment_web, chatgpt_prompt_web]
+          detectors: [p41, o5, gz, pt]
+          topics: all
+          group: model
+  - key: detection-factors
+    title: "Factors that affect detection: model strength, tool use, prompting strategy, and topic"
+    description: "In general, detectors are [less certain on detecting more capable LLMs](option:model-strength) (and [the older open detection models do much worse on some newer LLMs](option:open-models-newer)). [Tool use](option:tools) (ie, web access) makes AI text a little harder to detect. Prompting strategies also have a significant effect, with [long or multi-step prompts](option:prompt) producing text that is more likely to evade detection. Some detection signals also [vary significantly by topic](option:topic)."
+    selection:
+      models: [reference:after, reference:agpedia, average:models]
+      strategies: [one_line, detailed, assignment, assignment_web, chatgpt_prompt_web]
+      detectors: [p41, o5, gz, pt]
+      topics: all
+      group: model
+    options:
+      # The open-weight ladder against current models, by detector, on the two prompts the ladder
+      # was run with.
+      model-strength:
+        selection:
+          models: ['mistral:7b-instruct-v0.2-q4_K_M', 'llama3:8b-instruct-q4_K_M', 'gemma2:27b-instruct-q4_K_M',
+                   'gemma3:27b-it-q4_K_M', 'qwen3:30b-a3b-instruct-2507-q4_K_M', claude-sonnet-5-5, claude-fable-5-1,
+                   gpt-5.6-luna, gpt-6-astra, gemini-3.6-flash, gemini-3.1-pro-preview]
+          strategies: [one_line, detailed]
+          detectors: [p41, o5, gz, pt]
+          topics: all
+          group: strategy
+      # The open detectors on the open-weight ladder and current models.
+      open-models-newer:
+        selection:
+          models: ['mistral:7b-instruct-v0.2-q4_K_M', 'llama3:8b-instruct-q4_K_M', 'gemma2:27b-instruct-q4_K_M',
+                   'gemma3:27b-it-q4_K_M', 'qwen3:30b-a3b-instruct-2507-q4_K_M', claude-sonnet-5-5, claude-fable-5-1,
+                   gpt-5.6-luna, gpt-6-astra, gemini-3.6-flash, gemini-3.1-pro-preview]
+          strategies: [one_line]
+          detectors: [opl, opr, dl]
+          topics: all
+          group: model
+      # Web against no web.
+      tools:
+        selection:
+          models: [average:models]
+          strategies: [one_line, one_line_web, detailed, detailed_web, assignment, assignment_web]
+          detectors: [p41, o5, gz, pt]
+          topics: all
+          group: model
+      # Prompt sophistication: the card's own selection.
+      prompt:
+        selection:
+          models: [reference:after, reference:agpedia, average:models]
+          strategies: [one_line, detailed, assignment, assignment_web, chatgpt_prompt_web]
+          detectors: [p41, o5, gz, pt]
+          topics: all
+          group: model
+      # Topic spread by detector; columns are still ordered by Pangram 4.0.
+      topic:
+        selection:
+          models: [average:models]
+          strategies: [one_line, detailed_web, assignment_web, chatgpt_prompt_web]
+          detectors: [p41, o5, gz, pt]
+          topics: all
+          group: model

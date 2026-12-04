@@ -2,6 +2,7 @@
 
 require_dependency "#{Rails.root}/app/services/summarize_detector_comparison"
 require_dependency "#{Rails.root}/app/services/summarize_known_human_texts"
+require_dependency "#{Rails.root}/app/services/summarize_short_texts"
 require_dependency "#{Rails.root}/app/services/describe_detector_comparison_unit"
 
 # Writes the data behind the detector comparison page to files, which the page
@@ -45,21 +46,21 @@ class PublishDetectorComparison
   private
 
   def publish
-    topics = SummarizeDetectorComparison.new.result
-    known_human = SummarizeKnownHumanTexts.new.result
-    write('topics', topics)
-    write('known_human', known_human)
-    write_units(topics, known_human)
-    @counts = { topics: topics[:units].size, known_human: known_human[:units].size }
+    datasets = { topics: SummarizeDetectorComparison.new.result,
+                 known_human: SummarizeKnownHumanTexts.new.result,
+                 short_texts: SummarizeShortTexts.new.result }
+    datasets.each { |name, dataset| write(name.to_s, dataset) }
+    write_units(datasets)
+    @counts = datasets.transform_values { |dataset| dataset[:units].size }
     write(MANIFEST, { published_at: Time.zone.now, counts: @counts })
     point_current_here
     remove_old
   end
 
-  def write_units(topics, known_human)
-    ids = (topics[:units] + known_human[:units]).map { |unit| unit[:id] }.uniq
+  def write_units(datasets)
+    ids = datasets.values.flat_map { |dataset| dataset[:units].map { |unit| unit[:id] } }.uniq
     ids.each do |id|
-      write("units/#{id}", DescribeDetectorComparisonUnit.new(id, topics:, known_human:).result)
+      write("units/#{id}", DescribeDetectorComparisonUnit.new(id, **datasets).result)
     end
   end
 
