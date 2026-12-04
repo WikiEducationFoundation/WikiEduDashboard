@@ -96,6 +96,11 @@ class ArticleCourseTimeslice < ApplicationRecord
   # Instance methods #
   ####################
 
+  # The totals of a timeslice belong to every user in user_ids.
+  def edited_by?(user_id)
+    user_ids.include?(user_id)
+  end
+
   # Takes an array of revisions for the article_course_timeslice
   def update_cache_from_revisions(revisions)
     # Filter the deleted revisions
