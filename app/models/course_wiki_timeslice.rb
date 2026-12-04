@@ -67,47 +67,11 @@ class CourseWikiTimeslice < ApplicationRecord
     save
   end
 
-  # Assumes that the revisions are for their own course wiki
-  def update_cache_from_revisions(revisions)
-    # Only work with scoped revisions
-    @revisions = revisions.select(&:scoped)
-    @students = course.courses_users.where(role: CoursesUsers::Roles::STUDENT_ROLE)
-    update_character_sum
-    update_references_count
-    update_revision_count
-    update_stats
-    update_mw_rev_count
-    update_needs_update
-    save
-  end
-
   private
 
   ##################
   # Cache updaters #
   ##################
-
-  def update_character_sum
-    # Count character sum in tracked spaces from course user wiki timeslices
-    character_sum = 0
-    @students.each do |student|
-      character_sum += student.course_user_wiki_timeslices.where(wiki:,
-                                                                 start:).sum(:character_sum_ms)
-    end
-    self.character_sum = character_sum
-  end
-
-  def update_references_count
-    # Count character sum in tracked spaces from course user wiki timeslices
-    references_count = 0
-    @students.each do |student|
-      references_count += student
-                          .course_user_wiki_timeslices
-                          .where(wiki:, start:)
-                          .sum(:references_count)
-    end
-    self.references_count = references_count
-  end
 
   def update_character_sum_from_acuwt
     self.character_sum = acuwt_mainspace_tracked_student_records.sum(:character_sum)
@@ -167,26 +131,6 @@ class CourseWikiTimeslice < ApplicationRecord
     @not_tracked_article_ids ||= course.articles_courses.not_tracked.pluck(:article_id)
   end
 
-  def update_revision_count
-    tracked_revisions = @revisions.reject do |revision|
-      not_tracked_article_ids.include?(revision.article_id)
-    end
-
-    self.revision_count = tracked_revisions.count { |rev| !rev.deleted && !rev.system }
-  end
-
-  # Must mirror the same filter that CourseRevisionUpdater#new_revisions? applies
-  # to the live fetched revisions, so the two counts are comparable.
-  # Exclude non-scoped (pre-filtered in @revisions) and system edits.
-  def update_mw_rev_count
-    self.mw_rev_count = @revisions.count { |rev| !rev.system }
-  end
-
-  def update_stats
-    return unless wiki.project == 'wikidata'
-    self.stats = UpdateWikidataStatsTimeslice.new(course).build_stats_from_revisions(@revisions)
-  end
-
   def update_stats_from_acuwt
     return unless wiki.project == 'wikidata'
     query = acuwt_live_article_records
@@ -194,9 +138,5 @@ class CourseWikiTimeslice < ApplicationRecord
       course.only_scoped_articles_course?
     individual_stats = query.map(&:stats).compact
     self.stats = UpdateWikidataStatsTimeslice.new(course).sum_up_stats(individual_stats)
-  end
-
-  def update_needs_update
-    self.needs_update = @revisions.any?(&:error)
   end
 end
