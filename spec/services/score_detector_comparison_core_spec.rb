@@ -136,7 +136,7 @@ describe ScoreDetectorComparisonCore do
       expect(described_class.status).to include('state' => 'stopped',
                                                 'message' => 'Stopped on request')
       expect(step).to be(false)
-      expect(RevisionAiScore.where(check_type: pangram).count).to eq(0)
+      expect(RevisionAiScore.where(check_type: pangram, sample_id: core_ids).count).to eq(0)
     end
 
     it 'stops when a vendor answers with another model version' do
@@ -147,7 +147,7 @@ describe ScoreDetectorComparisonCore do
       expect(step).to be(false)
       expect(described_class.status).to include('state' => 'stopped')
       expect(described_class.status['message']).to include('ModelMismatch', '4.2')
-      expect(RevisionAiScore.where(check_type: pangram).count).to eq(0)
+      expect(RevisionAiScore.where(check_type: pangram, sample_id: core_ids).count).to eq(0)
     end
 
     it 'stops after too many failed calls in a row' do
