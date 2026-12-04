@@ -104,25 +104,10 @@ class TimesliceManager
     end
   end
 
-  # Marks course wiki timeslices as needs_update for dates with associated revisions
-  # Takes a collection of revisions and a wiki
-  def update_timeslices_that_need_update_from_revisions(revisions, wiki)
-    timeslice_ids = []
-    timeslices = CourseWikiTimeslice.for_course_and_wiki(@course, wiki)
-    timeslices.each do |t|
-      revisions_per_timeslice = revisions.select do |r|
-        t.start <= r.date && r.date < t.end
-      end
-      timeslice_ids << t.id unless revisions_per_timeslice.empty?
-    end
-    CourseWikiTimeslice.where(id: timeslice_ids).update_all(needs_update: true) # rubocop:disable Rails/SkipsModelValidations
-  end
-
   def create_course_wiki_timeslice(wiki_id, start_date, end_date)
     CourseWikiTimeslice
     .create(course_id: @course.id, wiki_id:, start: start_date, end: end_date, needs_update: true)
   end
-
 
   private
 

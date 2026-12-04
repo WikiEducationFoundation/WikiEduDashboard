@@ -8,8 +8,10 @@ describe IndividualStatisticsTimeslicePresenter do
 
     let(:start) { 1.year.ago.beginning_of_day }
     let(:course_end) { 1.day.ago.end_of_day }
-    let(:course1) { create(:course, start:, end: course_end) }
-    let(:course2) { create(:course, slug: 'foo/2', start:, end: course_end) }
+    let(:course1) { create(:course, start:, end: course_end, flags: { use_acuwt: true }) }
+    let(:course2) do
+      create(:course, slug: 'foo/2', start:, end: course_end, flags: { use_acuwt: true })
+    end
     let(:user) { create(:user) }
     let(:article) { create(:article, average_views: 10) }
     let(:refs_tags_key) { 'feature.wikitext.revision.ref_tags' }
@@ -33,20 +35,16 @@ describe IndividualStatisticsTimeslicePresenter do
         TimesliceManager.new(course1).create_timeslices_for_new_course_wiki_records(course1.wikis)
         TimesliceManager.new(course2).create_timeslices_for_new_course_wiki_records(course2.wikis)
 
-        revision_data = { start:, end: start + 1.day - 1.second,
-                          revisions: array_revisions }
-        CourseUserWikiTimeslice.update_course_user_wiki_timeslices(course1, user.id,
-                                                                   course1.wikis.first,
-                                                                   revision_data)
-        CourseUserWikiTimeslice.update_course_user_wiki_timeslices(course2, user.id,
-                                                                   course2.wikis.first,
-                                                                   revision_data)
+        [course1, course2].each do |course|
+          wiki = course.wikis.first
+          ArticleCourseUserWikiTimeslice.bulk_upsert_from_revisions(course, wiki, start,
+                                                                    start + 1.day,
+                                                                    array_revisions)
+          CourseUserWikiTimeslice.update_from_acuwt(course, [user.id], wiki, start,
+                                                    start + 1.day)
+        end
         CoursesUsers.update_all_caches_from_timeslices(CoursesUsers.all)
 
-        ArticleCourseTimeslice.update_article_course_timeslices(course1, article.id,
-                                                                revision_data)
-        ArticleCourseTimeslice.update_article_course_timeslices(course2, article.id,
-                                                                revision_data)
         ArticlesCourses.update_all_caches_from_timeslices(course1, course1.articles_courses)
         ArticlesCourses.update_all_caches_from_timeslices(course2, course2.articles_courses)
         course1.update_cache_from_timeslices

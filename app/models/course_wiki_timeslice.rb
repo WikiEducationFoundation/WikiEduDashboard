@@ -43,22 +43,6 @@ class CourseWikiTimeslice < ApplicationRecord
   # Class methods #
   #################
 
-  # Given a course, a wiki, and a hash of revisions like the following:
-  # {:start=>"20160320000000", :end=>"20160320235959", :revisions=>[...]},
-  # where start and end span a single timeslice period (end is 1 second
-  # before the next timeslice boundary), updates the course wiki timeslice.
-  def self.update_course_wiki_timeslices(course, wiki, revisions)
-    timeslices = for_course_and_wiki(course, wiki)
-                 .for_revisions_between(revisions[:start], revisions[:end])
-    if timeslices.size > 1
-      Sentry.capture_message "Multiple timeslices matched for course #{course.slug}",
-                             level: 'error',
-                             extra: { course_id: course.id, wiki_id: wiki.id,
-                                      start: revisions[:start], end: revisions[:end] }
-    end
-    timeslices.first.update_cache_from_revisions revisions[:revisions]
-  end
-
   def self.update_from_acuwt(course, wiki, start, finish)
     find_by!(course:, wiki:, start:, end: finish).update_cache_from_acuwt
   end
@@ -215,6 +199,4 @@ class CourseWikiTimeslice < ApplicationRecord
   def update_needs_update
     self.needs_update = @revisions.any?(&:error)
   end
-
-
 end

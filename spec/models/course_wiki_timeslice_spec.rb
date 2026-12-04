@@ -94,56 +94,6 @@ scoped: false)
                              date: start + 8.hours, scoped: true)
   end
 
-  describe '.update_course_wiki_timeslices' do
-    before do
-      TimesliceManager.new(course).create_timeslices_for_new_course_wiki_records([wiki])
-    end
-
-    it 'updates the right course wiki timeslice based on the revisions' do
-      course_wiki_timeslice_0 = described_class.find_by(course:, wiki:, start:)
-
-      expect(course_wiki_timeslice_0.revision_count).to eq(0)
-
-      start_period = start.strftime('%Y%m%d%H%M%S')
-      end_period = (start + 1.day - 1.second).strftime('%Y%m%d%H%M%S')
-      revisions = { start: start_period, end: end_period, revisions: array_revisions }
-      described_class.update_course_wiki_timeslices(course, wiki, revisions)
-
-      course_wiki_timeslice_0 = described_class.find_by(course:, wiki:, start:)
-
-      expect(course_wiki_timeslice_0.revision_count).to eq(2)
-    end
-
-    it 'sets mw_rev_count to the non-system count, including deleted revs' do
-      start_period = start.strftime('%Y%m%d%H%M%S')
-      end_period = (start + 1.day - 1.second).strftime('%Y%m%d%H%M%S')
-      revisions = { start: start_period, end: end_period, revisions: array_revisions }
-      described_class.update_course_wiki_timeslices(course, wiki, revisions)
-
-      # First slice has 2 normal + 1 non-scoped + 1 system + 1 deleted =
-      # 3 scoped non-system revs.
-      # revision_count excludes the deleted one and the non-scoped one (2);
-      # mw_rev_count keeps the deleted one (3).
-      slice_0 = described_class.find_by(course:, wiki:, start:)
-      expect(slice_0.revision_count).to eq(2)
-      expect(slice_0.mw_rev_count).to eq(3)
-    end
-
-    it 'sends a Sentry error when multiple timeslices are matched' do
-      start_period = start.strftime('%Y%m%d%H%M%S')
-      end_period = (start + 55.hours).strftime('%Y%m%d%H%M%S')
-
-      expect(Sentry).to receive(:capture_message)
-        .with("Multiple timeslices matched for course #{course.slug}",
-              level: 'error',
-              extra: hash_including(course_id: course.id, wiki_id: wiki.id,
-                                    start: start_period, end: end_period))
-
-      revisions = { start: start_period, end: end_period, revisions: array_revisions }
-      described_class.update_course_wiki_timeslices(course, wiki, revisions)
-    end
-  end
-
   describe '#update_cache_from_revisions' do
     context 'if no revisions with errors' do
       before do
