@@ -16,10 +16,9 @@ import { fetchArticleDetails } from '~/app/assets/javascripts/actions/article_ac
 // Utils
 import { getStudentUsers, getWeeksArray } from '~/app/assets/javascripts/selectors';
 import { getModulesAndBlocksFromWeeks } from '@components/util/helpers';
-import groupArticlesCoursesByUserId from '@components/students/utils/groupArticlesCoursesByUserId';
 import ScrollToTopOnMount from '../../util/ScrollToTopOnMount';
 
-const Articles = ({ articles, course, current_user, prefix, notify, sortSelect, sortUsers }) => {
+const Articles = ({ course, current_user, prefix, notify, sortSelect, sortUsers }) => {
   const dispatch = useDispatch();
 
   const assignments = useSelector(state => state.assignments.assignments);
@@ -51,7 +50,6 @@ const Articles = ({ articles, course, current_user, prefix, notify, sortSelect, 
 
   const { modules } = getModulesAndBlocksFromWeeks(weeks);
   const hasExercisesOrTrainings = !!modules.length;
-  const groupedArticles = groupArticlesCoursesByUserId(articles);
   if (!students.length) return null;
   const studentSelection = (
     <StudentSelection
@@ -104,7 +102,6 @@ const Articles = ({ articles, course, current_user, prefix, notify, sortSelect, 
                   course={course}
                   current_user={current_user}
                   fetchArticleDetails={(articleId, courseId) => dispatch(fetchArticleDetails(articleId, courseId))}
-                  groupedArticles={groupedArticles}
                   hasExercisesOrTrainings={hasExercisesOrTrainings}
                   openKey={openKey}
                   sort={sort}
@@ -130,7 +127,6 @@ const Articles = ({ articles, course, current_user, prefix, notify, sortSelect, 
 };
 
 Articles.propTypes = {
-  articles: PropTypes.array.isRequired,
   course: PropTypes.object.isRequired,
   current_user: PropTypes.object.isRequired,
   prefix: PropTypes.string.isRequired,

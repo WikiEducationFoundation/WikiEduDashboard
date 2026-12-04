@@ -5,6 +5,7 @@ json.course do
   # and stops at the limit. Ordering by articles_courses.id instead made MariaDB
   # scan the primary key across every course, which took seconds on large courses.
   articles_courses = @course.articles_courses.includes(article: :wiki).order(:article_id)
+  articles_courses = articles_courses.search_by_course_and_user(@course, @user_id) if @user_id
   articles_courses = articles_courses.where('articles_courses.article_id > ?',
                                             @after_article_id || 0)
   json.articles articles_courses.limit(@limit) do |ac|
