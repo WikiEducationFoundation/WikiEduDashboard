@@ -10,6 +10,11 @@
       Open Tickets:
       = TicketDispenser::Ticket.where(status: TicketDispenser::Ticket::Statuses::OPEN).count
 
+  %h1
+    %a{href: '/admin/health'}
+      #{t('process_health.summary')}:
+      = @process_health.problem_count
+
   .admin-links-grid
     .admin-links-column
       %h2 AI-related tools

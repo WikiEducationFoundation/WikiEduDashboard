@@ -100,6 +100,7 @@ keep:
   lti_line_items: [gradable_type, gradable_key, lineitem_id, label, canvas_assignment_id,
                    reserved_prior_state]
   lti_score_signatures: [signature]
+  process_health_checks: [key, last_outcome, last_error]
   rapidfire_answer_groups: [user_type]
   rapidfire_answers: [answer_text, follow_up_answer_text]
   rapidfire_question_groups: [name, tags]
