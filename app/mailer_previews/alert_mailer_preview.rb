@@ -6,6 +6,8 @@ require "#{Rails.root}/lib/alerts/survey_response_alert_manager"
 class AlertMailerPreview < ActionMailer::Preview # rubocop:disable Metrics/ClassLength
   DESCRIPTION = 'Alert emails sent to staff, instructors, or students for various course events.'
   METHOD_DESCRIPTIONS = {
+    ai_spike_alert: 'Notifies staff of a spike in AI edit alerts for a course',
+    onboarding_alert: "Notifies staff of a new user's onboarding answers",
     articles_for_deletion_alert: "Notifies staff when a student's article is flagged for deletion",
     blocked_edits_alert: 'Notifies staff when a student account is blocked from editing Wikipedia',
     check_timeline_alert: "Prompts staff to review a course's timeline for potential issues",
@@ -19,6 +21,8 @@ class AlertMailerPreview < ActionMailer::Preview # rubocop:disable Metrics/Class
     survey_response_alert: 'Notifies staff of a notable response submitted through a survey'
   }.freeze
   METHOD_RECIPIENTS = {
+    ai_spike_alert: 'staff',
+    onboarding_alert: 'staff',
     articles_for_deletion_alert: 'staff',
     blocked_edits_alert: 'staff',
     check_timeline_alert: 'staff',
@@ -41,7 +45,17 @@ class AlertMailerPreview < ActionMailer::Preview # rubocop:disable Metrics/Class
   end
 
   def check_timeline_alert
-    AlertMailer.alert(example_alert(type: 'CheckTimelineAlert'), example_user)
+    alert = Alert.new(type: 'CheckTimelineAlert', course: example_course, id: 9,
+                      message: CheckTimelineAlert.default_message)
+    AlertMailer.alert(alert, example_user)
+  end
+
+  def ai_spike_alert
+    AlertMailer.alert(example_ai_spike_alert, example_user)
+  end
+
+  def onboarding_alert
+    AlertMailer.alert(example_onboarding_alert, example_user)
   end
 
   def productive_course_alert
@@ -145,6 +159,32 @@ class AlertMailerPreview < ActionMailer::Preview # rubocop:disable Metrics/Class
       answer: 'This is the answer',
       followup: 'This is the follow-up answer',
       source: SurveyResponseAlertManager.new.source(answer) }
+  end
+
+  def example_ai_spike_alert
+    ai_alerts = example_ai_edit_alerts
+    details = { high_priority_alert_count: ai_alerts.count,
+                recent_priority_alert_ids: ai_alerts.map(&:id),
+                recent_alert_tally_by_type: { sandbox: 2, mainspace: 1, choose_an_article: 3 } }
+    alert = Alert.new(type: 'AiSpikeAlert', course: example_course, id: 9, details:)
+    alert.tap { |a| a.define_singleton_method(:priority_alerts) { ai_alerts } }
+  end
+
+  def example_ai_edit_alerts
+    [['User:Me_student/sandbox', example_student],
+     ["King's Gambit", example_student],
+     ['User:Other_student/Evaluate an Article', User.new(username: 'Other_student')]]
+      .each_with_index.map do |(title, user), i|
+        AiEditAlert.new(id: 100 + i, user:, details: { article_title: title })
+      end
+  end
+
+  def example_onboarding_alert
+    details = { 'heard_from' => { 'answer' => 'Colleague', 'additional' => 'Jane Doe' },
+                'primary_reason' => { 'answer' => 'Teaching', 'additional' => nil },
+                'why_here' => { 'answer' => 'Other', 'additional' => 'Curious' } }
+    Alert.new(type: 'OnboardingAlert', user: example_user, id: 9, details:,
+              message: "HEARD FROM:\nColleague (Jane Doe)\n\nPRIMARY REASON:\nTeaching")
   end
 
   def example_blocked_edits_alert

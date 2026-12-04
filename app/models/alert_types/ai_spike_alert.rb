@@ -37,4 +37,10 @@ class AiSpikeAlert < Alert
   def send_email
     email_classroom_program_manager
   end
+
+  # The recent AiEditAlerts on pages likely to end up in mainspace that triggered this alert
+  def priority_alerts
+    AiEditAlert.where(id: details[:recent_priority_alert_ids])
+               .includes(:user, :article).order(:created_at)
+  end
 end

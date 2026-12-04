@@ -1,0 +1,22 @@
+-# Related links, skipping any that duplicate the alert's main link.
+- course_link = alert.course && alert.course_url != alert.url
+- article_link = alert.article && alert.article.url != alert.url
+- contributions_url = alert.user_contributions_url
+- diff_url = alert.revision_url
+- if course_link || article_link || contributions_url || diff_url
+  %h2.headline.minor Links
+  %ul.paragraph
+    - if course_link
+      %li
+        %a.link{href: alert.course_url} Course page
+    - if article_link
+      %li
+        Article:
+        %a.link{href: alert.article.url}= alert.article.title
+    - if diff_url
+      %li
+        Diff:
+        %a.link{href: diff_url}= "revision #{alert.revision_id}"
+    - if contributions_url
+      %li
+        %a.link{href: contributions_url}= "#{alert.user.username} contributions"
