@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
   create_table "admin_course_notes", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
     t.integer "courses_id"
     t.string "title"
@@ -657,6 +657,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_150000) do
     t.index ["lti_context_id"], name: "index_lti_score_signatures_on_lti_context_id"
     t.index ["lti_line_item_id", "lti_context_id"], name: "index_lti_score_sigs_on_li_and_ctx", unique: true
     t.index ["lti_line_item_id"], name: "index_lti_score_signatures_on_lti_line_item_id"
+  end
+
+  create_table "process_health_checks", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "last_outcome"
+    t.datetime "last_run_at"
+    t.datetime "last_succeeded_at"
+    t.datetime "last_failed_at"
+    t.datetime "failing_since"
+    t.integer "consecutive_failures", default: 0, null: false
+    t.text "last_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_process_health_checks_on_key", unique: true
   end
 
   create_table "question_group_conditionals", id: :integer, charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|

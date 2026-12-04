@@ -46,5 +46,17 @@ describe ConstantUpdate do
       expect { described_class.new }.to raise_error(StandardError)
       expect(Sentry).to have_received(:capture_message).with('Constant update failed.', anything)
     end
+
+    it 'records which step failed and which steps it skipped' do
+      allow(Sentry).to receive(:capture_message)
+      allow(AssignmentUpdater).to receive(:update_assignment_article_ids_and_titles)
+      allow(PlagiabotImporter).to receive(:find_recent_plagiarism).and_raise(StandardError)
+      expect { described_class.new }.to raise_error(StandardError)
+
+      outcomes = ProcessHealthCheck.pluck(:key, :last_outcome).to_h
+      expect(outcomes['AssignmentUpdater']).to eq('succeeded')
+      expect(outcomes['PlagiabotImporter']).to eq('failed')
+      expect(outcomes['ArticlesForDeletionMonitor']).to eq('skipped')
+    end
   end
 end

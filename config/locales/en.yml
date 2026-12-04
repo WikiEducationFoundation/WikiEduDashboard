@@ -2705,6 +2705,36 @@ en:
     roster: "Canvas roster"
     not_applicable: "—"
 
+  process_health:
+    title: "System health"
+    summary: "System health"
+    needs_attention: "Needs attention"
+    process: "Process"
+    status: "Status"
+    failing_since: "Failing since"
+    last_success: "Last success"
+    failures: "Failures"
+    last_error: "Last error"
+    stale_after: "Stale after"
+    never: "Never"
+    courses_checked: "Courses checked"
+    overdue: "Overdue"
+    overdue_since: "Oldest update"
+    course: "Course"
+    last_update: "Last update"
+    groups:
+      scheduled: "Scheduled jobs"
+      constant_update: "Constant update"
+      daily_update: "Daily update"
+      inbound_email: "Inbound email"
+      course_updates: "Course updates"
+    statuses:
+      failing: "Failing"
+      skipped: "Skipped"
+      stale: "Stale"
+      ok: "OK"
+      no_record: "No record"
+
   lti:
     beta_feedback:
       message: "We welcome feedback about this beta version of our Canvas integration."

@@ -79,6 +79,16 @@ describe EmailProcessor do
       expect(message.sender).to eq(student)
     end
 
+    it 'records each processed email for the process health page' do
+      email = create(:email, to: [{ email: expert.email }], from: { email: student.email })
+      described_class.new(email).process
+      expect(ProcessHealthCheck.find_by(key: 'EmailProcessor').last_outcome).to eq('succeeded')
+
+      allow(TicketDispenser::Dispenser).to receive(:call).and_raise(StandardError, 'no tickets')
+      expect { described_class.new(email).process }.to raise_error(StandardError)
+      expect(ProcessHealthCheck.find_by(key: 'EmailProcessor')).to be_failing
+    end
+
     it 'does not set the sender if it cannot be found' do
       email = create(:email,
                      to: [{ email: expert.email }],

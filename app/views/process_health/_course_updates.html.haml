@@ -1,0 +1,28 @@
+%h2= t('process_health.groups.course_updates')
+%table.table
+  %thead
+    %tr
+      %th= t('process_health.status')
+      %th= t('process_health.courses_checked')
+      %th= t('process_health.overdue')
+      %th= t('process_health.overdue_since')
+  %tbody
+    - status = course_updates.problem? ? :stale : :ok
+    %tr{ class: process_health_row_class(status) }
+      %td= t("process_health.statuses.#{status}")
+      %td= course_updates.checked_count
+      %td= course_updates.overdue_count
+      %td= process_health_time(course_updates.overdue_since) if course_updates.problem?
+
+- if course_updates.problem?
+  %table.table
+    %thead
+      %tr
+        %th= t('process_health.course')
+        %th= t('process_health.last_update')
+    %tbody
+      - course_updates.listed.each do |overdue|
+        %tr
+          %td
+            %a{ href: "/courses/#{overdue.course.slug}" }= overdue.course.title
+          %td= process_health_time(overdue.last_update)

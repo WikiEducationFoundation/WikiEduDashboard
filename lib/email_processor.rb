@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_dependency "#{Rails.root}/lib/process_health_registry"
+
 # Handles incoming email via griddler, turning emails @dashboard.wikiedu.org forwarded by Mailgun
 # into Tickets
 class EmailProcessor
@@ -8,13 +10,17 @@ class EmailProcessor
     @content, @course, @from_address, @owner, @reference_id, @sender = nil
   end
 
+  # Its outcome is recorded for the admin process health page; a stale record
+  # there means no email has reached the Dashboard for a while.
   def process
-    return false if email_can_be_ignored?
-    define_owner
-    define_sender
-    define_course
-    define_content_and_reference_id
-    dispense_or_thread_ticket
+    ProcessHealthCheck.track(ProcessHealthRegistry::INBOUND_EMAIL_KEY) do
+      next false if email_can_be_ignored?
+      define_owner
+      define_sender
+      define_course
+      define_content_and_reference_id
+      dispense_or_thread_ticket
+    end
   end
 
   def retrieve_original_sender_email

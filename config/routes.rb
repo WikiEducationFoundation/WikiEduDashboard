@@ -658,6 +658,7 @@ Rails.application.routes.draw do
   end
 
   resources :admin, only: [:index]
+  get 'admin/health' => 'process_health#index', as: :process_health
   resources :alerts_list, only: [:index, :show]
   resources :revision_ai_scores_stats, only: [:index]
 
