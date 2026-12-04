@@ -1,0 +1,131 @@
+# Every text-like column in the database (string, text, json, binary), sorted
+# into the ones `bin/rails dev:scrub_personal_data` overwrites and the ones it
+# keeps. The scrub is for development copies of the production database: it
+# removes non-public personal data and credentials so that a copy can be worked
+# on, by people or by AI coding agents, without exposing them.
+#
+# spec/lib/scrub_personal_data_spec.rb fails when a column is missing from both
+# lists, so a migration that adds a column has to decide which list it is in.
+#
+# Scrub strategies (see lib/scrub_personal_data.rb):
+#   nullify               set to NULL
+#   fake_email            replace with <table>-<id>@example.test
+#   placeholder           set to 'scrubbed' (for NOT NULL columns)
+#   unique_placeholder    set to 'scrubbed-<id>' (for unique NOT NULL columns)
+#   redact_emails         replace email addresses inside the text
+#   salesforce_credentials  empty the 'salesforce' setting; keep other settings
+#
+# Kept on purpose, though they concern people: usernames (public on Wikipedia),
+# survey questions and answers, user profiles, private courses' details, and
+# enrollment passcodes.
+
+scrub:
+  admin_course_notes:
+    title: nullify
+    text: nullify
+  alerts:
+    message: nullify
+    details: redact_emails
+  course_applications:
+    staff_notes: nullify
+  courses_users:
+    real_name: nullify
+  feedback_form_responses:
+    subject: nullify
+    body: nullify
+  lti_consumer_keys:
+    secret: placeholder
+  lti_course_bindings:
+    ltiaas_service_credentials: nullify
+  lti_legacy_launches:
+    token: unique_placeholder
+    idtoken: placeholder
+  requested_accounts:
+    email: fake_email
+  settings:
+    value: salesforce_credentials
+  ticket_dispenser_messages:
+    content: placeholder
+    details: redact_emails
+  users:
+    email: fake_email
+    real_name: nullify
+    remember_token: nullify
+    wiki_token: nullify
+    wiki_secret: nullify
+    chat_password: nullify
+  verification_claim_responses:
+    answers: nullify
+
+keep:
+  admin_course_notes: [edited_by]
+  ai_detection_samples: [sample_name, url, campaign_slug, ground_truth, provenance, notes,
+                         factors, plain_text, text_sha256, metadata, source_text, source_format]
+  alerts: [type]
+  article_audit_check_results: [check_key, check_version, engine, status, error, findings,
+                                artifacts, usage]
+  article_audit_finding_feedbacks: [accurate, accurate_comment, show_to_participants,
+                                    show_to_participants_comment]
+  article_audits: [article_title, url, status, error, usage]
+  article_course_timeslices: [user_ids]
+  article_course_user_wiki_timeslices: [stats]
+  articles: [title, rating, language, index_hash]
+  articles_courses: [user_ids]
+  assignment_suggestions: [text]
+  assignments: [article_title, sandbox_url, flags]
+  backups: [status]
+  blocks: [content, title, training_module_ids]
+  campaigns: [title, slug, url, description, template_description, default_course_type,
+              default_passcode]
+  categories: [article_titles, name, source]
+  commons_uploads: [file_name, thumburl, thumbwidth, thumbheight]
+  confidential_course_details: [real_title, real_school]
+  course_application_forms: [intro, question_group_ids, acceptance_email]
+  course_applications: [salesforce_contact_id, salesforce_course_contact_id]
+  course_stats: [stats_hash]
+  course_wiki_timeslices: [stats]
+  courses: [title, school, term, slug, subject, description, passcode, day_exceptions,
+            weekdays, type, syllabus_file_name, syllabus_content_type, chatroom_id, flags,
+            level, grant_id]
+  courses_users: [assigned_article_title, role_description]
+  experiment_courses_users: [experiment_slug]
+  faqs: [title, content]
+  hallucination_checks: [url, status, document, result, error]
+  lti_consumer_keys: [key, lms_instance_guid]
+  lti_contexts: [user_lti_id, context_id, lms_id, lms_family, roles, lms_membership_status]
+  lti_course_bindings: [lms_id, lms_family, lms_context_id, lms_resource_link_id,
+                        lms_context_title, lms_platform_url, nrps_url, ags_lineitems_url,
+                        last_roster_sync_error, last_grade_sync_error, lti_version]
+  lti_launch_nonces: [nonce]
+  lti_line_items: [gradable_type, gradable_key, lineitem_id, label, canvas_assignment_id,
+                   reserved_prior_state]
+  lti_score_signatures: [signature]
+  rapidfire_answer_groups: [user_type]
+  rapidfire_answers: [answer_text, follow_up_answer_text]
+  rapidfire_question_groups: [name, tags]
+  rapidfire_questions: [type, question_text, answer_options, validation_rules,
+                        follow_up_question_text, conditionals, course_data_type,
+                        placeholder_text, alert_conditions]
+  requested_accounts: [username]
+  revision_ai_scores: [details, check_type, check_origin, url]
+  settings: [key]
+  survey_assignments: [send_date_relative_to, notes, email_template, custom_email]
+  surveys: [name, intro, thanks, optout]
+  system_stats: [wiki_stats]
+  tags: [tag, key]
+  training_libraries: [name, wiki_page, slug, introduction, categories, translations]
+  training_modules: [name, estimated_ttc, wiki_page, slug, slide_slugs, description,
+                     translations, settings]
+  training_modules_users: [last_slide_completed, flags]
+  training_slides: [title, title_prefix, summary, button_text, wiki_page, assessment, content,
+                    translations, slug]
+  trigrams: [trigram, owner_type, fuzzy_field]
+  user_profiles: [bio, image_file_name, image_content_type, location, institution,
+                  email_preferences, image_file_link]
+  users: [username, locale, chat_id]
+  valid_grant_ids: [grant_id]
+  verification_claims: [archive_url, article_title, cite_text, context, ref_id, sentence,
+                        source_url, subject]
+  versions: [item_type, event, whodunnit, object]
+  weeks: [title]
+  wikis: [language, project]
