@@ -508,7 +508,7 @@ GEM
       nio4r (~> 2.0)
     raabro (1.4.0)
     racc (1.8.1)
-    rack (3.2.8)
+    rack (3.2.9)
     rack-cors (1.1.1)
       rack (>= 2.0.0)
     rack-protection (4.2.2)
