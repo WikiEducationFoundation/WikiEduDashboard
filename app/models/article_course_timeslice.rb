@@ -59,20 +59,6 @@ class ArticleCourseTimeslice < ApplicationRecord
     user_ids.include?(user_id)
   end
 
-  # Takes an array of revisions for the article_course_timeslice
-  def update_cache_from_revisions(revisions)
-    # Filter the deleted revisions
-    live_revisions = revisions.reject { |r| r.deleted || r.system }
-    self.revision_count = live_revisions.size
-    self.character_sum = live_revisions.sum { |r| r.characters.to_i.positive? ? r.characters : 0 }
-    self.references_count = live_revisions.sum(&:references_added)
-    self.user_ids = associated_user_ids(live_revisions)
-    self.new_article = revisions.any?(&:new_article)
-    # first_revision may be nil if revision count is 0
-    self.first_revision = live_revisions.minimum(:date)
-    save
-  end
-
   def self.act_records_from_acuwt(course, wiki, ts_start, ts_end)
     now = Time.current
     base = { course_id: course.id, start: ts_start, end: ts_end }
@@ -95,11 +81,4 @@ class ArticleCourseTimeslice < ApplicationRecord
       first_revision: rows.map(&:first_revision).compact.min }
   end
   private_class_method :act_stats_from_acuwt
-
-  private
-
-  def associated_user_ids(revisions)
-    return [] if revisions.blank?
-    revisions.filter_map(&:user_id).uniq
-  end
 end

@@ -24,99 +24,11 @@ require "#{Rails.root}/lib/importers/article_importer"
 
 describe ArticleCourseTimeslice, type: :model do
   let(:article) { create(:article) }
-  let(:article_id) { article.id }
   let(:user) { create(:user) }
   let(:start) { 1.month.ago.beginning_of_day }
   let(:course) { create(:course, start:, end: 1.month.from_now.beginning_of_day) }
   let(:wiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
   let(:article_course) { create(:articles_course, article:, course:) }
-  let(:revision1) do
-    build(:revision_on_memory, article_id:,
-           characters: 123,
-           features: { 'num_ref' => 4 },
-           features_previous: { 'num_ref' => 0 },
-           user_id: 25,
-           date: start + 1.hour,
-           new_article: true)
-  end
-  let(:revision2) do
-    build(:revision_on_memory, article_id:,
-           characters: -65,
-           features: { 'num_ref' => 1 },
-           features_previous: { 'num_ref' => 2 },
-           user_id: 1,
-           date: start + 10.hours)
-  end
-  let(:revision3) do
-    build(:revision_on_memory, article_id:,
-           characters: 225,
-           features: { 'num_ref' => 3 },
-           features_previous: { 'num_ref' => 3 },
-           user_id: 25,
-           date: start + 12.hours)
-  end
-  let(:revision4) do
-    build(:revision_on_memory, article_id:,
-            characters: 34,
-            deleted: true, # deleted revision
-            features: { 'num_ref' => 2 },
-            features_previous: { 'num_ref' => 0 },
-            user_id: 6,
-            date: start + 16.hours)
-  end
-  let(:revision5) do
-    build(:revision_on_memory, article_id:,
-           characters: 120,
-           features: { 'num_ref' => 3 },
-           features_previous: { 'num_ref' => 3 },
-           user_id: 25,
-           date: start + 12.hours,
-           system: true) # revision made automatically
-  end
-  let(:revisions) { [revision1, revision2, revision3, revision4, revision5] }
-  let(:article_course_timeslice) do
-    create(:article_course_timeslice,
-           article:,
-           course:,
-           character_sum: 100,
-           references_count: 3,
-           user_ids: [2, 4])
-  end
-  let(:subject) { article_course_timeslice.update_cache_from_revisions revisions }
-
-  describe '#update_cache_from_revisions' do
-    it 'updates cache correctly' do
-      expect(article_course_timeslice.revision_count).to eq(0)
-      expect(article_course_timeslice.character_sum).to eq(100)
-      expect(article_course_timeslice.references_count).to eq(3)
-      expect(article_course_timeslice.user_ids).to eq([2, 4])
-      expect(article_course_timeslice.new_article).to eq(false)
-      expect(article_course_timeslice.first_revision).to be_nil
-      subject
-      expect(article_course_timeslice.revision_count).to eq(3)
-      expect(article_course_timeslice.character_sum).to eq(348)
-      expect(article_course_timeslice.references_count).to eq(3)
-      expect(article_course_timeslice.user_ids).to eq([25, 1])
-      expect(article_course_timeslice.new_article).to eq(true)
-      expect(article_course_timeslice.first_revision).to eq(start + 1.hour)
-    end
-
-    it 'updates cache correctly if no live revisions' do
-      expect(article_course_timeslice.revision_count).to eq(0)
-      expect(article_course_timeslice.character_sum).to eq(100)
-      expect(article_course_timeslice.references_count).to eq(3)
-      expect(article_course_timeslice.user_ids).to eq([2, 4])
-      expect(article_course_timeslice.new_article).to eq(false)
-      expect(article_course_timeslice.first_revision).to be_nil
-      article_course_timeslice.update_cache_from_revisions [revision4, revision5]
-      expect(article_course_timeslice.revision_count).to eq(0)
-      expect(article_course_timeslice.character_sum).to eq(0)
-      expect(article_course_timeslice.references_count).to eq(0)
-      expect(article_course_timeslice.user_ids).to eq([])
-      expect(article_course_timeslice.new_article).to eq(false)
-      expect(article_course_timeslice.first_revision).to be_nil
-    end
-  end
 
   describe '.bulk_update_from_acuwt' do
     let(:user1) { create(:user, username: 'User1') }
