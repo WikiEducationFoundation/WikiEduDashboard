@@ -9,20 +9,18 @@ require_dependency "#{Rails.root}/lib/duplicate_article_deleter"
 require_dependency "#{Rails.root}/lib/utils/replica_timeslice_bounds"
 
 #= Fetches revision data from API
-# This class is intended to be used in four main ways:
+# This class is intended to be used in three main ways:
 # 1. To fetch revisions and scores for a given course over a period:
 #    - First, fetch the revisions using `fetch_revision_data_for_course`.
 #    - Then, fetch the scores by calling `fetch_score_data_for_course`, passing the array
 #      of revisions obtained earlier. These are done in separate steps for performance reasons,
 #      since fetching scores can be expensive.
-# 2. To fetch revisions (without scores) for a given set of users over a period:
-#    - Use `fetch_revision_data_for_users` as the entry point.
-# 3. To fetch revisions and scores for a given set of users over a period, also importing
+# 2. To fetch revisions and scores for a given set of users over a period, also importing
 #    Article records as a side effect (used by UpdateTimeslicesScopedArticle):
 #    - Use `fetch_revision_data_for_users_with_articles_only` to get revisions with articles.
 #    - Filter the returned revisions to the target articles.
 #    - Then call `fetch_score_data_for_course` on the filtered revisions.
-# 4. To fetch revisions, import Article records, and fetch scores for a given set of users
+# 3. To fetch revisions, import Article records, and fetch scores for a given set of users
 #    over a period in one step (used by CourseRevisionUpdater for new users):
 #    - Use `fetch_revision_data_for_users_with_articles` as the entry point.
 class RevisionDataManager
@@ -77,15 +75,6 @@ class RevisionDataManager
     (revisions_in_spaces, revisions_out_spaces) = partition_revisions(revisions)
 
     revisions_out_spaces.concat @importer.get_revision_scores(revisions_in_spaces)
-  end
-
-  # This method gets revisions for some specific users.
-  # It does not fetch scores. It has no side effects.
-  def fetch_revision_data_for_users(users, timeslice_start, timeslice_end)
-    all_sub_data = get_course_revisions(users, timeslice_start, timeslice_end)
-    users = user_dict_from_sub_data(all_sub_data)
-
-    sub_data_to_revision_attributes(all_sub_data, users)
   end
 
   # Like fetch_revision_data_for_users_with_articles but skips the reference-counter

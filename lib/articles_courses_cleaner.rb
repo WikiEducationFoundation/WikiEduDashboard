@@ -4,7 +4,7 @@ require_dependency "#{Rails.root}/lib/cleaner_helper"
 require_dependency "#{Rails.root}/lib/timeslice_cleaner"
 
 #= Cleaner for ArticlesCourses that are not part of a course anymore.
-class ArticlesCoursesCleaner # rubocop:disable Metrics/ClassLength
+class ArticlesCoursesCleaner
   include CleanerHelper
 
   ################
@@ -91,15 +91,6 @@ class ArticlesCoursesCleaner # rubocop:disable Metrics/ClassLength
     )
   end
 
-  # Legacy reset (full re-fetch). It involves the following actions:
-  # - Mark timeslices for those articles as needs_update
-  # - Remove article course records for those articles (if they exist)
-  # - Remove article course timeslices for those articles
-  def reset_legacy(articles, wiki = nil)
-    mark_as_needs_update(articles, wiki)
-    delete_article_course(articles.pluck(:id))
-  end
-
   # Resets articles that should be excluded from the course stats from now on
   # (e.g. articles that moved to an untracked namespace).
   # For ACUWT courses, no re-fetching is needed: the articles' ACUWT rows already hold
@@ -170,63 +161,9 @@ class ArticlesCoursesCleaner # rubocop:disable Metrics/ClassLength
                                   .pluck(:article_id)
   end
 
-  # Returns article ids for every article edited before the current course start date
-  def article_ids_edited_beofre_start
-    ArticleCourseTimeslice.where(course: @course)
-                          .where('end <= ?', @course.start)
-                          .where.not(user_ids: nil)
-                          .distinct
-                          .pluck(:article_id)
-  end
-
-  # Returns article ids for every article edited before the current course start date
-  def article_ids_edited_after_start
-    ArticleCourseTimeslice.where(course: @course)
-                          .where('start >= ?', @course.start)
-                          .where.not(user_ids: nil)
-                          .distinct
-                          .pluck(:article_id)
-  end
-
-  # Returns article ids for every article edited after the current course end date
-  def article_ids_edited_after_end
-    ArticleCourseTimeslice.where(course: @course)
-                          .where('start > ?', @course.end)
-                          .where.not(user_ids: nil)
-                          .distinct
-                          .pluck(:article_id)
-  end
-
-  # Returns article ids for every article edited before the current course end date
-  def article_ids_edited_before_end
-    ArticleCourseTimeslice.where(course: @course)
-                          .where('end <= ?', @course.end)
-                          .where.not(user_ids: nil)
-                          .distinct
-                          .pluck(:article_id)
-  end
-
   def delete_article_course(article_ids)
     article_ids.each_slice(DELETE_BATCH_SIZE) do |slice|
       ArticlesCourses.where(course: @course).where(article_id: slice).delete_all
     end
-  end
-
-  def mark_as_needs_update(article_batch, wiki)
-    timeslices = @course.article_course_timeslices.where(article: article_batch)
-    timeslice_cleaner = TimesliceCleaner.new(@course)
-    timeslice_cleaner.reset_timeslices_that_need_update_from_article_timeslices(
-      timeslices, wiki:
-    )
-  end
-
-  def touch_timeslices(article_batch)
-    # rubocop:disable Rails/SkipsModelValidations
-    # Using touch to update the timestamps so article caches are updated during
-    # next update
-    ArticleCourseTimeslice.where(course: @course)
-                          .where(article_id: article_batch)
-                          .touch_all(:updated_at)
-    # rubocop:enable Rails/SkipsModelValidations
   end
 end

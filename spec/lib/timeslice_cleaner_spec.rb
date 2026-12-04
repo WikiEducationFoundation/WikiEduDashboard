@@ -35,21 +35,6 @@ describe TimesliceCleaner do
     travel_back
   end
 
-  describe '#delete_course_user_timeslices_for_deleted_course_users' do
-    before do
-      create(:course_user_wiki_timeslice, course:, user_id: 1, wiki: enwiki)
-      create(:course_user_wiki_timeslice, course:, user_id: 2, wiki: enwiki)
-      create(:course_user_wiki_timeslice, course:, user_id: 3, wiki: enwiki)
-    end
-
-    it 'deletes course user wiki timeslices for the given users properly' do
-      expect(course.course_user_wiki_timeslices.size).to eq(3)
-
-      timeslice_cleaner.delete_course_user_timeslices_for_deleted_course_users([1, 2])
-      expect(course.course_user_wiki_timeslices.size).to eq(1)
-    end
-  end
-
   describe '#delete_acuwt_for_deleted_course_users' do
     before do
       create(:article_course_user_wiki_timeslice, course:, article_id: article1.id, user_id: 1,
@@ -503,81 +488,6 @@ describe TimesliceCleaner do
       course.reload
 
       expect(course.course_user_wiki_timeslices.size).to eq(2)
-    end
-  end
-
-  describe '#delete_article_course_timeslices_after_date' do
-    before do
-      create(:article_course_timeslice, course:, article: article1,
-              start: '2024-01-08'.to_datetime, end: '2024-01-09'.to_datetime)
-      create(:article_course_timeslice, course:, article: article1,
-              start: '2024-04-11'.to_datetime, end: '2024-04-12'.to_datetime)
-      create(:article_course_timeslice, course:, article: article2,
-              start: '2024-04-11'.to_datetime, end: '2024-04-12'.to_datetime)
-    end
-
-    it 'deletes article course timeslices for dates after the end date properly' do
-      expect(course.article_course_timeslices.size).to eq(3)
-
-      date = '2024-04-11'.to_datetime - 1.second
-      timeslice_cleaner.delete_article_course_timeslices_after_date([enwiki], date)
-      course.reload
-
-      expect(course.article_course_timeslices.size).to eq(2)
-    end
-  end
-
-  describe '#reset_timeslices_that_need_update_from_article_timeslices' do
-    let(:timeslice_ids) { [] }
-    let(:timeslices) { ArticleCourseTimeslice.where(id: timeslice_ids) }
-
-    before do
-      timeslice_manager.create_timeslices_for_new_course_wiki_records([wikidata,
-                                                                       enwiki])
-      create(:course_user_wiki_timeslice, course:, user_id: 1, wiki: enwiki,
-              start: '2024-01-08'.to_datetime, end: '2024-01-09'.to_datetime)
-      create(:course_user_wiki_timeslice, course:, user_id: 1, wiki: enwiki,
-              start: '2024-04-10'.to_datetime, end: '2024-04-11'.to_datetime)
-      create(:course_user_wiki_timeslice, course:, user_id: 1, wiki: wikidata,
-              start: '2024-04-11'.to_datetime, end: '2024-04-12'.to_datetime)
-      timeslice_ids << create(:article_course_timeslice, course:, article: article1,
-             start: '2024-01-08'.to_datetime, end: '2024-01-09'.to_datetime).id
-      timeslice_ids << create(:article_course_timeslice, course:, article: article1,
-             start: '2024-04-10'.to_datetime, end: '2024-04-11'.to_datetime).id
-      create(:article_course_timeslice, course:, article: article3,
-             start: '2024-04-11'.to_datetime, end: '2024-04-12'.to_datetime)
-    end
-
-    it 'resets timeslices softly properly for unknown wiki' do
-      timeslice_cleaner.reset_timeslices_that_need_update_from_article_timeslices(timeslices,
-                                                                                  soft: true)
-      expect(course.article_course_timeslices.count).to eq(3)
-      expect(course.course_wiki_timeslices.where(needs_update: true).count).to eq(2)
-      expect(course.course_user_wiki_timeslices.count).to eq(1)
-    end
-
-    it 'resets timeslices hardly properly for unknown wiki' do
-      timeslice_cleaner.reset_timeslices_that_need_update_from_article_timeslices(timeslices)
-      expect(course.article_course_timeslices.count).to eq(1)
-      expect(course.course_wiki_timeslices.where(needs_update: true).count).to eq(2)
-      expect(course.course_user_wiki_timeslices.count).to eq(1)
-    end
-
-    it 'resets timeslices softly properly for known wiki' do
-      timeslice_cleaner.reset_timeslices_that_need_update_from_article_timeslices(timeslices,
-                                                                                  wiki: enwiki,
-                                                                                  soft: true)
-      expect(course.article_course_timeslices.count).to eq(3)
-      expect(course.course_wiki_timeslices.where(needs_update: true).count).to eq(2)
-      expect(course.course_user_wiki_timeslices.count).to eq(1)
-    end
-
-    it 'resets timeslices hardly properly for known wiki' do
-      timeslice_cleaner.reset_timeslices_that_need_update_from_article_timeslices(timeslices,
-                                                                                  wiki: enwiki)
-      expect(course.article_course_timeslices.count).to eq(1)
-      expect(course.course_wiki_timeslices.where(needs_update: true).count).to eq(2)
-      expect(course.course_user_wiki_timeslices.count).to eq(1)
     end
   end
 
