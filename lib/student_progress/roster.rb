@@ -94,13 +94,18 @@ module StudentProgress
     end
 
     # `non_empty` skips the slices with no contributors, which are the bulk of them.
+    # ACUWT courses get one row per user, so each student's own work can be told apart.
     def timeslices_by_article
       @timeslices_by_article ||= begin
         article_ids = assignments_by_user.values.flatten.select(&:editing?)
                                          .filter_map(&:article_id).uniq
-        ArticleCourseTimeslice.where(course_id: @course.id, article_id: article_ids)
-                              .non_empty.group_by(&:article_id)
+        timeslice_class.where(course_id: @course.id, article_id: article_ids)
+                       .non_empty.group_by(&:article_id)
       end
+    end
+
+    def timeslice_class
+      @course.use_acuwt? ? ArticleCourseUserWikiTimeslice : ArticleCourseTimeslice
     end
 
     def claim_taker_ids
