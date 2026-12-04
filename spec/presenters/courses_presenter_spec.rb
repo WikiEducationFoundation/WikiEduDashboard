@@ -16,6 +16,49 @@ describe CoursesPresenter do
       expect(subject.trained_count).to eq(1)
       expect(subject.trained_percent).to eq(50.0)
     end
+
+    it 'has no trained percentage when there are no students' do
+      course.update(user_count: 0, trained_count: 0)
+      expect(subject.trained_percent).to be_nil
+    end
+  end
+
+  describe '#visible_totals' do
+    let(:campaign) { create(:campaign) }
+    let(:course) do
+      create(:course, user_count: 10, trained_count: 5, view_sum: 100, character_sum: 5175)
+    end
+    let(:private_course) do
+      create(:course, slug: 'Private/Course_(term)', private: true, user_count: 2,
+                      trained_count: 2, view_sum: 50, character_sum: 5175)
+    end
+    let(:presenter) { described_class.new(current_user: user, campaign_param: campaign.slug) }
+
+    before do
+      create(:campaigns_course, campaign:, course:)
+      create(:campaigns_course, campaign:, course: private_course)
+    end
+
+    context 'for an admin, who sees private courses in the list' do
+      let(:user) { create(:admin) }
+
+      it 'includes private courses in every figure' do
+        totals = presenter.visible_totals
+        expect([totals.course_count, totals.user_count, totals.view_sum, totals.word_count])
+          .to eq([2, 12, 150, 2000])
+        expect(totals.trained_percent.round(1)).to eq(58.3)
+      end
+    end
+
+    context 'for someone who cannot see private courses' do
+      let(:user) { nil }
+
+      it 'leaves private courses out of every figure' do
+        totals = presenter.visible_totals
+        expect([totals.course_count, totals.user_count, totals.view_sum, totals.word_count])
+          .to eq([1, 10, 100, 1000])
+      end
+    end
   end
 
   describe '#campaign_articles' do
@@ -229,6 +272,43 @@ describe CoursesPresenter do
         search = 'rage'
         expect(subject.search_courses(search)).not_to be_empty
       end
+    end
+  end
+
+  describe '#article_search_terms' do
+    it 'returns an empty string when no article filters are set' do
+      presenter = described_class.new(current_user: nil)
+      expect(presenter.article_search_terms).to eq('')
+    end
+
+    it 'formats active text, school, and range filters' do
+      presenter = described_class.new(
+        current_user: nil,
+        article_title: 'Physics',
+        school: ['GLAM Bibliotecas da USP', ''],
+        char_added_from: '100',
+        char_added_to: '500',
+        view_count_from: '10'
+      )
+      expect(presenter.article_search_terms).to eq(
+        'title: Physics, school: GLAM Bibliotecas da USP, char_added: 100 - 500, views: 10 - '
+      )
+    end
+  end
+
+  describe '#article_sort_class' do
+    it 'defaults to descending on char_added when no sort column is set' do
+      presenter = described_class.new(current_user: nil)
+      expect(presenter.article_sort_class('char_added', 'desc')).to eq('desc')
+      expect(presenter.article_sort_class('title', 'asc')).to eq('')
+    end
+
+    it 'returns the downcased direction for the active sort column' do
+      presenter = described_class.new(
+        current_user: nil, sort_column: 'title', sort_direction: 'ASC'
+      )
+      expect(presenter.article_sort_class('title', 'asc')).to eq('asc')
+      expect(presenter.article_sort_class('char_added', 'desc')).to eq('')
     end
   end
 end

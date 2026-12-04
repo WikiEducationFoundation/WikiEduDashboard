@@ -12,6 +12,14 @@ class CoursesPresenter
     @campaign_param = campaign_param
     @page = options[:page]
     @tag = options[:tag]
+    @article_title = options[:article_title]
+    @school = options[:school]
+    @char_added_from = options[:char_added_from]
+    @char_added_to = options[:char_added_to]
+    @references_count_from = options[:references_count_from]
+    @references_count_to = options[:references_count_to]
+    @view_count_from = options[:view_count_from]
+    @view_count_to = options[:view_count_to]
     @sort_column = options[:sort_column]
     @sort_direction = options[:sort_direction]
     @courses_list = courses_list || campaign_courses
@@ -68,17 +76,42 @@ class CoursesPresenter
   MAX_LISTED_ARTICLES = MAX_ARTICLE_PAGE * PER_PAGE
 
   # Returns a scoped query for ranked articles_courses using a deferred join via RankedArticlesCoursesQuery # rubocop:disable Layout/LineLength
-  def articles_courses_scope
-    return @articles_courses_scope unless @articles_courses_scope.nil?
+  def ranked_articles_query
+    @ranked_articles_query ||= Query::RankedArticlesCoursesQuery.new(
+      **ranked_articles_courses_query_params
+    )
+  end
 
-    @articles_courses_scope = Query::RankedArticlesCoursesQuery.new(
+  def articles_courses_scope
+    ranked_articles_query.scope
+  end
+
+  def ranked_articles_courses_query_params
+    base_query_params.merge(filter_query_params)
+  end
+
+  def base_query_params
+    {
       courses: course_ids_and_slugs,
       per_page: PER_PAGE,
       offset:,
       too_many: too_many_articles?,
       sort_column: @sort_column,
       sort_direction: @sort_direction
-    ).scope
+    }
+  end
+
+  def filter_query_params
+    {
+      article_title: @article_title,
+      char_added_from: @char_added_from,
+      char_added_to: @char_added_to,
+      references_count_from: @references_count_from,
+      references_count_to: @references_count_to,
+      view_count_from: @view_count_from,
+      view_count_to: @view_count_to,
+      school: @school
+    }
   end
 
   # Fetch and index articles by ID for efficient lookup
@@ -92,9 +125,48 @@ class CoursesPresenter
                         .index_by(&:id)
   end
 
+  ARTICLE_RANGE_FILTERS = {
+    'char_added' => %i[char_added_from char_added_to],
+    'references' => %i[references_count_from references_count_to],
+    'views' => %i[view_count_from view_count_to]
+  }.freeze
+
+  def article_search_terms
+    parts = []
+    parts << "title: #{@article_title}" if @article_title.present?
+    schools = Array(@school).reject(&:blank?)
+    parts << "school: #{schools.join(', ')}" if schools.any?
+
+    ARTICLE_RANGE_FILTERS.each do |label, (min_key, max_key)|
+      min_val = filter_query_params[min_key]
+      max_val = filter_query_params[max_key]
+      parts << "#{label}: #{min_val} - #{max_val}" if min_val.present? || max_val.present?
+    end
+
+    parts.join(', ')
+  end
+
+  def article_filters_present?
+    filter_query_params.values.any? do |v|
+      v.is_a?(Array) ? v.any?(&:present?) : v.present?
+    end
+  end
+
+  def article_sort_class(column, default_order = 'desc')
+    if @sort_column.blank?
+      column == 'char_added' ? default_order : ''
+    elsif @sort_column == column
+      @sort_direction.to_s.downcase
+    else
+      ''
+    end
+  end
+
   # Create paginated collection for articles_courses data
   def paginated_articles_courses
-    total = listed_count(campaign_articles_count)
+    total = listed_count(
+      article_filters_present? ? ranked_articles_query.total_count : campaign_articles_count
+    )
     WillPaginate::Collection.create(current_page, PER_PAGE, total) do |pager|
       pager.replace(articles_courses_scope)
     end
@@ -180,11 +252,25 @@ class CoursesPresenter
   end
 
   def search_courses(q)
-    courses.joins(:instructors).includes(:instructors).where(
-      'lower(title) like ? OR lower(school) like ? ' \
-      'OR lower(term) like ? OR lower(username) like ?',
-      "%#{q}%", "%#{q}%", "%#{q}%", "%#{q}%"
-    ).distinct.paginate(page: @page, per_page: 25)
+    scope = courses.joins(:instructors).includes(:instructors)
+    scope = scope.left_joins(:confidential_course_detail) if admin_search?
+    scope.where(search_conditions, q: "%#{q}%").distinct.paginate(page: @page, per_page: 25)
+  end
+
+  # A privacy-mode course's real title and institution live in
+  # ConfidentialCourseDetail, not on the course, so an ordinary search cannot
+  # match them — which is the point. Admins do need to find a course by its real
+  # name, so their search reaches into the detail record as well.
+  def admin_search?
+    @current_user&.admin? || false
+  end
+
+  def search_conditions
+    conditions = 'lower(title) like :q OR lower(school) like :q ' \
+                 'OR lower(term) like :q OR lower(username) like :q'
+    return conditions unless admin_search?
+    conditions + ' OR lower(confidential_course_details.real_title) like :q' \
+                 ' OR lower(confidential_course_details.real_school) like :q'
   end
 
   def school_options
@@ -223,6 +309,15 @@ class CoursesPresenter
                      else
                        aggregated_courses.pick(Arel.sql(COURSE_SUMS_SQL))
                      end
+  end
+
+  # Totals over every course this viewer can see, for the header stats on the
+  # home page and campaign edit page. Organizers see private courses in the
+  # list there, so for them these include private courses too. They aren't
+  # cached, because course_sums is cached per campaign and shown to viewers
+  # who can't see private courses.
+  def visible_totals
+    @visible_totals ||= CourseTotals.new(*courses.pick(Arel.sql(COURSE_SUMS_SQL)).map(&:to_i))
   end
 
   # Campaign aggregates are cached under the campaign and shown to every
@@ -279,8 +374,9 @@ class CoursesPresenter
     campaign&.course_string_prefix || Features.default_course_string_prefix
   end
 
+  # Nil when there are no students, which pages show as "—".
   def trained_percent
-    return 100 if user_count.zero?
+    return if user_count.zero?
     100 * trained_count.to_f / user_count
   end
 

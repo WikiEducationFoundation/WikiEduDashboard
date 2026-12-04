@@ -255,18 +255,29 @@ describe UpdateCourseStats do
       expect(course.revision_count).to eq(0)
     end
 
-    it 'tracks update errors properly in Replica' do
+    # A failed revisions fetch used to be logged as a finished update with the
+    # failed timeslices recorded as empty.
+    it 'stops the course update when Replica requests keep failing' do
       allow(Sentry).to receive(:capture_exception)
+      allow(Sentry).to receive(:capture_message)
+      allow_any_instance_of(Replica).to receive(:sleep)
 
       # Raising errors only in Replica
       stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*}).to_raise(Errno::ECONNREFUSED)
       VCR.use_cassette 'course_update/replica' do
         subject
       end
-      sentry_tag_uuid = subject.sentry_tag_uuid
-      # one error for each timeslice that tried to update
-      expect(course.flags['update_logs'][1]['error_count']).to eq 5
-      expect(course.flags['update_logs'][1]['sentry_tag_uuid']).to eq sentry_tag_uuid
+
+      expect(Sentry).to have_received(:capture_message).once
+        .with(a_string_matching(/request-failed/),
+              hash_including(tags: { update_service_id: subject.sentry_tag_uuid,
+                                     course: course.slug, http_status: nil }))
+      expect(subject.error_count).to be_positive
+
+      # Left as an unfinished update, not logged as a finished one.
+      course.reload
+      expect(course.flags['update_logs']).to be_blank
+      expect(course.flags['unfinished_update_logs'].values.last['start_time']).to eq(date)
     end
 
     it 'tracks update errors properly in WikiApi' do
@@ -313,6 +324,9 @@ describe UpdateCourseStats do
 
       before do
         allow(Features).to receive(:wiki_ed?).and_return(false)
+        # No revisions, so the update runs to the end instead of stopping early.
+        stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
+          .to_return(status: 200, body: '{ "success": true, "data": [] }')
       end
 
       it 'skips article status updates' do

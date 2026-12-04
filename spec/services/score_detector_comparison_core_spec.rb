@@ -9,6 +9,12 @@ describe ScoreDetectorComparisonCore do
   let(:model_5) { RevisionAiScore::ORIGINALITY_5_KEY }
   let(:model_5_max) { RevisionAiScore::ORIGINALITY_5_MAX_KEY }
   let(:paratrace) { RevisionAiScore::PARATRACE_V10_KEY }
+  let(:gptzero) { RevisionAiScore::GPTZERO_5_0B_KEY }
+  let(:gptzero_response) do
+    { 'version' => '2026-11-04-base',
+      'documents' => [{ 'predicted_class' => 'human', 'completely_generated_prob' => 0.0001,
+                        'sentences' => [{ 'generated_prob' => 0.0002 }] }] }
+  end
   let(:paratrace_response) do
     { 'detector_version' => 'v10-ft-g', 'credits_charged' => 1, 'credits_remaining' => 499,
       'documents' => [{ 'document' => 'text', 'probability' => 0.0002, 'verdict' => 'human',
@@ -44,6 +50,8 @@ describe ScoreDetectorComparisonCore do
     allow(ScoreDetectorComparisonCoreWorker).to receive(:perform_async).and_return('jid')
     allow(OriginalityApi).to receive(:credit_balance).and_return(1_000)
     allow(ParatraceApi).to receive(:credit_balance).and_return(500)
+    allow(GptzeroApi).to receive(:credit_balance).and_return(20_000)
+    allow(AiDetector.for(gptzero).client).to receive(:inference).and_return(gptzero_response)
     allow(AiDetector.for(paratrace).client).to receive(:inference).and_return(paratrace_response)
     allow(AiDetector.for(pangram).client).to receive(:inference).and_return(pangram_response)
     allow(AiDetector.for(model_5).client).to receive(:inference)
@@ -60,6 +68,15 @@ describe ScoreDetectorComparisonCore do
 
       expect(described_class.units.map(&:id)).to eq(core_ids.sort)
     end
+
+    it "takes a named sample's units instead, one per distinct text" do
+      first = AiDetectionSample.create!(sample_name: 'short_ladder', plain_text: 'One sentence.')
+      AiDetectionSample.create!(sample_name: 'short_ladder_copy', plain_text: 'One sentence.')
+      second = AiDetectionSample.create!(sample_name: 'short_ladder', plain_text: 'Two sentences.')
+
+      expect(described_class.units(sample_names: %w[short_ladder short_ladder_copy]).map(&:id))
+        .to eq([first.id, second.id])
+    end
   end
 
   describe '.plan' do
@@ -72,6 +89,7 @@ describe ScoreDetectorComparisonCore do
       expect(report[model_5_max][:pending_units]).to eq(4)
       expect(report['originality_credit_balance']).to eq(1_000)
       expect(report['paratrace_credit_balance']).to eq(500)
+      expect(report['gptzero_credit_balance']).to eq(20_000)
     end
   end
 
@@ -82,11 +100,21 @@ describe ScoreDetectorComparisonCore do
       expect(ScoreDetectorComparisonCoreWorker)
         .to have_received(:perform_async).with(described_class.run['id'])
       expect(status).to include('state' => 'running',
-                                'start_balances' => { 'originality' => 1_000, 'paratrace' => 500 },
-                                'detectors' => [pangram, model_5, model_5_max, paratrace],
-                                'max_credits' => { 'originality' => 100, 'paratrace' => 100 })
+                                'start_balances' => { 'originality' => 1_000, 'paratrace' => 500,
+                                                      'gptzero' => 20_000 },
+                                'detectors' => [pangram, model_5, model_5_max, paratrace, gptzero],
+                                'max_credits' => { 'originality' => 100, 'paratrace' => 100,
+                                                   'gptzero' => 100 })
       expect(status).not_to have_key('unit_ids')
       expect(described_class.run['unit_ids']).to eq(core_ids.sort)
+    end
+
+    it "records a named sample as the run's texts" do
+      unit = AiDetectionSample.create!(sample_name: 'short_ladder', plain_text: 'One sentence.')
+      described_class.start(max_credits: 100, sample_names: ['short_ladder'])
+
+      expect(described_class.run).to include('sample_names' => ['short_ladder'],
+                                             'unit_ids' => [unit.id])
     end
 
     it 'refuses the production key' do
@@ -108,9 +136,9 @@ describe ScoreDetectorComparisonCore do
 
       core_ids.each do |id|
         expect(RevisionAiScore.where(sample_id: id).pluck(:check_type))
-          .to include(pangram, model_5, model_5_max, paratrace)
+          .to include(pangram, model_5, model_5_max, paratrace, gptzero)
       end
-      expect(described_class.status).to include('state' => 'finished', 'scored' => 16,
+      expect(described_class.status).to include('state' => 'finished', 'scored' => 20,
                                                 'failed' => 0)
       credits = AiDetectionSample.where(id: core_ids).sum { |unit| unit.word_count.fdiv(100).ceil }
       expect(described_class.status['phases'][model_5_max])
@@ -181,14 +209,15 @@ describe ScoreDetectorComparisonCore do
 
   describe 'credit caps' do
     it 'takes a cap per vendor' do
-      described_class.start(max_credits: { originality: 100, paratrace: 20 })
+      described_class.start(max_credits: { originality: 100, paratrace: 20, gptzero: 5_000 })
 
-      expect(described_class.status['max_credits']).to eq('originality' => 100, 'paratrace' => 20)
+      expect(described_class.status['max_credits'])
+        .to eq('originality' => 100, 'paratrace' => 20, 'gptzero' => 5_000)
     end
 
     it 'refuses a hash that leaves out a vendor in the run' do
       expect { described_class.start(max_credits: { originality: 100 }) }
-        .to raise_error(ArgumentError, /paratrace/)
+        .to raise_error(ArgumentError, /paratrace.*gptzero/)
     end
 
     it "stops when one vendor's spending passes its own cap" do
@@ -245,6 +274,7 @@ describe ScoreDetectorComparisonCore do
     it 'does not read the Originality balance for a Pangram-only run' do
       expect(OriginalityApi).not_to receive(:credit_balance)
       expect(ParatraceApi).not_to receive(:credit_balance)
+      expect(GptzeroApi).not_to receive(:credit_balance)
 
       described_class.start(max_credits: 100, detectors: [pangram])
       run_steps

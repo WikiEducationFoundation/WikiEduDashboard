@@ -48,17 +48,23 @@ one credit per 100 words per check for both 5.0 models through the API (observed
 2026-11-17; their pricing page lists 5.0 Max at ten times that, but the 2026-11 core run
 billed Max the same as 5.0). ParaTrace bills one credit per started 512 tokens of each
 text (about 400 words by its docs, about 365 on our texts), at least one per text; the
-dry run estimates 1.4 tokens per word, as measured on 20 core texts. Always dry-run first.
+dry run estimates 1.4 tokens per word, as measured on 20 core texts. GPTZero bills one
+credit per word, counted as `word_count` counts them (14,065 credits for 14,063 words on 20
+core texts); our sponsored plan has 20 million. Always dry-run first.
 
 Detectors offered for comparison scoring are `AiDetector.keys`: Pangram 4.1, Originality
 5.0 and Originality 5.0 Max (since 2026-11), and ParaTrace v10 (`ParaTrace v10`, pinned to
-detector version `v10-ft-g`, strict operating point; since 2026-11-18). Retired detectors keep their stored rows:
+detector version `v10-ft-g`, strict operating point; since 2026-11-18), and GPTZero
+(`GPTZero 5.0b`, pinned to model `2026-11-04-base`, which the API reports as `neatVersion` 5.0b; since
+2026-11-30). GPTZero scores any text it detects as non-English with its multilingual model,
+whatever version is requested; the client fails that text (`GptzeroApi::LanguageRerouted`)
+rather than storing a multilingual result or stopping the run. Retired detectors keep their stored rows:
 Pangram 3 (API shut down 2026-09-30); comparison rows under `Pangram 4`, all scored as
 4.0 before Pangram moved `pangram-4` to 4.1 on 2026-10-19 (to be relabelled `Pangram 4.0`
 when the comparison page shows 4.0 and 4.1 side by side); and Originality's classic
 models and AI Allowance 15/40 (replaced by 5.0). `Pangram 4.1` refuses results from any other
 version, and scoring stops when Pangram or Originality answers with a different model
-than the key names (ParaTrace too). Production alerting keeps the `Pangram 4` key, which follows
+than the key names (ParaTrace and GPTZero too). Production alerting keeps the `Pangram 4` key, which follows
 whatever version Pangram serves (`details['version']` records it).
 
 ## 1. Build a sample
@@ -169,13 +175,15 @@ ScoreDetectorComparisonCore.status                                  # progress, 
 ScoreDetectorComparisonCore.stop                                    # stop after the current chunk
 ```
 
-`start(detectors: [...])` limits the run to some detectors. The run stops on its own,
+`start(detectors: [...])` limits the run to some detectors, and `plan` and `start` with
+`sample_names: [...]` score those samples' units instead of the core texts, with the same
+safeguards (see Short texts below). The run stops on its own,
 saying why in `status['message']`, when:
 - a vendor answers with a different model version;
 - ten calls in a row fail, or 50 calls of one detector fail;
 - a vendor's credits spent since this start pass its cap. `max_credits` is one number
   for every vendor that bills credits, or a hash naming each one, such as
-  `max_credits: { originality: 40_000, paratrace: 900 }`;
+  `max_credits: { originality: 40_000, paratrace: 900, gptzero: 3_000_000 }`;
 - a credit-billed detector's first ten texts cost more than twice the estimate (added
   for 5.0 Max, whose listed price was ten times 5.0's).
 
@@ -198,6 +206,219 @@ bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/lo
 ```
 
 The export holds scores and window or segment details, no text.
+
+## Short texts
+
+The core texts are at least 88 words long (the human ones at least 125), so they can't show
+where detectors stop being reliable on short text. The short-text round (December 2026) uses
+a new, independent sample from one sentence to about 300 words: pre-ChatGPT student edits,
+each paired with an AI edit of the same article. Its samples go below the 500-character floor
+of production alerting, so they're built with `min_text_length:`; production alerting keeps
+its floor. Originality refuses texts under 50 words, so it has no result there.
+
+### Student edits (`BuildAiDetectionSampleFromShortStudentEdits`)
+
+In a production console. It takes single article edits by students in pre-ChatGPT Wiki Ed
+courses and fills 200 texts per sentence band (1, 2–3, 4–6, 7–12, 13+ up to 300 words),
+half additions and half edits of existing text. In short:
+- **Students:** each student once, in a random order fixed by the seed, with the article
+  edits from all their pre-ChatGPT English Wikipedia courses (`usercontribs`, within course
+  dates and never after ChatGPT's release on 2022-11-30) in their own seeded order. At most 10
+  edits are fetched per student, and at most 2 units kept, 1 per page. A student whose edit
+  listing fails is tried again on the next run; visited students are remembered in a
+  `Setting`.
+- **Left out:** the student's own reverts; every page behind the core comparison's texts, and
+  any unit whose text is a core text; page creations; edits whose diff marks moved text;
+  edits that changed more than one place in the article; edits with no prose or over 300
+  words.
+- **Text:** each unit is the text `GetRevisionPlaintext` extracts from the edit, counted in
+  prose sentences (`ProseSentences`).
+- **Edit type** (`DiffEditSummary`): an edit that rewrote a line, or deleted prose and added
+  new lines in the same place, is an edit; one that only added lines or whole sentences is
+  an addition.
+- **Copyedits:** an edit must have written at least 15% of its unit's prose words
+  (`changed_fraction`, counted with `WikitextProse`, so a link or reference change isn't
+  writing). Below that it's a copyedit that brings someone else's paragraph along.
+- **Metadata** keeps what generating the AI partner needs (page, parent revision, the line
+  where the edit landed, the text it replaced) and the edit's new prose words and
+  `changed_fraction`.
+
+```ruby
+terms = %w[fall_2019 spring_2020 summer_2020 fall_2020 spring_2021 summer_2021 fall_2021 spring_2022]
+builder = BuildAiDetectionSampleFromShortStudentEdits.new(sample_name: 'short_student_edits_2026_12', terms:)
+builder.report  # units per band and type, what the run fetched and skipped
+```
+
+A run stops when every band and type is full or after `max_fetches:` (10,000) edit texts. The
+same call again continues where it stopped. In a 479-fetch trial on a local copy of Wiki Ed's
+database (2 units per band and type), about a third of fetched edits qualified; the rest had
+no prose (111), were copyedits (73), changed several places (73), moved text (41), were over
+300 words (21), or were page creations (11).
+
+### AI partner edits (`exemplars/generate_short_edits.py`, `short_texts/extract_ai_edits.rb`)
+
+Each student edit gets one AI partner from the six current models, which take turns within
+each band and edit type. The model sees the whole article as it stood just before the
+student's edit, has web access, and is asked for the same kind of edit in the same place and
+of about the same size, with nothing about what the student wrote:
+- an addition: "Add about N sentences of new information to the "S" section", or "Add a new
+  section … after the "S" section" when the student's addition began with a heading;
+- an edit of existing text: "Improve this passage from the "S" section: <the passage before
+  the student's edit> … The result should be about W words."
+
+The prompts are in the script (drafted by Claude Code, approved by Sage, 2026-12-01). First
+export the human sample's units in a production console and copy the file here:
+
+```ruby
+File.write('/home/sage/student_edits.json', AiDetectionSample.where(sample_name: 'short_student_edits_2026_12').map(&:attributes).to_json)
+```
+
+Then, on a workstation (the generator uses the local Claude Code, Codex and Gemini API set-up
+described under Building exemplars):
+
+```sh
+python exemplars/generate_short_edits.py --units ~/detector_short_texts/student_edits.json \
+  --store ~/detector_short_texts/ai_edits
+python exemplars/generate_short_edits.py --units ~/detector_short_texts/student_edits.json \
+  --store ~/detector_short_texts/ai_edits --assemble ~/detector_short_texts/ai_edits.jsonl
+bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/short_texts/extract_ai_edits.rb \
+  ~/detector_short_texts/ai_edits.jsonl ~/detector_short_texts/ai_edit_rows.jsonl
+```
+
+The model assignments are saved in the store (`schedule.json`), so a later or larger units
+file keeps them. An edit whose passage can't be placed in the parent article (missing, repeated,
+or in pieces with other text between them) is skipped before any call. Each pair gets at most two
+model calls (`attempts.json`), whether a call fails or its reply is unusable; a parent article
+that can't be fetched just skips the pair for that run. A call that fails on the account's spend
+or usage limit isn't counted, and that vendor makes no more calls in the run while the others
+carry on. The pilot (2026-12-01) hit the Claude org spend limit after about 20 Claude calls, so
+the full run is spread out: run again after a limit resets, and it picks up where each vendor
+stopped. `--models` runs only some models (for example
+`--models claude-sonnet-5-5,claude-fable-5-1`), and `--limit` caps the new calls in one run.
+Runs on different models can go at the same time: each reads `attempts.json` afresh.
+
+The Gemini API's prepaid credits ran out on 2026-12-02 with about 75 Gemini pairs done, and Sage
+decided not to buy more. The 241 Gemini pairs without a reply went to Wikimedia's open-weight
+Qwen3.6-27B (`llm-qwen36-27b`, Lift Wing's public endpoint: no key, 100 requests an hour, a
+32K-token context, no web access), except 15 whose prompts are too long for that context, which
+went to the GPT models in turn:
+
+```sh
+python exemplars/generate_short_edits.py --units ~/detector_short_texts/student_edits.json \
+  --store ~/detector_short_texts/ai_edits --replace gemini-3.6-flash,gemini-3.1-pro-preview \
+  --with llm-qwen36-27b
+```
+
+Qwen gets the same prompt as the other models, including "use the web", which it can't; its
+rows are marked `tools: none` instead of `web`, so the analysis can report it apart.
+
+Fable 5.2 came out while the Fable pairs were under way. On 2026-12-03, with 106 Fable 5.1
+replies done, the 49 Fable pairs without a reply went to `claude-fable-5-2` (`--replace
+claude-fable-5-1 --with claude-fable-5-2`). The 5.1 replies stay. The sample isn't sized to
+measure each model on its own; what matters is whether a new frontier model is much harder to
+detect, and each row's `model` lets the analysis show 5.2 apart from 5.1.
+
+Prompts go to the Claude and Codex CLIs on stdin, since a whole article can be longer than the
+128 KiB Linux allows for one command-line argument. `--assemble` cleans each reply and applies
+it to the parent revision's wikitext: an addition goes in where the student's edit went (after
+the paragraph, when the student inserted sentences into one), an edit replaces the passage.
+Replies that can't be used are marked with a reason and tried again while the pair has a call
+left: empty, a refusal, far longer than asked (a whole article), or copied, meaning more than 20%
+of the reply's 8-word runs are already in the article or in the student's edit (which is on the
+live article, where web access can reach it).
+`extract_ai_edits.rb` diffs each proposed article against the parent revision with
+`GetProposedEditPlaintext` and extracts it exactly as `GetRevisionPlaintext` extracts a real
+edit; nothing is saved to Wikipedia. On the 20 demo student edits, applying each student's own
+saved revision this way reproduced the real extraction exactly (20/20). Rows are `ai` for
+additions and `ai_assisted` for edits (the passage revised was a student's), with the partner's
+revision id, the AI text's own band, and how much of it the AI wrote. As on the student side,
+AI edits that are copyedits (under 15% of their prose written), over 300 words, or without prose
+are left out. Pairs are lost on the AI side for these reasons, so the analysis should report the
+losses by model and band and compare matched pairs as well as the two whole samples. Build the sample in a
+production console:
+
+```ruby
+rows = File.readlines('/home/sage/ai_edit_rows.jsonl').map { |line| JSON.parse(line) }
+BuildAiDetectionSampleFromRows.new(sample_name: 'short_ai_edits_2026_12', rows:, min_text_length: 1).summary
+```
+
+### Scoring
+
+Score both samples with the core job, a small pilot first:
+
+```ruby
+detectors = [RevisionAiScore::PANGRAM_V4_1_KEY, RevisionAiScore::ORIGINALITY_5_KEY,
+             RevisionAiScore::GPTZERO_5_0B_KEY, RevisionAiScore::PARATRACE_V10_KEY]
+samples = %w[short_student_edits_2026_12 short_ai_edits_2026_12]
+ScoreDetectorComparisonCore.plan(sample_names: samples, detectors:)
+# Pilot: stops once a vendor's spend passes its small cap.
+ScoreDetectorComparisonCore.start(sample_names: samples, detectors:,
+                                  max_credits: { originality: 30, paratrace: 30, gptzero: 3_000 })
+# When the pilot's results look right, start again with caps from the plan's estimates.
+```
+
+Pangram 4.1 has no credit balance to cap; the run's ten-failures-in-a-row stop covers its
+timeouts (seen on 2026-12-01). `ExportDetectorComparisonScores` includes these samples'
+scores, identified by sample name and text hash.
+
+The scoring run (2026-12-03 to 12-04) scored all 1,862 texts with all four detectors,
+apart from three refusals. Originality refused unit 4880, whose text is mostly rendered
+cite errors (#7362), and unit 4956, which is under 50 words by Originality's count but
+not ours, because of a non-breaking space (#7363). GPTZero refused unit 5494, a Spanish
+reference list it routed to its multilingual model. One GPTZero run stopped on a 502
+from its balance endpoint, not from a text; starting again carried on. Originality
+received only the 1,354 texts of 50 words or more.
+
+### Analysis (`short_texts/export_short_table.rb`, `short_texts/short_texts_2026_12.py`)
+
+Run locally (2026-12-03) to find where detectors stop being reliable on short texts. Load
+both samples and their production scores into the local copy, then write the table:
+
+```ruby
+# bin/rails runner: student units from the collector's export, AI rows as in production
+student = JSON.parse(File.read(File.expand_path('~/detector_short_texts/student_edits.json')))
+AiDetectionSample.insert_all(student.map { |u| u.except('id').slice(*AiDetectionSample.column_names) })
+rows = File.readlines(File.expand_path('~/detector_short_texts/ai_edit_rows.jsonl')).map { |l| JSON.parse(l) }
+BuildAiDetectionSampleFromRows.new(sample_name: 'short_ai_edits_2026_12', rows:, min_text_length: 1)
+```
+
+```sh
+bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/load_core_scores.rb \
+  ~/detector_short_texts/detector_comparison_short_scores_2026-12.jsonl
+bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/short_texts/export_short_table.rb \
+  ~/detector_short_texts/short_table.csv
+~/.venvs/detector_comparison/bin/python \
+  docs/analytics_scripts/ai_usage_research/detector_comparison/short_texts/short_texts_2026_12.py \
+  ~/detector_short_texts/short_table.csv all --units ~/detector_short_texts/student_edits.json
+```
+
+The script drops every pair listed in `~/detector_short_texts/exclusions.json`, for every
+detector, so each detector is compared on the same texts. The lists came from a
+heuristic screen (short lines, little sentence punctuation, citation patterns) checked by
+hand, plus a search of the AI texts for first-person or meta text:
+
+- 34 student edits that aren't article prose: pasted reference lists and bibliographies,
+  lists, bare headings, drafting notes ("The outline we had that we submitted to Maddy
+  was:"), and redirects. The collector's prose check reads wikitext markup, and these
+  were pasted as plain text.
+- 13 AI replies that include the model talking (Fable 5.1, Fable 5.2, Sonnet, Qwen): "I
+  have everything I need now…", notes about sources it didn't read, and "Sources:" lists
+  of markdown links that Claude's web search tool asks for. Extraction kept the whole
+  reply; a future generation run should drop anything outside the wikitext.
+- 7 pairs where either text contains a rendered "Cite error" message (#7362).
+
+That leaves 947 student edits and 821 AI texts. AI edits of an existing passage are
+labelled `ai_assisted` and count as the AI side. Bands are each text's own sentence count.
+
+Findings: below about four sentences or 50 words, no detector both catches most AI text
+and keeps false positives near zero. Pangram 4.1 flagged none of the student edits at
+any length but caught 12% of one-sentence AI texts and 38% at two or three sentences.
+GPTZero 5.0b caught about half of the one-sentence AI texts, with all six of its false
+positives at one to three sentences. ParaTrace v10 flagged 12% of one-sentence student
+edits. Originality 5.0 doesn't score anything under 50 words and is the strongest
+detector above that. Fable 5.2 (33 texts after exclusions) wasn't clearly harder to
+detect than Fable 5.1; the Claude models were the hardest overall, and Qwen (no web
+search) the easiest.
 
 ## Exemplars and challenge cases
 
@@ -395,6 +616,125 @@ transitions (both positive, old only, new only, neither) per sample and old mode
 humanized-window counts and the score distribution per document label; words per window for
 each detector; baseline false-positive rate per model version; and `cutover_summary.md`
 with the tables.
+
+### November 2026 round (`analysis/export_core_table.rb`, `analysis/round_2026_11.py`)
+
+Compares Pangram 4.1, Originality 5.0 / 5.0 Max, ParaTrace v10 and GPTZero 5.0b with the
+earlier models on the 1,756 core texts. The core run (`ScoreDetectorComparisonCore`) scored
+them on 2026-11-17/18, ParaTrace on 2026-11-19 (5,120 credits) and GPTZero on 2026-11-30
+(about 1.5 million credits of a sponsored plan); the scores were exported, loaded locally with
+`load_core_scores.rb`, and analyzed on 2026-11-18, 2026-11-19 and 2026-11-30.
+
+- `export_core_table.rb` (Rails runner) writes one CSV row per core text and detector:
+  - the unit's group (known-human, article version, base prompts, other strategies,
+    open-weight ladder, Agpedia);
+  - its factors and generation metadata (runner, web searches and fetches, tool steps);
+  - the detector's verdict, alert rule and `DetectorSummary`.
+
+  Scores stored on identical copies of a text count, as on the page.
+- `round_2026_11.py` prints the tables, one section per question: `q1` Pangram 4.0 → 4.1,
+  `q3` Originality 5.0 / Max against AI Allowance, `q4` every detector on whole-text scores
+  (AUC and recall at in-sample false-positive thresholds), `q5` October's candidate
+  conclusions re-tested, `q6` ParaTrace's verdicts, false positives and misses, and `q7`
+  the same for GPTZero, with its per-sentence paraphrase signal.
+
+  ```sh
+  python round_2026_11.py ~/detector_results_2026-11/core_table.csv q1 q3 q4 q5 q6 q7
+  ```
+
+Findings. Detection counts any verdict short of human; intervals are 95% Clopper–Pearson.
+
+- **Pangram 4.0 → 4.1.**
+  - Verdicts are nearly unchanged: 0/578 known-human texts flagged by either (upper bound 0.6%),
+    and 49 of 1,756 texts changed label, none between Human and AI.
+  - The alert rule (a window above 0.9) became far more sensitive. Simple-prompt texts went
+    from 78% to 100%, other strategies from 54% to 96%, Agpedia from 3 to 15 of 16: 363 new
+    alerts, none lost, still none on human text. 4.1 splits texts into more windows (median
+    1 → 3 for other strategies, 5 → 23 for Agpedia), so one of them crosses 0.9.
+  - The humanizer flag never fired on any core text: the highest humanizer score was 0.28,
+    and 0 on human texts. In production it lies behind 252 alerts on its own.
+- **Originality 5.0 against AI Allowance.**
+  - Recall rose from 47% (A40) and 88% (A15) to 99.7% on the other strategies, and from
+    8 and 12 of 16 to 16 of 16 on Agpedia.
+  - 5 of 578 known-human texts (0.9%, 0.3–2.0%) were labelled Mixed, none AI, at 24–70%
+    AI-assisted; Pangram scores all of them 0.
+  - 13.5% of human texts have a segment above 0.9, so a max-segment rule must not be used.
+  - 5.0 Max matched 5.0 on 99.7% of verdicts (score correlation 0.999) and billed the same
+    credits through the API, about 1 per 100 words.
+- **Every detector on whole-text scores** (972 AI texts, thresholds fitted in-sample):
+
+  | Detector | AUC | Recall at 1% FPR |
+  |---|---|---|
+  | Pangram 4.0 | 1.000 | 99.9% |
+  | Originality 5.0 / Max | 1.000 | 99.8% |
+  | ParaTrace v10 | 0.999 | 100.0% |
+  | Pangram 4.1 | 0.999 | 99.4% |
+  | GPTZero 5.0b | 0.998 | 99.6% |
+  | Allowance 15 | 0.993 | 96.0% |
+  | Allowance 40 | 0.990 | 92.9% |
+  | Open Pangram Llama | 0.946 | 79.9% |
+  | Open Pangram RoBERTa | 0.922 | 62.2% |
+  | Desklib | 0.829 | 45.2% |
+
+  - Pangram 4.1 scores human text at about 0 (highest 6e-9), so its in-sample thresholds sit
+    at numerical noise.
+  - On AI texts, 5.0 flags everything 4.1 flags plus 22 more. Two short Sonnet 5.5
+    assignment texts escape both.
+- **ParaTrace v10** (strict operating point):
+  - Verdict recall 99.4% on the 972 AI texts: all base prompts, open-weight ladder and
+    Agpedia texts, and 694 of 700 other-strategy texts. The 6 it misses are short (94–265
+    words) assignment-style texts that Originality 5.0 labels AI.
+  - It flags 23 of the 24 AI texts Pangram 4.1 misses, including both that Originality 5.0
+    misses. Every AI text is flagged by Originality 5.0 or ParaTrace.
+  - 7 of 578 known-human texts flagged (1.2%, 0.5–2.5%), and 0 of 46 article versions.
+    6 are Mixed at an AI fraction of 0.12–0.50. One is labelled AI at probability 0.83
+    (unit 2573, a pre-2023 band article with infobox residue), which every other vendor
+    calls human. Originality 5.0 shares only one of its 5 Mixed texts.
+  - Its threshold on the whole-text probability depends on length: 0.17 for texts of up
+    to 3 windows, 0.36 for longer ones. The verdict follows the probability against that
+    threshold for every text except the 17 labelled Mixed.
+  - Context lowers ParaTrace's probability about as much as Pangram's (one-line 0.92 →
+    ChatGPT-written prompt with web 0.62, Agpedia 0.47), and more than any other detector
+    from GPT-5.6 Luna to GPT-6 Astra (0.91 → 0.64). Its low threshold keeps the verdicts:
+    the full AI label stays at 90–100% for every strategy.
+- **GPTZero 5.0b** (model `2026-11-04-base`):
+  - 0 of 578 known-human texts flagged (upper bound 0.6%) and 0 of 46 article versions. Its
+    highest whole-text score on a known-human text is 0.064.
+  - Verdict recall 99.4% on the 972 AI texts: all base prompts and Agpedia texts, and 694 of
+    700 other-strategy texts. The 6 it misses are short (106–282 words) assignment-style or
+    ChatGPT-written-prompt texts, 5 of them Sonnet 5.5. It also calls 3 of 160 open-weight
+    ladder texts (Llama 3 8B and Mistral 7B) human. Originality 5.0 and ParaTrace flag all 9.
+  - It flags 20 of the 24 AI texts Pangram 4.1 misses, including both short Sonnet 5.5 texts
+    that Pangram 4.1 and Originality 5.0 both miss. No AI text escapes all four of Pangram
+    4.1, Originality 5.0, ParaTrace and GPTZero.
+  - Its whole-text score (`completely_generated_prob`) is nearly binary: 89% of AI texts
+    score at least 0.999 and 92% of known-human texts below 0.001. Score-based paired tests
+    therefore mostly tie; its full AI label is the measure that moves.
+  - Context moves its labels, less than Pangram's: the full AI label falls from 94–97%
+    (one-line, detailed, their web versions) to 72–86% (assignment, ChatGPT-written prompt),
+    and 14 of 16 Agpedia texts are AI, 2 Mixed. Its detection rate stays at 97–100%.
+  - Its sentence-level "paraphrased" probability exceeds 0.5 in 7 known-human texts (1.2%),
+    34% of other-strategy texts and 13 of 16 Agpedia texts. It rises with prompt
+    sophistication (one-line 21% → ChatGPT-written prompt with web 52%). The core set has no
+    humanized texts, so how it responds to humanizers is untested here.
+- **October's conclusions.**
+  - Prompt sophistication, topic, model (GPT-5.6 Luna → GPT-6 Astra) and web tools all still
+    lower scores significantly for every detector, with two exceptions for GPTZero, whose
+    scores saturate: only assignment-style and ChatGPT-written prompts lower them
+    significantly, and Luna → Astra does not (p=0.2).
+  - Only Pangram's verdicts move much. Its full AI label falls from 99% (one-line) to about
+    50% (assignment or ChatGPT-written prompt with web) and 6% (Agpedia). Originality 5.0
+    stays at 97–100% throughout; ParaTrace's scores move but its verdicts stay at 90–100%;
+    GPTZero's full AI label falls to 72–86% but its detection rate stays at 97–100%.
+  - GPTZero alone scores Gemini 3.1 Pro significantly lower than Gemini 3.6 Flash
+    (0.97 → 0.90, p=0.0002). It scores Claude Fable 5.1 above Sonnet 5.5 (0.92 → 0.99,
+    p=0.0007), as Originality 5.0 Max does slightly, where ParaTrace goes the other way. Its
+    topic means correlate only 0.50 with Pangram 4.1's.
+  - Pangram still far outperforms Open Pangram.
+
+Caveats: the known-human texts are pre-2023 Wikipedia contributions that may be in every
+detector's training data; thresholds are in-sample; the Agpedia set is 16 articles from
+one model and workflow.
 
 ## Adding a detector
 

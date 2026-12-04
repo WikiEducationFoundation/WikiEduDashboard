@@ -427,6 +427,9 @@ small HAML pages with forms; a few are full React apps.
 - `GET /ai_tools` — `AiToolsController#show` → `ai_tools/show.html.haml` —
   server-rendered (form + results)
   <br><a href="screenshots/admin_ai_tools.png"><img src="screenshots/admin_ai_tools.png" width="320" alt="ai tools"></a>
+- `GET /ai_tools/hallucination_checks/:id` — `HallucinationChecksController#show` →
+  `hallucination_checks/show.html.haml` — server-rendered (one GPTZero
+  hallucination check; refreshes until it finishes)
 - `GET /status` — `SystemStatusController#index` →
   `system_status/index.html.haml` — server-rendered (queue + worker
   metrics)

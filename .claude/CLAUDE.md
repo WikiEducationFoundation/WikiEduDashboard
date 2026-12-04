@@ -104,6 +104,15 @@ translatewiki.net). JS reads them from an export that `yarn start` doesn't
 refresh; after editing `en.yml`, run `bundle exec i18n export -c config/i18n-js.yml`.
 Details: `docs/i18n.md`.
 
+## Metrics glossary
+
+The public `/metrics` page is generated from `docs/metrics/`, which defines
+each metric and points at the code that calculates it. If you change how a
+metric is calculated, or add a stat column or tooltip, update the glossary;
+`spec/lib/metrics_glossary_spec.rb` fails until you do. The format and the
+`bin/rails metrics:check` / `metrics:accept` tasks are explained in
+`docs/metrics/README.md`.
+
 ## WikiApi usage
 
 Use `WikiApi.new(wiki)` for MediaWiki API calls. The standard public methods
@@ -154,6 +163,8 @@ with 51.1); the script's header lists the packages, and the helpers are in
 
 Reach for one when a change is about what a screen reader announces. The
 Chrome accessibility tree shows structure, not what gets spoken or when.
+`docs/screen_reader_specs.md` covers the helpers, including real key presses,
+and how to work out why Orca says something.
 
 ## Specs
 
@@ -246,6 +257,10 @@ repo. Don't leave untracked files for a later session to puzzle over.
   production dumps, and anything else holding users' emails, real names, or
   student writing that isn't public on a wiki, go outside the repo (for
   example `~/<project>/`). Console scripts write to `~` by default.
+- **Never load or read a raw production dump.** A development database loaded
+  from one must be scrubbed with `bin/rails dev:scrub_personal_data` before an
+  agent works against it (`docs/setup.md`). If you don't know whether the
+  development database has been scrubbed, ask the user before querying it.
 - **Ignore rules that protect data** go in the committed `.gitignore`, or in
   `.git/info/exclude` if they only matter on this machine. Never leave one as
   an uncommitted edit: workflows that switch branches stash uncommitted

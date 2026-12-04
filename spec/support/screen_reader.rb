@@ -4,12 +4,17 @@ require 'cgi'
 require 'open3'
 
 # Screen reader specs: examples tagged `:screen_reader` run in Chrome with Orca
-# listening, and can move Orca around the page and check what it says.
+# listening, and can drive Orca and the keyboard and check what Orca says.
 #
 #   it 'announces the highlighted run', :screen_reader do
 #     visit ...
 #     move_screen_reader_to('.parsed-article p')
 #     expect(screen_reader_say_all).to include('Edited by Ragesoss')
+#   end
+#
+#   it 'announces the close button', :screen_reader do
+#     visit ...
+#     expect(press('Tab')).to include('Close')
 #   end
 #
 # They run only under bin/screen-reader-spec, which starts Orca and sets
@@ -57,36 +62,60 @@ module ScreenReaderHelpers
     screen_reader_speech_since(offset)
   end
 
+  # Presses keys the way a user does: real X key events into the focused window.
+  # WebDriver's send_keys bypasses the X server, so Orca never hears those keys;
+  # it hears these, and echoes them and handles focus mode as it would for a user.
+  # `keys` are xdotool names: 'Tab', 'shift+Tab', 'ctrl+k', 'Escape', 'Down'.
+  # Returns what Orca said in response, key echo included.
+  def press(*keys, limit: 10)
+    screen_reader_speech_during(limit:) do
+      system('xdotool', 'key', '--delay', '80', *keys, exception: true)
+    end
+  end
+
+  # Types literal text with real X key events. Returns what Orca said.
+  def type_text(text, limit: 10)
+    screen_reader_speech_during(limit:) do
+      system('xdotool', 'type', '--delay', '60', text, exception: true)
+    end
+  end
+
   # Runs the block (a click, a key press) and returns what Orca said in response.
-  def screen_reader_speech_during
+  def screen_reader_speech_during(until_logged: nil, limit: 10)
     offset = File.size(orca_log)
     yield
-    screen_reader_speech_since(offset)
+    screen_reader_speech_since(offset, until_logged:, limit:)
+  end
+
+  # Waits for speech to stop and discards it, so that what the next helper
+  # returns is only what the next action caused.
+  def screen_reader_settle(limit: 10)
+    screen_reader_speech_since(File.size(orca_log), limit:)
   end
 
   # Runs one of Orca's D-Bus commands and returns what Orca said in response.
   def screen_reader_command(orca_module, command, until_logged: nil, limit: 10)
-    offset = File.size(orca_log)
-    output, status = Open3.capture2e(
-      'gdbus', 'call', '--session', '-d', ORCA_SERVICE,
-      '-o', "/org/gnome/Orca1/Service/#{orca_module}",
-      '-m', "org.gnome.Orca1.#{orca_module}.#{command}", 'true'
-    )
-    raise "Orca #{orca_module}.#{command} failed: #{output}" unless status.success?
-    screen_reader_speech_since(offset, until_logged:, limit:)
+    screen_reader_speech_during(until_logged:, limit:) do
+      output, status = Open3.capture2e(
+        'gdbus', 'call', '--session', '-d', ORCA_SERVICE,
+        '-o', "/org/gnome/Orca1/Service/#{orca_module}",
+        '-m', "org.gnome.Orca1.#{orca_module}.#{command}", 'true'
+      )
+      raise "Orca #{orca_module}.#{command} failed: #{output}" unless status.success?
+    end
   end
 
   # Waits until the log has been quiet for a moment (or, given `until_logged`, until
   # that text appears), then returns the utterances logged after `offset`.
   def screen_reader_speech_since(offset, until_logged: nil, limit: 10)
-    deadline = Time.zone.now + limit
+    deadline = now + limit
     size = File.size(orca_log)
-    changed_at = Time.zone.now
-    while Time.zone.now < deadline
+    changed_at = now
+    while now < deadline
       break if until_logged ? orca_log_since(offset).include?(until_logged) : quiet?(changed_at)
       if File.size(orca_log) != size
         size = File.size(orca_log)
-        changed_at = Time.zone.now
+        changed_at = now
       end
       sleep 0.1
     end
@@ -94,6 +123,12 @@ module ScreenReaderHelpers
   end
 
   private
+
+  # A monotonic clock, which travel_to and freeze_time don't stop; with a
+  # stopped clock, waiting for speech would never end.
+  def now
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
 
   def orca_log
     ENV.fetch('ORCA_DEBUG_LOG')
@@ -104,7 +139,7 @@ module ScreenReaderHelpers
   end
 
   def quiet?(changed_at)
-    Time.zone.now - changed_at > QUIET_SECONDS
+    now - changed_at > QUIET_SECONDS
   end
 
   def utterances(log)
@@ -112,8 +147,9 @@ module ScreenReaderHelpers
     plain_text = nil
     log.scan(SPEECH_LINE).each do |logged, as_string|
       text = as_string ? logged : CGI.unescapeHTML(logged.gsub(/<[^>]+>/, ''))
-      # Skip the SSML echo of the plain string just before it.
-      spoken << text if as_string || plain_text&.strip != text.strip
+      # Skip the SSML echo of the plain string just before it, and the second
+      # copy of a key echo, which is logged twice as a plain string.
+      spoken << text unless plain_text&.strip == text.strip
       plain_text = as_string ? text : nil
     end
     spoken
@@ -122,11 +158,15 @@ end
 
 Capybara.register_driver :screen_reader do |app|
   # --force-renderer-accessibility exposes the page to Orca from the start;
-  # --password-store=basic keeps a keyring prompt from taking focus.
-  args = %w[no-sandbox disable-gpu --window-size=1200,1200 --lang=en
+  # --password-store=basic keeps a keyring prompt from taking focus. The window
+  # fits inside bin/screen-reader-spec's 1280x1024 virtual display.
+  args = %w[no-sandbox disable-gpu --window-size=1200,1000 --window-position=0,0 --lang=en
             --force-renderer-accessibility --password-store=basic]
   options = Selenium::WebDriver::Chrome::Options.new(args:)
   options.add_preference('intl.accept_languages', 'en-US,en')
+  # No "Chrome is being controlled by automated test software" infobar for Orca
+  # to read out. (add_option('excludeSwitches', ...) fails W3C validation.)
+  options.exclude_switches << 'enable-automation'
   Capybara::Selenium::Driver.new(app, browser: :chrome, options:)
 end
 

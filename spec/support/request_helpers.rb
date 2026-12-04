@@ -6,21 +6,27 @@ module RequestHelpers
   ##################
   # OAuth requests #
   ##################
-  def stub_token_request
-    fake_tokens = '{"query":{"tokens":{"csrftoken":"faketoken+\\\\"}}}'
+  # WikiEdits fetches the user's rights with each token; `rights` sets them.
+  def stub_token_request(rights: [])
+    fake_tokens = { query: { tokens: { csrftoken: 'faketoken+\\' },
+                             userinfo: { rights: } } }.to_json
     lang = ENV['wiki_language']
-    url = "https://#{lang}.wikipedia.org/w/api.php?action=query&meta=tokens&format=json&type=csrf"
-    stub_request(:get, url)
+    stub_request(:get, "https://#{lang}.wikipedia.org/w/api.php")
+      .with(query: token_query_params('csrf'))
       .to_return(status: 200, body: fake_tokens, headers: {})
   end
 
   def stub_account_creation_token_request(wiki: nil)
-    fake_tokens = '{"query":{"tokens":{"createaccounttoken":"faketoken+\\\\"}}}'
+    fake_tokens = { query: { tokens: { createaccounttoken: 'faketoken+\\' },
+                             userinfo: { rights: [] } } }.to_json
     lang = wiki&.language || ENV['wiki_language']
-    params_url = 'action=query&meta=tokens&format=json&type=createaccount'
-    url = "https://#{lang}.wikipedia.org/w/api.php?#{params_url}"
-    stub_request(:get, url)
+    stub_request(:get, "https://#{lang}.wikipedia.org/w/api.php")
+      .with(query: token_query_params('createaccount'))
       .to_return(status: 200, body: fake_tokens, headers: {})
+  end
+
+  def token_query_params(type)
+    { action: 'query', meta: 'tokens|userinfo', uiprop: 'rights', format: 'json', type: }
   end
 
   def stub_token_request_failure
@@ -242,6 +248,15 @@ module RequestHelpers
   def stub_raw_action
     stub_request(:get, %r{.*wikipedia.org/w/index.php\?action=raw.*})
       .to_return(status: 200, body: +'[[wikitext]]', headers: {})
+  end
+
+  # Answers the action API query CurrentPageContent makes, for any page.
+  # Empty content stands for a page that does not exist.
+  def stub_current_page_content(content = '[[wikitext]]')
+    page = content.empty? ? { missing: true } : { revisions: [{ slots: { main: { content: } } }] }
+    stub_request(:get, %r{wikipedia\.org/w/api\.php\?.*prop=revisions})
+      .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
+                 body: { batchcomplete: true, query: { pages: [page] } }.to_json)
   end
 
   def stub_info_query

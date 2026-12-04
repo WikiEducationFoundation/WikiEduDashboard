@@ -60,7 +60,7 @@ namespace :deploy do
     run_locally do
       user = fetch(:user)
       user = user ? "#{user}@" : user
-      execute "rsync -r -u -v public/assets/ #{user}#{fetch(:address)}:#{release_path}/public/assets"
+      execute "rsync -r -u public/assets/ #{user}#{fetch(:address)}:#{release_path}/public/assets"
     end
   end
 
@@ -154,40 +154,42 @@ namespace :deploy do
   end
   set :sidekiq_roles, -> { :app }
 
+  # Runs `sudo systemctl <action> <service>` for each sidekiq service, as one
+  # shell loop so the deploy output gets one entry per step instead of one per
+  # service. Each service still gets its own systemctl call, because
+  # `systemctl start a b` starts nothing if any listed unit is missing (as
+  # sidekiq-constant is on staging).
+  sidekiq_systemctl = lambda do |action|
+    "for service in #{fetch(:sidekiq_processes).join(' ')}; " \
+      "do sudo systemctl #{action} $service; done"
+  end
+
   namespace :sidekiq do
     desc 'Quiet sidekiq (stop fetching new tasks from Redis)'
     task :quiet do
       on roles fetch(:sidekiq_roles) do
-        fetch(:sidekiq_processes).each do |service|
-          execute :sudo, 'systemctl', 'kill', '-s', 'TSTP', service, raise_on_non_zero_exit: false
-        end
+        execute sidekiq_systemctl.call('kill -s TSTP'), raise_on_non_zero_exit: false
       end
     end
 
     desc 'Stop sidekiq (graceful shutdown within timeout, put unfinished tasks back to Redis)'
     task :stop do
       on roles fetch(:sidekiq_roles) do
-        fetch(:sidekiq_processes).each do |service|
-          execute :sudo, 'systemctl', 'kill', '-s', 'TERM', service, raise_on_non_zero_exit: false
-        end
+        execute sidekiq_systemctl.call('kill -s TERM'), raise_on_non_zero_exit: false
       end
     end
 
     desc 'Start sidekiq'
     task :start do
       on roles fetch(:sidekiq_roles) do
-        fetch(:sidekiq_processes).each do |service|
-          execute :sudo, 'systemctl', 'start', service, raise_on_non_zero_exit: false
-        end
+        execute sidekiq_systemctl.call('start'), raise_on_non_zero_exit: false
       end
     end
 
     desc 'Restart sidekiq'
     task :restart do
       on roles fetch(:sidekiq_roles) do
-        fetch(:sidekiq_processes).each do |service|
-          execute :sudo, 'systemctl', 'restart', service, raise_on_non_zero_exit: false
-        end
+        execute sidekiq_systemctl.call('restart'), raise_on_non_zero_exit: false
       end
     end
   end

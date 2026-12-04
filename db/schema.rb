@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_12_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
   create_table "admin_course_notes", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
     t.integer "courses_id"
     t.string "title"
@@ -83,6 +83,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_120100) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["article_audit_id"], name: "index_article_audit_check_results_on_article_audit_id"
+  end
+
+  create_table "article_audit_finding_feedbacks", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.bigint "article_audit_check_result_id", null: false
+    t.integer "finding_index", null: false
+    t.bigint "user_id", null: false
+    t.string "accurate"
+    t.text "accurate_comment"
+    t.string "show_to_participants"
+    t.text "show_to_participants_comment"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["article_audit_check_result_id", "finding_index", "user_id"], name: "index_article_audit_finding_feedbacks_on_finding_and_user", unique: true
+    t.index ["user_id"], name: "index_article_audit_finding_feedbacks_on_user_id"
   end
 
   create_table "article_audits", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
@@ -313,6 +327,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_120100) do
     t.index ["user_id"], name: "index_commons_uploads_on_user_id"
   end
 
+  create_table "confidential_course_details", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.integer "course_id", null: false
+    t.integer "sequence", null: false
+    t.string "real_title"
+    t.string "real_school"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["course_id"], name: "index_confidential_course_details_on_course_id", unique: true
+    t.index ["sequence"], name: "index_confidential_course_details_on_sequence", unique: true
+  end
+
   create_table "course_application_forms", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
     t.integer "course_id", null: false
     t.boolean "open", default: false, null: false
@@ -513,6 +538,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_120100) do
     t.datetime "created_at", precision: nil
   end
 
+  create_table "hallucination_checks", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.integer "wiki_id"
+    t.integer "mw_rev_id"
+    t.string "url", limit: 1000
+    t.integer "requester_id"
+    t.string "status", default: "queued", null: false
+    t.text "document", size: :medium, null: false
+    t.integer "word_count"
+    t.integer "reference_count"
+    t.text "result", size: :medium
+    t.text "error"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
   create_table "lti_consumer_keys", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
     t.string "key", null: false
     t.text "secret", null: false
@@ -615,6 +657,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_120100) do
     t.index ["lti_context_id"], name: "index_lti_score_signatures_on_lti_context_id"
     t.index ["lti_line_item_id", "lti_context_id"], name: "index_lti_score_sigs_on_li_and_ctx", unique: true
     t.index ["lti_line_item_id"], name: "index_lti_score_signatures_on_lti_line_item_id"
+  end
+
+  create_table "process_health_checks", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "last_outcome"
+    t.datetime "last_run_at"
+    t.datetime "last_succeeded_at"
+    t.datetime "last_failed_at"
+    t.datetime "failing_since"
+    t.integer "consecutive_failures", default: 0, null: false
+    t.text "last_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_process_health_checks_on_key", unique: true
   end
 
   create_table "question_group_conditionals", id: :integer, charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
@@ -760,6 +816,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_120100) do
     t.index ["course_id"], name: "index_survey_notifications_on_course_id"
     t.index ["courses_users_id"], name: "index_survey_notifications_on_courses_users_id"
     t.index ["survey_assignment_id"], name: "index_survey_notifications_on_survey_assignment_id"
+  end
+
+  create_table "survey_sessions", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.integer "survey_id", null: false
+    t.integer "user_id", null: false
+    t.integer "survey_notification_id"
+    t.datetime "started_at", null: false
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["survey_id"], name: "index_survey_sessions_on_survey_id"
   end
 
   create_table "surveys", id: :integer, charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|

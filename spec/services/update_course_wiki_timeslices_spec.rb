@@ -32,7 +32,9 @@ describe UpdateCourseWikiTimeslices do
     context 'when debugging is not enabled' do
       it 'posts no Sentry logs' do
         expect(Sentry).not_to receive(:capture_message)
-        processed, reprocessed, reaggregated = subject
+        processed, reprocessed, reaggregated = VCR.use_cassette('course_wiki_timeslices_update') do
+          subject
+        end
         expect(processed).to eq(14)
         expect(reprocessed).to eq(0)
         expect(reaggregated).to eq(0)
@@ -97,6 +99,23 @@ describe UpdateCourseWikiTimeslices do
                                         :character_sum, :last_mw_rev_datetime)
         expect(after_rate_limit).to eq(imported)
         expect(course.course_wiki_timeslices.where(needs_update: true)).to exist
+      end
+
+      # A server error or timeout used to come back as "no revisions": the
+      # timeslice was recorded as empty and later updates started past it.
+      it 'flags the timeslice for retry when Replica fails with a server error' do
+        allow_any_instance_of(Replica).to receive(:sleep)
+        allow(Sentry).to receive(:capture_exception)
+        stub_request(:get, /revisions\.php.*start=20181124/).to_return(status: 500, body: '')
+
+        VCR.use_cassette 'course_wiki_timeslices_update' do
+          expect { subject }.to raise_error(Replica::RequestFailedError)
+        end
+
+        failed_day = course.course_wiki_timeslices.where(start: '2018-11-24', needs_update: true)
+        expect(failed_day).to exist
+        ingestion_start = TimesliceManager.new(course).get_ingestion_start_time_for_wiki(enwiki)
+        expect(ingestion_start.to_date).to eq(Date.new(2018, 11, 24))
       end
 
       it 'updates article course timeslices caches' do
@@ -451,7 +470,7 @@ describe UpdateCourseWikiTimeslices do
       end
 
       it 'does not fail' do
-        subject
+        VCR.use_cassette('course_wiki_timeslices_update') { subject }
         expect(course.course_wiki_timeslices.count).to eq(14)
       end
     end
@@ -514,7 +533,7 @@ describe UpdateCourseWikiTimeslices do
 
       it 'calls CourseUserWikiTimeslice.update_from_acuwt for users in revised timeslices' do
         expect(CourseUserWikiTimeslice).to receive(:update_from_acuwt)
-          .with(course, user.id, enwiki, anything, anything).at_least(:once)
+          .with(course, [user.id], enwiki, anything, anything).at_least(:once)
         subject
       end
 

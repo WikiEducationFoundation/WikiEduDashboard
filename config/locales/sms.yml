@@ -274,6 +274,10 @@ sms:
     continue: Jueʹtǩ
     view: Čuäʹjet
   news:
+    post_confirmation:
+      confirmation: Priim
+    delete_confirmation:
+      confirmation: Priim
     footer:
       P&E_dashboard:
         link_text: Wikimedia
@@ -286,4 +290,7 @@ sms:
     cancel_note_creation: Jõõsk
     cancel_edit_note: Jõõsk
     save_note: Ruõkk
+  lti:
+    beta_feedback:
+      link: Vuõlttâd maacctõõzz
 ...

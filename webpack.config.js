@@ -33,6 +33,8 @@ module.exports = (env) => {
     survey_results: [`${jsSource}/surveys/survey-results.jsx`],
     campaigns: [`${jsSource}/campaigns.js`],
     campaigns_programs: [`${jsSource}/campaigns_programs.js`],
+    campaigns_articles: [`${jsSource}/campaigns_articles.js`],
+    campaigns_users: [`${jsSource}/campaigns_users.js`],
     charts: [`${jsSource}/charts.js`],
     accordian: [`${jsSource}/accordian.js`],
     course_application: [`${jsSource}/course_application.js`],
@@ -104,7 +106,10 @@ module.exports = (env) => {
       !env.DISABLE_ESLINT && new ESLintPlugin({
         files: 'app/assets/javascripts/**/*.{js,jsx}',
         failOnError: isProductionOrCI,
-        lintDirtyModulesOnly: !isProductionOrCI
+        lintDirtyModulesOnly: !isProductionOrCI,
+        // Production and CI builds report only errors (which still fail the
+        // build). Warnings show up in development and `yarn lint`.
+        quiet: isProductionOrCI
       }),
 
       new MiniCssExtractPlugin({
@@ -154,6 +159,8 @@ module.exports = (env) => {
       jquery: 'jQuery',
     },
     devtool,
+    // Bundle-size hints repeat the same list of large assets on every build.
+    performance: { hints: false },
     stats: env.stats ? 'normal' : 'minimal',
   };
 

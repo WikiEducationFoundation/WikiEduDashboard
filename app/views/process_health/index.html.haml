@@ -1,0 +1,26 @@
+- content_for :before_title, "#{t('process_health.title')} — "
+
+%header.main-page
+  .container
+    %h1= t('process_health.title')
+
+.container.process-health
+  - rows_by_group = @health.rows_by_group
+  - ProcessHealthRegistry::GROUPS.each do |group|
+    - next unless rows_by_group[group]
+    %h2= t("process_health.groups.#{group}")
+    %table.table
+      %thead
+        %tr
+          %th= t('process_health.process')
+          %th= t('process_health.status')
+          %th= t('process_health.failing_since')
+          %th= t('process_health.last_success')
+          %th= t('process_health.failures')
+          %th= t('process_health.last_error')
+          %th= t('process_health.stale_after')
+      %tbody
+        - rows_by_group[group].each do |row|
+          = render 'process_health/row', row:
+
+  = render 'process_health/course_updates', course_updates: @health.course_updates

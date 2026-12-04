@@ -1,0 +1,33 @@
+.process-health
+  h2
+    margin-top 2em
+
+  .process-health__error
+    white-space pre-wrap
+    word-break break-word
+    max-width 40em
+    margin 0.25em 0 0
+    font-size 0.85em
+
+// The pass/fail indicator on the admin index, linking to the details page.
+.system-health
+  display inline-flex
+  align-items center
+  gap 0.4em
+
+.system-health__indicator
+  display inline-flex
+  align-items center
+  justify-content center
+  width 1.2em
+  height 1.2em
+  border-radius 50%
+  color white
+  font-size 0.8em
+  font-weight bold
+
+.system-health--ok .system-health__indicator
+  background-color sprout
+
+.system-health--problem .system-health__indicator
+  background-color warning

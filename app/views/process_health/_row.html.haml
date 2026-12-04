@@ -1,0 +1,19 @@
+- record = row.record
+%tr{ class: process_health_row_class(row.status) }
+  %td
+    %code= row.entry.key
+  %td= t("process_health.statuses.#{row.status}")
+  - if record
+    %td= process_health_time(record.failing_since) if record.failing_since
+    %td= process_health_time(record.last_succeeded_at)
+    %td= record.consecutive_failures if record.consecutive_failures.positive?
+    %td
+      - if record.last_error
+        = process_health_time(record.last_failed_at)
+        %pre.process-health__error= record.last_error
+  - else
+    %td
+    %td
+    %td
+    %td
+  %td= row.entry.stale_after.inspect

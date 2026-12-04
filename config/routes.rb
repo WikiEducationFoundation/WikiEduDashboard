@@ -329,6 +329,12 @@ Rails.application.routes.draw do
   resources :admin_course_notes, only: [:show, :create, :update, :destroy],
                                  constraints: { id: /\d+/ }
 
+  # The real title and institution of a privacy-mode course. Admin-only.
+  get 'confidential_course_details/:course_id' => 'confidential_course_details#show',
+      constraints: { course_id: /\d+/ }
+  put 'confidential_course_details/:course_id' => 'confidential_course_details#update',
+      constraints: { course_id: /\d+/ }
+
   # Categories
   post 'categories' => 'categories#add_categories'
   delete 'categories' => 'categories#remove_category'
@@ -594,6 +600,8 @@ Rails.application.routes.draw do
   put '/survey_notification' => 'survey_notifications#update'
   post '/survey_notification/create' => 'survey_assignments#create_notifications', as: 'create_notifications'
   post '/survey_notification/send' => 'survey_assignments#send_notifications', as: 'send_notifications'
+  post '/survey/start' => 'survey_sessions#start'
+  put '/survey/complete' => 'survey_sessions#complete'
   get '/survey/responses' => 'survey_responses#index'
   delete '/survey/responses/:id/delete' => 'survey_responses#delete'
 
@@ -650,6 +658,7 @@ Rails.application.routes.draw do
   end
 
   resources :admin, only: [:index]
+  get 'admin/health' => 'process_health#index', as: :process_health
   resources :alerts_list, only: [:index, :show]
   resources :revision_ai_scores_stats, only: [:index]
 
@@ -675,10 +684,13 @@ Rails.application.routes.draw do
   # AI tools for admins
   resources :article_audits, only: %i[index show create] do
     post :rerun_check, on: :member
+    put :finding_feedback, on: :member
+    get :feedback, on: :collection
   end
 
   get 'ai_tools' => 'ai_tools#show'
   post 'ai_tools/compare_ai_detectors' => 'ai_tools#compare_ai_detectors'
+  resources :hallucination_checks, only: %i[create show], path: 'ai_tools/hallucination_checks'
 
   namespace :mass_email do
     get 'term_recap' => 'term_recap#index'
@@ -713,6 +725,7 @@ Rails.application.routes.draw do
   get '/private_information' => 'about_this_site#private_information'
   get '/accessibility' => 'about_this_site#accessibility'
   get '/hecvat' => 'about_this_site#hecvat'
+  get '/metrics' => 'about_this_site#metrics'
   get '/styleguide' => 'styleguide#index'
 
   get '/status' => 'system_status#index'

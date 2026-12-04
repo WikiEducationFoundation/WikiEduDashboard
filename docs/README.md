@@ -7,6 +7,7 @@
 ### Technology
 - [Front end](frontend.md)
 - [Analytics Pipeline](importers.md)
+- [Screen reader specs](screen_reader_specs.md)
 
 ### Other
 - [Contributing](../CONTRIBUTING.md)

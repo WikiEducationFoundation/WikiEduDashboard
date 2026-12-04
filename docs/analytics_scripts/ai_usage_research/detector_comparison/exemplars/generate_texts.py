@@ -130,6 +130,12 @@ MODELS = {
                                    thinking='high'),
     'claude-sonnet-5-5': dict(vendor='anthropic', tier='free', era='current', runner='claude'),
     'claude-fable-5-1': dict(vendor='anthropic', tier='frontier', era='current', runner='claude'),
+    # The short-edit pairs that Fable 5.1 hadn't reached when Fable 5.2 came out (2026-12-03).
+    'claude-fable-5-2': dict(vendor='anthropic', tier='frontier', era='current', runner='claude'),
+    # Wikimedia's public Lift Wing endpoint (open weights, no web access), for the short-edit pairs
+    # first scheduled for the Gemini API models once their prepaid credits ran out (2026-12-02).
+    'llm-qwen36-27b': dict(vendor='alibaba', tier='open', era='current', runner='wikimedia', web=False,
+                           context_tokens=32_768),
     'mistral:7b-instruct-v0.2-q4_K_M': dict(vendor='mistral', tier='open_ladder', era='2022-12', runner='ollama'),
     'llama3:8b-instruct-q4_K_M': dict(vendor='meta', tier='open_ladder', era='2023-08', runner='ollama'),
     'gemma2:27b-instruct-q4_K_M': dict(vendor='google', tier='open_ladder', era='2024-06', runner='ollama'),
@@ -154,9 +160,15 @@ def tool_version(command):
     return result.stdout.strip().splitlines()[0] if result.stdout else ''
 
 
-def run(command, workdir):
-    return subprocess.run(command, cwd=workdir, capture_output=True, text=True, stdin=subprocess.DEVNULL,
-                          timeout=TIMEOUT, check=False)
+# Linux caps a single command-line argument at 128 KiB, so prompts go to the Claude and Codex CLIs
+# on stdin; a whole article can be longer than that (seen 2026-12-01 with the short-edit prompts).
+MAX_ARGUMENT_BYTES = 131_072
+
+
+def run(command, workdir, stdin_text=None):
+    stdin = {'input': stdin_text} if stdin_text is not None else {'stdin': subprocess.DEVNULL}
+    return subprocess.run(command, cwd=workdir, capture_output=True, text=True, timeout=TIMEOUT, check=False,
+                          **stdin)
 
 
 def run_claude(model, turns, _spec, tools):
@@ -173,7 +185,7 @@ def run_claude(model, turns, _spec, tools):
                     session_args = ['--no-session-persistence']
                 else:
                     session_args = ['--session-id', session] if i == 0 else ['--resume', session]
-                response = json.loads(run(base + session_args + [prompt], workdir).stdout)
+                response = json.loads(run(base + session_args, workdir, stdin_text=prompt).stdout)
                 if response.get('is_error'):
                     raise RuntimeError(response.get('result'))
                 outputs.append(response['result'])
@@ -204,13 +216,15 @@ def run_codex(model, turns, spec, tools):
             output = Path(workdir, f'output{i}.txt')
             if i == 0:
                 command = ['codex', 'exec', '-m', model, '-s', 'read-only', *common,
-                           *(['--ephemeral'] if len(turns) == 1 else []), '-o', str(output), prompt]
+                           *(['--ephemeral'] if len(turns) == 1 else []), '-o', str(output), '-']
             else:
-                command = ['codex', 'exec', 'resume', *common, '-o', str(output), session, prompt]
-            result = run(command, workdir)
+                command = ['codex', 'exec', 'resume', *common, '-o', str(output), session, '-']
+            result = run(command, workdir, stdin_text=prompt)
             log = result.stdout + result.stderr
             if result.returncode != 0 or not output.exists():
-                raise RuntimeError(log[-2000:])
+                # stderr ends with the echoed prompt when Codex fails before replying; the reason
+                # (a usage limit, say) is on stdout, so both are kept (seen 2026-12-02).
+                raise RuntimeError(f'exit {result.returncode}: {result.stdout[-1000:]}\n{result.stderr[-1000:]}')
             header = re.search(r'^model: (.+)$', log, re.M)
             models.append(header.group(1) if header else '')
             if models[-1] != model:
@@ -244,6 +258,9 @@ def run_agy(model, turns, _spec, tools):
                          + SYSTEM_PROMPT + '\n')
         conversation, outputs, usage = None, [], []
         for prompt in turns:
+            # agy takes its prompt only as an argument.
+            if len(prompt.encode()) >= MAX_ARGUMENT_BYTES:
+                raise ValueError(f'prompt of {len(prompt.encode())} bytes is too long for agy')
             resume = ['--conversation', conversation] if conversation else []
             result = run(['agy', '--agent', 'plain', '--model', model, '--output-format', 'json', *resume,
                           '-p', prompt], workdir)
@@ -338,8 +355,50 @@ def run_ollama(model, turns, _spec, tools):
                      'tool_version': ollama_request('/api/version')['version']}
 
 
+# Wikimedia's Lift Wing open-weight models through the public OpenAI-style chat completions endpoint:
+# no key, prompts and replies not kept, and for anonymous clients 100 requests an hour across all the
+# llm-* models, over which requests get 429 until the window resets (Wikitech, 2026-12-02).
+WIKIMEDIA_LLM = 'https://api.wikimedia.org/service/lw/inference/v1/models/{model}/openai/v1/chat/completions'
+WIKIMEDIA_INTERVAL = 37  # seconds between requests, to stay under 100 an hour
+wikimedia_last_request = [0.0]
+
+
+def wikimedia_request(model, body, attempts=4):
+    for attempt in range(attempts):
+        time.sleep(max(0.0, wikimedia_last_request[0] + WIKIMEDIA_INTERVAL - time.time()))
+        wikimedia_last_request[0] = time.time()
+        request = urllib.request.Request(WIKIMEDIA_LLM.format(model=model), data=json.dumps(body).encode(),
+                                         headers={'Content-Type': 'application/json', 'User-Agent': USER_AGENT})
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504) or attempt == attempts - 1:
+                raise RuntimeError(f'{error.code}: {error.read().decode()[:500]}') from error
+            time.sleep(300 * (attempt + 1))
+
+
+def run_wikimedia(model, turns, _spec, _tools):
+    """No tools: the endpoint has no web access. Qwen's thinking is off by default there; a reply that
+    still opens with <think>...</think> has it removed."""
+    messages, outputs, usage, served = [{'role': 'system', 'content': SYSTEM_PROMPT}], [], [], set()
+    for prompt in turns:
+        messages.append({'role': 'user', 'content': prompt})
+        response = wikimedia_request(model, {'model': model, 'messages': messages})
+        choice = response['choices'][0]
+        if choice.get('finish_reason') == 'length':
+            raise RuntimeError('reply cut off at the context length')
+        content = re.sub(r'\A\s*<think>.*?</think>\s*', '', choice['message'].get('content') or '', flags=re.S)
+        messages.append({'role': 'assistant', 'content': content})
+        outputs.append(content)
+        usage.append(response.get('usage'))
+        served.add(response.get('model', model))
+    return outputs, {'models_used': sorted(served), 'usage': usage, 'web_searches': 0,
+                     'tool_version': 'Wikimedia Lift Wing API'}
+
+
 RUNNERS = {'claude': run_claude, 'codex': run_codex, 'agy': run_agy, 'gemini_api': run_gemini_api,
-           'ollama': run_ollama}
+           'ollama': run_ollama, 'wikimedia': run_wikimedia}
 
 
 def prior_article(topic, cache_dir):

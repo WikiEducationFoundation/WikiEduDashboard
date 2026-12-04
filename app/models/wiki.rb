@@ -41,24 +41,24 @@ class Wiki < ApplicationRecord
 
   # One place to look for recently-added languages:
   # https://incubator.wikimedia.org/wiki/Incubator:News
-  # Last updated: 21 July 2025
+  # Last updated: 1 Dec 2026
   LANGUAGES = %w[
-    aa ab ace ady af ak als alt am ami an ang ann ar arc ary arz as ast atj av avk ay awa az azb
-    ba ban bar bat-smg bbc bcl bdr be be-tarask be-x-old bew bg bh bi bjn blk bm bn bo bpy br bs btm
-    bug bxr ca cbk-zam cdo ce ceb ch cho chr chy ckb cmn co commons cr crh cs csb cu
+    aa ab ace ady af ak als alt am ami an ang ann anp ar arc ary arz as ast atj av avk awa ay az azb
+    ba ban bar bat-smg bbc bcl bdr be be-tarask be-x-old bew bg bh bi bjn blk bm bn bo bol bpy br bs
+    btm bug bxr ca cbk-zam cdo ce ceb ch cho chr chy ckb cmn co commons cr crh cs csb cu
     cv cy da dag de dga din diq dk dsb dtp dty dv dz ee egl el eml en eo epo es et eu ext fa fat
     ff fi fiu-vro fj fo fon fr frp frr fur fy ga gag gan gcr gd gl glk gn gom gor got gpe gsw
     gu guc gur guw gv ha hak haw he hi hif ho hr hsb ht hu hy hyw hz ia iba id ie ig igl ii ik ilo
-    incubator inh io is it iu ja jam jbo jp jv
-    ka kaa kab kcg kbd kbp kg kge ki kj kk kl km kn knc ko
+    incubator inh io is isv it iu ja jam jbo jp jv
+    ka kaa kab kai kaj kbd kbp kcg kg kge ki kj kk kl km kn knc ko
     koi kr krc ks ksh ku kus kv kw ky la lad lb lbe lez lfn lg li lij lld lmo ln lo lrc lt
-    ltg lv lzh mad mai map-bms mdf meta mg mh mhr mi min minnan mk ml mn mni mnw mo mos mr mrj ms mt
-    mus mwl my myv mzn na nah nan nap nb nds nds-nl ne new ng nia nl nn no nov nqo nr nrm
-    nso nup nv ny oc olo om or os pa pag pam pap pcd pcm pdc pfl pi pih pl pms pnb pnt ps
-    pt pwn qu rm rmy rn ro roa-rup roa-tara rsk ru rue rup rw sa sah sat sc scn sco sd se
+    ltg lv lzh mad mag mai map-bms mdf meta mg mh mhr mi min minnan mk ml mn mni mnw mo mos mr mrj
+    ms mt mus mwl my myv mzn na nah nan nap nb nds nds-nl ne new ng nia nl nn no nov nqo nr nrm
+    nso nup nv ny oc olo om or os pa pag pam pap pcd pcm pdc pfl pi pih pl pms pnb pnt ppl ps
+    pt pwn qu rki rm rmy rn ro roa-rup roa-tara rsk ru rue rup rw sa sah sat sc scn sco sd se
     sg sgs sh shi shn shy si simple sk skr sl sm smn sn so sq sr srn ss st stq su sv sw syl szl
-    szy ta tay tcy tdd te tet tg th ti tig tk tl tly tn to tpi tr trv ts tt tum tw ty tyv udm ug uk
-    ur uz ve vec vep vi vls vo vro w wa war wikipedia wo wuu xal xh xmf yi yo yue za
+    szy ta tay tcy tdd te tet tg th ti tig tk tl tly tn to tok tpi tr trv ts tt tum tw ty tyv udm
+    ug uk ur uz ve vec vep vi vls vo vro w wa war wikipedia wo wuu xal xh xmf yi yo yue za
     zea zgh zh zh-cfr zh-classical zh-cn zh-min-nan zh-tw zh-yue zu
   ].freeze
   validates_inclusion_of :language, in: LANGUAGES + [nil]
@@ -267,10 +267,18 @@ class Wiki < ApplicationRecord
 
   def ensure_wiki_exists
     return if errors.any? # Skip this check if the wiki had a validation error.
-    site_info = WikiApi.new(self).meta(:siteinfo)
-    raise InvalidWikiError, domain if site_info.nil?
-    servername = site_info.data.dig('general', 'servername')
+    servername = fetch_servername
+    raise InvalidWikiError, domain if servername.nil?
     raise InvalidWikiError, domain unless base_url == "https://#{servername}"
+  end
+
+  # Returns nil if siteinfo can't be read (e.g. a domain that redirects
+  # to its Incubator page, which serves HTML instead of API JSON).
+  def fetch_servername
+    site_info = WikiApi.new(self).meta(:siteinfo)
+    site_info&.data&.dig('general', 'servername')
+  rescue StandardError
+    nil
   end
 
   class InvalidWikiError < StandardError

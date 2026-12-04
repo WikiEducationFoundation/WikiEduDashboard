@@ -42,7 +42,7 @@ zh-TW:
     close: 關閉
     next: 下一個
     skip_to_main_content: 跳至主要內容
-    cookie_consent: 此網站使用 cookies 來保持您的登入狀態，並儲存您的維基百科帳號相關資訊。
+    cookie_consent: 此網站使用cookie來保持您的登入狀態、以及儲存您維基百科帳號的相關資訊。
     cookie_consent_acknowledge: 我了解
     cookie_consent_see_more: 查看更多。
     create_accounts: 建立維基百科帳號
@@ -88,12 +88,90 @@ zh-TW:
     training: 訓練
     change: 變更
     details: 詳細資訊
-    confirm: 好
+    confirm: 確定
     confirm_generic: 您確定要這麼做嗎？
     opt_yes: 是
     opt_no: 否
     print: 列印
     sort: 排序
+  article_audit:
+    heading: 條目審查
+    url_label: 條目URL
+    run_audit: 執行審查
+    recent_audits: 最近的審查
+    loading: 正在載入…
+    article: 條目
+    wiki: wiki
+    status: 狀態
+    requested: 已申請
+    requester: 申請者
+    check: 檢查
+    view_revision: 檢視修訂版本
+    rerun: 重新執行
+    no_findings: 無發現
+    quote: 引文
+    suggestion: 建議
+    engine: 引擎
+    tokens: 權杖
+    duration: 期間
+    runs: 回數
+    version: 版本
+    error: 錯誤
+    findings_count:
+      other: '%{count}個發現'
+    whole_article: 全文
+    tabs:
+      article: 條目
+      details: 詳細資訊
+      checks: 檢查
+    ai_notice: 標示為AI的內容是由AI模型所生成，可能會有錯誤。請在採取行動前先進行確認。
+    ai_label: AI
+    statuses:
+      queued: 已佇列
+      running: 執行中
+      complete: 完成
+      partial: 部份
+      failed: 已失敗
+    severities:
+      must_fix: 必須修復
+      should_fix: 應該修復
+      suggestion: 建議
+      info: 資訊
+    categories:
+      flags: 頁面狀態
+      sourcing: 來源
+      structure: 結構
+      mos: 撰寫規範
+      infobox: 資訊框
+      links: 連結
+      policy: 政策
+      new_article: 新條目
+      external: 外部
+    citation_verdicts:
+      partially_supported: 部份——該主張中的某些要素源自此來源，但有相當大的一部分並非如此。
+      not_supported: 否——該來源並未涵蓋該主張所指的內容。
+      contradicted: 相反——資料來源實際上與該說法相矛盾。
+    email:
+      view_report: 查看報告
+    feedback:
+      heading: 尋求回饋
+      accurate_question: 這項發現準確嗎？
+      accurate_options:
+        "yes": 是
+        partly: 部份
+        "no": 否
+      show_to_participants_question: 應該讓學程參與者們看嗎？
+      show_to_participants_options:
+        "yes": 是
+        maybe: 也許
+        "no": 否
+      comment: 留言
+      save: 儲存
+      saved: 已儲存
+      responses: 回應
+      finding: 發現
+      severity: 嚴重性
+      user: 使用者
   article_statuses:
     not_yet_started: 入門
     in_progress: 在沙盒裡作業
@@ -110,14 +188,14 @@ zh-TW:
       ，好讓時間線能適合您選擇的日期範圍。請記住，您可以隨時編輯時間軸，以符合您的需求。
     explore_course_pages: 瀏覽課程頁面
     explore_examples: 瀏覽例子
-    join_note: 一旦您從您的導師那獲得選課代碼，請點選「尋找您的課程」來搜尋並加入。
+    join_note: 一旦您從您的講師那獲得選課代碼，請點選「尋找您的課程」來搜尋並加入。
     no_courses_instructor: 您似乎沒有任何課程
     no_courses_student: 您似乎尚未加入課程
     opt_out: 請求不參加新生訓練
     orientation_notice: 在建立課程之前，讓我們順過新生訓練以幫助你入門。(約需30分鐘來完成。)
-    review_orientation: 評審新生入學指導
-    start_orientation: 開始新生入學指導
-    blog_headline: 來自 Wiki 教育的最新消息
+    review_orientation: 評審新生訓練
+    start_orientation: 開始新生訓練
+    blog_headline: 來自Wiki教育的最新消息
     about_programs: 此網站經由學程來追蹤wiki的各個活動 —— 例如像是編輯松或學院課程之類的各別活動。任一學程皆為某個、或多個競賽裡的一部份內容，而競賽則提供了各學程之間的匯總統計資料。
     about_creating_programs: 如果您在運作一個單一、獨立的活動，您可以現在來建立一個學程。如果您的活動，是某件更大活動裡的一部份，請為它找尋或建立一個競賽，然後您就可以從競賽頁面裡創建一個新學程。
     tooltip:
@@ -268,7 +346,7 @@ zh-TW:
     language: 語言
     project: 專案
     assigned_to: 指派給
-    character_doc: 開始到結束日之間由登記編輯者在條目中增加的字元總和。
+    character_doc: 開始到結束日之間由已註冊編輯者在條目中新增的字元總和。
     cross_wiki_tracking: 以下列出主空間頁面於起始和結束日期期間的編輯。功能面板從此學程的首頁wiki來取出貢獻內容，以及和其它任何有著指派作業或尚未指派條目的wiki。
     deleted: (已刪除)
     does_not_exist: 該條目不存在。請建立一個沙盒頁面並指派您自己來接收建議。
@@ -330,7 +408,7 @@ zh-TW:
     tools: 評估工具
     view: 檢視文章
     view_all: 檢視全部
-    view_doc: 透過最新統計更新，各條目從首次編輯後的估計檢視次數。您可以使用 pageviews.toolforge.org 來查看準確數字。
+    view_doc: 自首位學生的首次編輯起，截至今日的預估瀏覽量。若需精確的頁面瀏覽數據，請使用 pageviews.toolforge.org。
     view_on_wiki: 在wiki上查看
     views_added: 為 %{title} 增加 %{count} 個新的檢視數
     article_size: 條目大小
@@ -358,7 +436,7 @@ zh-TW:
     assigned: 已指派的項目
     assignments_none: 無尚待指派的項目。
     available: 尚待指派的項目
-    character_doc: 開始到結束日之間由登記編輯者在項目中增加的字元總和。
+    character_doc: 開始到結束日之間由已註冊編輯者在項目中新增的字元總和。
     cross_wiki_tracking: 以下列出主空間頁面於起始和結束日期期間的編輯。功能面板從此學程的首頁 wiki 來取出貢獻內容，以及和其它任何有著某個指派作業或尚待指派項目的wiki。
     does_not_exist: 該項目不存在。請建立一個沙盒頁面並指派您自己來接收建議。
     edited: 已編輯項目
@@ -368,7 +446,7 @@ zh-TW:
     preview: 項目簡要預覽
     search: 在維基數據中搜尋項目
     tracked_doc: 僅已追蹤項目會加在用於此學程的統計。當項目被標記為取消追蹤時，在下一次資料更新後會從統計裡移除。
-    view_doc: 透過最新統計更新，各項目從首次編輯後的估計檢視數。您可以使用 pageviews.toolforge.org 來查看準確數字。
+    view_doc: 自首位學生進行首次編輯起，截至今日的預估瀏覽量。若需精確的頁面瀏覽數據，請使用 pageviews.toolforge.org。
     title_example: 項目標題
   articles_wikidata:
     articles_short: 項目
@@ -395,9 +473,12 @@ zh-TW:
     assign_self: 指派自己一個條目
     invalid_mainspace_article: 這必須是一篇有效的主空間條目。
     invalid_title_format: 「%{title}」不是一個有效的標題格式。
-    assign_self_wikidata: 指派自己一個項目
-    assign_tooltip: 一個是您計劃要創建、或要改善的已指派條目
-    assign_tooltip_wikidata: 已指派的是您計劃要建立或要改善的項目。
+    not_mainspace_article: '%{title} 並非主命名空間條目（僅允許一般的條目頁面）'
+    unable_to_verify_article: 無法驗證條目
+    wiki_api_unreachable: 無法連線至Wiki API。
+    assign_self_wikidata: 指派給自己一個項目
+    assign_tooltip: 一個您計劃要創建或要改善的已指派條目。
+    assign_tooltip_wikidata: 一個您計劃要建立或要改善的已指派項目。
     bibliography: 參考書目
     clone: 複製
     confirm_add_available: 確定要加入 %{title} 嗎？
@@ -458,7 +539,7 @@ zh-TW:
     sandbox_label: 沙盒
     bibliography_label: 參考書目
     outline_label: 大綱
-    warning_untracked_wiki: 請留意您所挑選的條目是位在沒被此課程追蹤的 wiki 上。要追蹤對於此條目的貢獻，導師必須添加以下wiki到此課程裡：%{wiki}
+    warning_untracked_wiki: 請留意您所挑選的條目是位在沒被此課程追蹤的wiki上。要追蹤對於此條目的貢獻，講師必須添加以下wiki到此課程裡：%{wiki}
   assignments_tab:
     label: 指派作業
     overdue: 逾期
@@ -500,6 +581,8 @@ zh-TW:
     course_already_removed: '%{title}已從競賽「%{campaign_title}」移除'
     course: 課程
     course_data: 課程資料
+    all_data: 全部
+    export: 匯出
     course_removed: '%{title}已從競賽「%{campaign_title}」移除'
     course_removed_and_deleted: '%{title}已被刪除並已從競賽「%{campaign_title}」中移除'
     course_removed_but_not_deleted: 「%{title}」已從競賽「%{campaign_title}」中移除，但因存於其他競賽裡而無法刪除
@@ -507,20 +590,22 @@ zh-TW:
     create_my_campaign: 創建我的競賽！
     customize_passcode: 預設選課代碼
     data_download_info: 下載競賽資料成CSV檔
+    data_download_generating: 檔案正在生成中。準備好下載時，您將會收到通知。
     data_courses: 課程概要資料
     data_courses_info: 各課程/學程的基本指標
     data_articles: 已編輯的頁面
     data_revisions: 修訂資料
     data_articles_info: 由競賽所編輯的各追蹤頁面詳情
     data_revisions_info: 有關各競賽的追蹤修訂詳情
-    data_instructors: 導師
-    data_instructors_info: 導師/主持者與他們的課程/學程清單
+    data_instructors: 講師
+    data_instructors_info: 講師們/主持者們與他們的課程/學程的清單
     data_editors_by_course: 按課程的編輯者
-    data_editors_by_course_info: 已登記編輯者與他們的課程/學程清單
-    data_editor_usernames: 編輯者使用者名稱
-    data_editor_usernames_info: 編輯者使用者名稱清單，一行一個
+    data_editors_by_course_info: 已註冊編輯者與他們的課程/學程的清單
+    data_editor_usernames: 編輯者的使用者名稱
+    data_editor_usernames_info: 編輯者使用者名稱的清單，一行一個
     data_wikidata: 維基數據統計
-    data_wikidata_info: 基於編輯摘要的維基數據活動詳細分類
+    data_wikidata_info: 維基數據活動詳細分類
+    data_include_private_courses: 包含私人課程
     default_course_type: 預設課程類型
     default_passcode: 預設選課代碼
     default_passcode_explanation: 預設情況下，此活動的新學程應有：
@@ -529,10 +614,10 @@ zh-TW:
     delete_course_tooltip: 刪除並從競賽裡移除。
     disable_account_requests: 停用帳號申請
     enable_account_requests: 啟用帳號申請
-    enable_account_requests_doc: 帳戶請求功能將帳戶請求表單新增至活動的註冊連結。尚未擁有帳戶的用戶可以輸入他們的電子郵件和所需的用戶名，活動組織者可以使用儀表板來建立所需的帳戶。申請帳戶的使用者在建立帳戶後會自動加入活動。
-    newest_campaigns: 最新競賽
+    enable_account_requests_doc: 帳戶請求功能將帳戶請求表單新增至活動的註冊連結。尚未擁有帳戶的用戶可以輸入他們的電子郵件和所需的用戶名，活動組織者可以使用功能面板來建立所需的帳戶。申請帳戶的使用者在建立帳戶後會自動加入活動。
+    newest_campaigns: 最新的競賽
     featured_campaigns: 特色競賽
-    instructors_course: 按課程區分的導師
+    instructors_course: 按課程區分的講師
     no_alerts: 此競賽沒有提醒
     no_passcode: 沒有選課代碼
     none: 無
@@ -550,21 +635,24 @@ zh-TW:
     students_small: 學生
     student_course: 按課程區分的學生
     title: 標題
-    too_large: 此活動過於龐大，無法顯示所要求的資料。
-    too_many_articles: 為該競賽編輯的條目清單太長而無法顯示。請檢視各課程/學程/活動來查看編輯的條目。
-    slug: 代稱
+    too_large: 此競賽過於龐大，無法顯示所要求的資料。
+    articles_truncated: 僅顯示前 %{count} 篇條目。
+    articles_truncated_html: 僅顯示前 %{count} 篇條目。請登入以透過 %{csv_link} 存取完整的清單。
+    articles_truncated_csv: 匯出為CSV檔
+    too_many_articles: 針對該競賽所編輯的條目清單太長而無法顯示。請檢視各課程/學程/活動來查看已編輯的條目。
+    slug: 代稱(網址尾端文字)
     search_campaigns: 搜尋競賽
     use_start_end_dates: 使用起始和結束時間
     search: 搜尋
   categories:
     searching_for_category: 搜尋分類在
     add_category: 新增分類
-    add_psid: 添加 PetScan PSID
-    add_pileid: 添加頁面檔案 ID
+    add_psid: 加入PetScan PSID
+    add_pileid: 加入PagePile ID
     add_template: 新增模板
     add_this_category: 新增分類
-    add_this_psid: 添加 PetScan PSID
-    add_this_pileid: 添加頁面檔案 ID
+    add_this_psid: 加入PetScan PSID
+    add_this_pileid: 加入PagePile ID
     add_this_template: 新增模板
     import_articles_description: 在分類裡的條目清單會定期更新，並且在清單填充之前添加可能會花費一段時間。
     confirm_add_n_scoping_method: 添加 %{n} 個範圍界定方法？
@@ -575,12 +663,12 @@ zh-TW:
     psid_name: PSID
     psid_description: PetScan 查詢功能每次只能在控制面板中針對一個 wiki 進行操作。請確認您的 PetScan 查詢僅包含來自單一
       wiki 的條目，且該 wiki 與下方列出的內容相符。
-    pileid_name: 頁面檔案 ID
-    pileid_description: 請確保 PagePile 的 wiki 已列入此學程的追蹤 wiki 清單中。
+    pileid_name: PagePile ID
+    pileid_description: 請確保PagePile的wiki已是此學程的追蹤wiki的其中之一。
     template_name: 模板名稱
     none: 沒有被追蹤的分類。
     remove: 移除
-    tracked_categories: 已追蹤分類、PSID、頁面檔案 ID 與模板
+    tracked_categories: 已追蹤的分類、PSID、PagePile ID、與模板
     timestamp: 最後更新於
     category_error: 此範圍界定方法中待更新的項目過多。請嘗試使用較小的項目。
   courses:
@@ -590,7 +678,7 @@ zh-TW:
     accounts_generation_enabled: 帳號申請產生已啟用
     accounts_generation_explanation: 這將允許參與者輸入他們的電子郵件地址，以及想要的使用者名稱，而不是讓他們自行建立新的帳號。您之後可從此份功能面板來建立帳號，並同時將他們新增為方案參與者。
     accounts_generation_confirm_message: 您確定您要啟用帳號申請嗎？
-    activity: 活躍度
+    activity: 活動
     active_courses: 啟動課程
     add_trainings: 請加入學生的訓練至您指派作業的時間軸。指派訓練模組是Wiki教育最佳實踐的重要部份。
     alerts: 提醒
@@ -611,7 +699,7 @@ zh-TW:
     articles_i_am_updating_wikidata: 我正在更新的項目
     add_campaign_aria_label: 新增競賽按鈕
     new_tag_button_aria_label: 建立或更新標籤按鈕
-    enroll_button_aria_label: 登記按鈕
+    enroll_button_aria_label: 註冊按鈕
     assignment_headings:
       assigned_articles: 已指派條目
       assigned_articles_wikidata: 已指派項目
@@ -636,9 +724,9 @@ zh-TW:
     campaign_select: 選擇一個競賽
     campaign_users: '%{title}編者'
     confirm_course_deletion: 您確定想要刪除名為 %{title} 的課程嗎？如果您確定，請輸入課程的名稱以繼續。
-    confirm_course_deletion_failed: '"%{title}" 並不是此課程的名稱。此課程沒有被刪除。'
-    confirm_manual_update: 您確定您要執行手動更新？這將會匯入最新的修訂內容並把頁面給重新載入。另外此處理過程會花費掉一些時間。
-    controlled_by_event_center: 此事項的登記由維基媒體活動中心控制。它不能從功能面板加入。
+    confirm_course_deletion_failed: '"%{title}" 並不是此課程的名稱。此課程未被刪除。'
+    confirm_manual_update: 您確定您要執行手動更新？這將會匯入最新的修訂內容並重新載入頁面。此處理過程會花費掉一些時間。
+    controlled_by_event_center: 此活動的註冊由維基媒體活動中心控制。它不能從功能面板加入。
     course: 課程
     course_type_label: 類型：
     course_dates_calendar_instructions: 選擇日期，以便從行事曆中增加或移除這些時間 (例如假日或不上課的時候)。點選一個日期可以從非課程時段、上課時段、以及休假時段三種設定之間轉換。課程活動的日期會更改帳號沒有預定會議的星期。
@@ -669,7 +757,7 @@ zh-TW:
       course_description: 課程說明
       course_description_placeholder: 您的課程會涵蓋什麼？必且會讓學生們在維基百科上做出那些事情？請包含足夠的詳細內容，讓其他維基百科編者能有充分理解的感覺，來方便您的學生做出貢獻。
       course_private: 非公開學程（僅可被管理員和主持者檢視）
-      course_ta_support: 此課程有額外的導師或助教
+      course_ta_support: 此課程有額外的講師或助教
       course_school: 課程學校
       course_subject: 課程科目
       course_term: 課程學期
@@ -681,7 +769,7 @@ zh-TW:
         edit_a_thon_name: Edit-A-Thon
         edit_a_thon_description: 編輯松學程將會追蹤任何條目或主空間頁面的編輯，按預設不會對此學程做出自動化編輯。
         article_scoped_program_name: 條目範圍學程
-        article_scoped_program_description: 此方案僅會追蹤指派的條目或分類的編輯。若您想要對已知條目或主題領域收集做出統計方面的限制，請使用此類型。按預設會開啟自動化
+        article_scoped_program_description: 此方案僅會追蹤指派的條目或分類的編輯。若您想要對已知條目或主題領域集錦做出統計方面的限制，請使用此類型。按預設會開啟自動化
           wiki 編輯。
         single_user_name: 個人編輯者
         single_user_description: 此學程類型旨在透過簡化介面來追蹤您自己的貢獻。如果您不需要追蹤其他使用者的編輯，請使用此類型。
@@ -701,10 +789,10 @@ zh-TW:
       no_class_holidays: 我的課程沒有遭遇假日
       role_description: 您在課程裡的身份
       role_description_options:
-      - 導師
-      - 教學助理
-      role_description_placeholder: 導師、教學助理、其它
-      separate_event_dates: 指定分別的事項起始/結束時間（可選）
+      - 講師
+      - 助教
+      role_description_placeholder: 講師、助教等等
+      separate_event_dates: 指定分別的事項起始/結束時間（非必填）
       separate_event_dates_info: 此學程的活動統計將會基於以上的日期與時間來追蹤，而您也可以指定分別的活動或學程之起始與結束時間（例如：讓參與者能夠知道何時露面或何時聚會結束）。
       save_cloned_course: 儲存新的課程
       start_date: 開始日期
@@ -717,18 +805,19 @@ zh-TW:
     data_articles_info: 條目資料包含著任一頁面的編輯次數、那些為新的頁面、以及頁面瀏覽次數。對於已結束的課程來說頁面瀏覽次數可能為過期，因此包含著維基媒體基金會頁面瀏覽工具的
       URL。
     data_revisions_info: 修訂資料包含課程修訂次數、修訂 ID、條目 ID，該頁面為新的頁面和頁面瀏覽次數總計。
-    data_download_info: 以 CSV 格式下載資料。
+    data_download_info: 以CSV格式下載資料。
+    data_download_generating: 檔案正在生成中。準備好下載時，您將會收到通知。
     data_overview: 概要資料
     data_overview_info: 概要資料提供出整體專案的累計統計。
     data_edits: 編輯資料
     data_edits_info: 編輯資料顯示出在專案期間裡各次編輯的詳細內容。
     data_students: 編輯者資料
-    data_students_info: 編輯者資料列出所有已登記的編輯者、以及他們的編輯次數，和他們是否在專案期間註冊了他們的帳號。
+    data_students_info: 編輯者資料列出所有已註冊的編輯者、以及他們的編輯次數，和他們是否在專案期間註冊了他們的帳號。
     data_uploads: 共享資源上傳資料
     data_revisions: 修訂資料
     data_uploads_info: 共享資源上傳資料顯示出任一媒體上傳的名稱和使用率次數。
     data_wikidata: 維基數據統計
-    data_wikidata_info: 基於編輯摘要的維基數據活動詳細分類
+    data_wikidata_info: 維基數據活動詳細分類
     dates_too_long: 最長為一年。
     delete_course: 刪除課程
     delete_suggestion: 刪除
@@ -736,7 +825,7 @@ zh-TW:
     disable_student_emails: 停用學生電子郵件
     disable_student_emails_tooltip: 停用學生電子郵件將停止對該課程的學生發送通知電子郵件。
     dismiss_survey: 關閉
-    dismiss_survey_confirm: 確定要永久刪除此調查嗎？
+    dismiss_survey_confirm: 確定要永久關閉此問卷嗎？
     download_stats_data: 下載統計資料
     duration: 開課期間
     edit_count: 編輯次數
@@ -746,38 +835,44 @@ zh-TW:
     enable_account_requests: 啟用帳號申請
     end: 結束
     ended: 課程已結束。
-    enroll: 登記
-    enrollment: 添加/移除學生
-    enrollment_edits_enabled: 登記編輯已啟用
-    enrollment_edits_enabled_tooltip: 若有啟用，面板會對加入學程的各編者發佈使用者頁面與討論頁模板。
+    enroll: 註冊
+    enrollment: 新增/移除學生
+    enrollment_edits_enabled: 註冊編輯已啟用
+    enrollment_edits_enabled_tooltip: 若有啟用，功能面板會發佈一個模板到已加入學程的各編者的使用者頁面與討論頁。
     event_sync: 已停用編輯：因為課程已連結到別的活動，無法更改此欄位。更改會造成擾亂到活動的整合。
     event_center_link: 活動中心的頁面
     view_event_center_page: 檢視頁面
     go_to_event_center: 前往「活動中心」去註冊
-    courses_enrolled: 課程已登記
+    courses_enrolled: 課程已註冊
     error:
-      exists: 此項課程已經存在！請嘗試使用其他不同的標題、學校名稱或學期。
+      exists: 此項課程已經存在！請嘗試使用其他不同的標題、學校、或學期。
       user_exists: 抱歉，使用者%{username}並不存在。
-      user_exists_on_wiki: 抱歉，使用者%{username}並非存在於%{domain}。
+      user_exists_on_wiki: 抱歉，使用者%{username}並不存在於%{domain}。
       management_role_not_authorized: 只有課程講師才能為該角色新增或移除使用者。
       invalid_language_or_project: 無效的語言或專案
       invalid_wiki: 無法連接到 %{domain}。它可能不是有效的 wiki。
-      duplicate_course_slug: URL %{slug} 已被佔用。請更改標題、學校、或學期。
-      invalid_slug: 清空用於課程的學校/標題。
+      duplicate_course_slug: URL %{slug}(網址尾端文字) 已被佔用。請更改標題、學校、或學期。
+      invalid_slug: 課程的學校/標題是空白的。
       duplicate_slug: 另一個稱為%{slug}的學程已存在。
       event_sync_delete: 此頁面已連結至維基媒體活動的報名系統，因此無法被刪除。
       event_sync_rename: 此頁面已連結至維基媒體活動的報名系統，因此無法被更名。
+      invalid_grant_id: '%{grant_id} 並非一個有效的補助編號。請至受補助者入口網站（Fluxx）或該補助案的Meta頁面確認此編號。'
+      grant_ids_unavailable: 目前無法查詢補助編號。請稍後再試。
     expected_students: 預計學生
     features_feedback: 自動化建議：
     feedback: 意見回饋
-    feedback_loading: 建議載入中請等待...
+    feedback_loading: 正在載入建議中，請等待…
+    finalized_notice: 本課程已定案。其資料將不再自動更新、也無法再進行修改。學員仍可排程進行新的更新。
+    grant_id: 補助編號
+    grant_id_checking: 正在檢查中…
+    grant_id_help: 若此學程或活動獲得維基媒體基金會的補助，請提供您的補助編號（Grant ID）；您可在受補助者入口網站（Fluxx）或Meta上的補助專屬頁面中找到此編號。
     gradeables_none: 此項課程沒有可批閱的指派作業。
     home_wiki: 首頁wiki
     multi_wiki: 已追蹤的wiki
     namespaces: 已追蹤命名空間
     instructor:
-      other: 導師
-    instructors: 導師
+      other: 講師
+    instructors: 講師
     instructor_message: 這與學生所擁有的「我的條目」介面相同。您可以使用這個來完成學生同樣會遇到的相同步驟。不過，這個僅會追蹤學生的貢獻。
     instructor_message_wikidata: 這與學生所擁有的「我的項目」介面相同。您可以使用這個來完成學生同樣會遇到的相同步驟。不過，這個僅會追蹤學生的貢獻。
     invitation: |-
@@ -789,20 +884,21 @@ zh-TW:
     join_course_as_volunteer: 協助的志工
     join_prompt: 加入'%{title}'嗎？
     join_successful: 您已成功加入 %{title}。功能面板將會週期更新來自動追蹤您的貢獻，可讓您日後查看您做出了哪些重要影響！
-    join_failed: 登記失敗。
+    join_failed: 註冊失敗。
     join_failure_details:
-      cannot_join_twice: 用戶不可加入同一課程兩次。
+      cannot_join_twice: 使用者不可重覆參加同一課程。
       not_yet_approved: 此課程尚未批准開放登記。
       withdrawn: 此課程已被標記為撤銷 — 這可能是出自於錯誤。請聯絡 Wiki 教育成員來重新啟動。
-      invalid_sync: 此事項的登記由維基媒體活動中心控制。它不能從功能面板加入。
-      disallowed_user: 該使用者已被列入禁止使用者清單，無法登記課程。
-    join_details: 要加入此課程，您需要獲得課程代碼 — 或一個來自引導者的包含選課代碼登記連結。如果您尚未收取此請向您的導師聯繫。
+      invalid_sync: 此活動的註冊由維基媒體活動中心控制。它不能從功能面板加入。
+      disallowed_user: 該使用者已被列入禁止使用者清單，無法註冊課程。
+    join_details: 要加入此課程，您需要獲得課程代碼或一個來自講師的包含選課代碼的註冊連結。如果您尚未收取此請向您的講師聯繫。
     join_no_passcode: 您確定要加入這個課程嗎？
     launch_wizard: 啟動精靈
     leave_confirmation: 確定要離開這個課程嗎？
     leave_course: 離開課程
     loading: 載入中⋯⋯
     milestones_none: 此課程現在並沒有任何里程碑。
+    missing_expected_modules: 來自時間軸的遺漏
     my_articles: 我的所有條目。
     my_articles_wikidata: 我的項目
     needs_update: 行事曆資料更新
@@ -843,8 +939,10 @@ zh-TW:
     please_log_in: 請先登入。
     private: 非公開
     published: |-
-      您的課程已經發布！
-      學生可透過此 URL 登記課程：
+      您的課程已經發佈！
+      學生可造訪下列的URL來註冊課程：
+    purgeable_notice: 本課程即將定案。課程內容將無法再進行修改，且相關資料也不會再自動更新。學員仍可排程進行新的更新。若您有任何疑問，請透過「回報問題」連結告知我們。
+    purgeable_notice_wiki_ed: 本課程即將定案。課程內容將無法再進行修改，且相關資料也不會再自動更新。學員仍可排程進行新的更新。若您有任何疑問，請點選「取得協助」按鈕告知我們。
     rating_feedback: 該條目的預估評級為：
     requested_accounts: 申請的帳號
     requested_accounts_alert:
@@ -923,8 +1021,9 @@ zh-TW:
     user_suggestions_prompt: 您給予條目編輯者的建議
     view_other: 檢視其它競賽
     view: 查看課程
-    view_doc: 在選課的編輯者首次編輯條目之後，所有條目的估計瀏覽數量
+    view_doc: 各篇條目自首次被追蹤的編輯之日起算的預估瀏覽量。
     view_page: 查看課程頁面
+    view_as_student: 以學生身份檢視
     view_wiki: 在維基百科上檢視
     volunteer:
       other: 志工
@@ -937,14 +1036,13 @@ zh-TW:
     wiki_staff: 維基教育職員
     withdrawn: 沒有完成作業
     word_count_doc: 在課程期間由選課學生所加入到主命名空間條目的增加字詞估計量。（不包含維基數據的編輯。）
-    word_count_doc_wikidata: 在課程期間由選課學生所加入到主命名空間項目的增加字詞估計量
     yourcourses: 您的課程
     declined_note: 此課程已被放棄。若有任何疑問，請聯絡 Wiki Education 成員。
-    decline_course: 放棄課程
-    decline_course_confirm: 您確定要放棄這門課程嗎？這將存檔您的提交內容，並停止自動發送該課程的未提交提醒。
+    decline_course: 拒絕課程
+    decline_course_confirm: 您確定要拒絕這門課程嗎？這將歸檔您的提交內容，並停止自動發送該課程的未提交提醒。
     survey:
-      notification_message: 採用我們替於此課程作的調查
-      link: 參加調查
+      notification_message: 請填寫本課程的問卷。
+      link: 參加問卷
   course_application_forms:
     intro: 介紹
     add: 新增
@@ -961,11 +1059,15 @@ zh-TW:
     status: 狀態
     submitted_at: 已提交
     decided_by: 決定於
+    accept: 接受並且註冊
     decline: 拒絕
-    acceptance_email_missing: 接受電郵不存在
+    download_csv: 下載CSV檔
+    accept_confirm: 接受並替%{username}註冊，然後寄送錄取通知郵件？
+    decline_confirm: 拒絕%{username}，然後寄送拒絕通知信？
+    acceptance_email_missing: 錄取通知郵件遺失
   course_instructor_notification:
-    notify_instructors: 發送電子郵件給導師
-    notify_instructors_feature_description: 透過電子郵件向導師寄送訊息
+    notify_instructors: 發送電子郵件給講師
+    notify_instructors_feature_description: 透過電子郵件向講師寄送訊息
     send_notification_button_text: 寄送
     notification_sent_success: 訊息已寄送給%{courseTitle}的所有講師
     notification_send_error_no_internet: 無法寄送請求。請檢查您是否已連接至網際網路。
@@ -1092,7 +1194,6 @@ zh-TW:
     view_other: 檢視其它競賽
     view_page: 檢視頁面
     word_count_doc: 一個由條目編輯者在學程學期的期間增加至條目主空間的估計數量。（不包含維基數據的編輯。）
-    word_count_doc_wikidata: 一個由條目編輯者在學程學期的期間增加至主空間項目的估計字詞數量
     yourcourses: 您的學程
   editable:
     edit: 編輯
@@ -1132,7 +1233,9 @@ zh-TW:
       content: 指派與檢視條目指派作業
       content_wikidata: 指派與檢視項目指派作業
   metrics:
-    editors_doc: 這是編輯過課程條目的不重複使用者數量。
+    active_editors: 活躍的編輯者數
+    edits: 編輯次數
+    editors_doc: 不重複的已註冊使用者數量。
     program_date_doc: 這是學程日期。
     label: 課程活動
     last_update: 最後一次統計更新
@@ -1178,11 +1281,12 @@ zh-TW:
       個遇到錯誤。
     revisions: 近期編輯
     references_count: 參考來源已添加
-    references_doc: 此為添加到條目的參考來源標籤與縮短腳註模板的數量，且可讓多個參考對應到同一個來源。資料來自於參考來源計數 Toolforge
+    references_doc: 在主命名空間中新增或移除的參考標籤及簡化版註腳模板的淨數量（其中可能包含對同一來源的多重參照）。此資料來自來源計數的Toolforge
       API。
-    references_doc_wikidata: 此為添加到項目的參考來源標籤號碼，且可讓多個參考對應到同一個來源。資料來自於 ORES 項目品質模組，並僅對於某些語言可用。
-    replag_info: 功能面板是從維基媒體基金會雲端副本資料庫檢索編輯資料。有時候這些資料會因為複寫延遲的關係，缺少最近編輯數。當發生這種情況時，缺少的編輯數會延後一段時間才會顯示出。
-    replag_link: 檢查複寫延遲
+    references_doc_wikidata: 參考來源，已加入到項目的減去被移除的。
+    wikidata_stats_info: 各項編輯動作的統計。其中「建立」包含有後來被刪除的項目；新增的「參考來源」的數據則未減去已移除的參考來源。
+    replag_info: 功能面板是從維基媒體基金會雲端副本資料庫檢索編輯資料。有時候這些資料會因為複製延遲的關係，而缺少最新的編輯數。當發生這種情況時，缺少的編輯數會延後一段時間才會顯示出。
+    replag_link: 檢查複製延遲
     tags: 標籤
     total_updates: 到目前為止更新總數
     update_status_heading: 更新狀態
@@ -1225,10 +1329,20 @@ zh-TW:
     qualifiers_added: 以新增辨識符號
     redirects_created: 已建立重新導向
     references_added: 參考來源已添加
-    references_added_info: 這可能只是所添加參考來源的部分計數。基於維基數據的編輯摘要，一些添加參考來源的編輯會被歸類為「更改的聲明」或「建立的聲明」。
     restorations_performed: 還原已執行
     reverts_performed: 還原已執行
+    lemmas: 詞目
     language: 語言
+    lexical_category: 詞位分類
+    forms: 詞形
+    form_claims: 詞形主張
+    form_references: 詞形參考
+    form_qualifiers: 詞形限定符
+    senses: 詞義
+    glosses: 註釋
+    sense_claims: 詞義主張
+    sense_references: 詞義參考
+    sense_qualifiers: 詞義限定符
   namespace:
     all: 全部
     main: 主空間
@@ -1255,11 +1369,47 @@ zh-TW:
     portal: 主題
     school: 學校
     author: 作者
-    cookbook: 操作手冊
+    cookbook: 範例集
     rhymes: 押韻
     index: 索引
-    collection: 收藏
-    tracked_namespaces_info: 只有與追蹤命名空間相對應的條目才會貢獻到重要統計內容，例如「編輯的條目」、「總編輯數」、「加入的文字」等。因此，僅追蹤您的方案旨在改善的命名空間。
+    collection: 集錦
+    tracked_namespaces_info: 只有那些與追蹤命名空間相對應的條目才會納入整體概述統計，例如「已編輯的條目」、「總編輯數」、「加入的字數」等。因此，僅會追蹤那些您的學程旨在改善的命名空間。
+  report_cards:
+    title: 成績單
+    subtitle: 學者與科學家成績單
+    campaign: 競賽
+    courses: 課程
+    download_csv: 下載CSV檔
+    pending: 待定
+    not_applicable: —
+    total: 總計
+    empty: 未計算統計資料
+    legend: 資深維基人（課程開始前編輯次數超過500次）會被計入「參與者」人數，但不包含在其他任何資料統計中。標示為「待定」（pending）的儲存格，將於課程結束後的第31天及第91天填入數據。
+    groups:
+      general: 一般
+      during: 在課程期中
+      after: 在課程之後
+    columns:
+      number: '#'
+      title: 課程
+      instructors: 講師
+      participants: 參與者
+      long_term_wikipedians: ……其中一位是資深維基人（編輯次數超過500次）
+      sessions_during: 編輯階段課程次數
+      avg_sessions_during: 每位參與者的編輯階段課程次數
+      zero_edit_participants: 未進行編輯的參與者
+      uploads: 上傳總數
+      avg_uploads: 每位參與者的平均上傳次數
+      words: 新增字數總計
+      avg_words: 每位參與者的平均字數
+      editors_after_course: 在課程結束後30天內進行編輯的參與者
+      pct_active_editors_after: 課程結束後30天內進行1次以上編輯的活躍參與者比例
+      avg_days_to_return: 距離首次獨立編輯的天數
+      avg_sessions_after: 課程結束後30天內的平均編輯階段課程次數
+      any_survival_edits: 在課程結束後第60天至第90天之間，進行過1次（含）以上編輯的參與者
+      any_survival_edits_returning: ……其中一位參加過之前的課程
+      survivors: 在課程結束後第60至90天之間，編輯次數達5次以上的參與者
+      survivors_returning: ……其中一位參加過之前的課程
   recent_activity:
     active_courses: 條目使用於
     article_title: 標題
@@ -1272,8 +1422,8 @@ zh-TW:
     no_edits: 無編輯紀錄。
     plagiarism_report: 抄襲報告
     possible_plagiarism: 可能涉嫌抄襲
-    plagiarism_explanation: 維基百科的抄襲偵測系統是使用 Turnitin/iThenticate 來把新的編輯內容與已發布文字做比較。這些報告並非
-      100% 準確。例如，帶有符合歸因的直接引言內容，可能會觸發誤判的抄襲報告。因此在採取任何行動之前，請先查看學生的貢獻和報告的詳細資訊。（如果您發現更改或整個條目無法存取，則可能出自於版權原因而將該內容刪除。）
+    plagiarism_explanation: 維基百科的抄襲偵測系統是使用 Turnitin/iThenticate 來把新的編輯內容與已發佈文字做比較。這些報告並非
+      100% 準確。例如，帶有符合歸因的直接引言內容，可能會觸發誤判的抄襲報告。因此在採取任何行動之前，請先查看學生的貢獻和報告的詳細資訊。（如果您發現，更改或是整個條目都無法存取，則該內容可能出自於版權原因而被刪除。）
     recent_edits: 近期編輯紀錄
     recent_uploads: 最新上傳
     report: 報告
@@ -1313,7 +1463,11 @@ zh-TW:
         course_creation_settings: 課程建立
         default_campaign_setting: 預設競賽
         site_notice_setting: 網站通知
+        site_notice_message: 訊息
         site_notice_preview: 即時預覽
+      site_notice_help:
+        link: 連結
+        line_break: 換行
       buttons:
         add_admin_button: 新增管理員
         add_special_user_button: 新增特殊使用者
@@ -1345,8 +1499,8 @@ zh-TW:
         revoke_button: 撤回管理
         revoke_button_confirm: 從 %{username} 撤回管理權限
         revoking_button_working: 正在撤回...
-        already_instructor: '%{username} 已是導師！'
-        demote_success: '%{username} 被變動為導師。'
+        already_instructor: '%{username} 已是講師！'
+        demote_success: '%{username} 被變更為講師。'
         no_super_admin: 不可對最高管理員撤回管理狀態
     featured_campaigns:
       campaign_not_found: 未找到代稱「%{campaign_slug}」的競賽
@@ -1412,6 +1566,9 @@ zh-TW:
     purpose: 目的
     queues_overview: 佇列概要
     queue: 佇列
+    report_csv: 生成報表CSV檔
+    report_csv_description: 專門用於生成使用者要求之CSV報表的佇列。
+    report_csv_doc: 處理使用者要求的CSV報表。
     short_update: 簡短更新
     short_update_description: 簡短更新會處理修訂次數少於 1000 次的課程。
     short_update_doc: 處理迷你課程的更新。
@@ -1474,6 +1631,12 @@ zh-TW:
     delete_timeline_and_start_over: 刪除時間軸
     done: 完成
     due_default: 下週到期
+    due_date: 到期日
+    due_date_default: 預設
+    due_date_default_explanation: 預設截止日期為時間軸上該區塊所在週的週六（即該週的最後一天）。
+    due_date_modules_note: 針對練習與訓練所必須設定的預設或手動的截止日期。
+    due_date_none: 無到期日
+    due_date_specific: 訂個日期
     edit_titles: 編輯週標題
     edit_titles_info: 在時間軸上編輯週標題。自訂標題僅可提供給帶有預定會議的週。如果使用了任何自訂標題，會以日期取代編號來標註沒有會議的週。
     empty_week_1: 要開始，
@@ -1588,7 +1751,7 @@ zh-TW:
     uploaded_by: 上傳者為
     uploaded_on: 上傳於
     usage_count: 使用量
-    usage_doc: 有出現此圖片的維基百科條目數量。
+    usage_doc: 在任何維基媒體專案中，使用此檔案的主命名空間頁面的數量
     usage_count_gallery_tile:
       one: 在1個條目中使用
       other: 在%{count}個條目中使用
@@ -1678,7 +1841,6 @@ zh-TW:
       unexpected: 在為 %{username} (%{email}) 建立帳號時，%{wiki} 傳回了意外的回應：%{response}。該請求已保留、且問題已通報。
     revision_characters_and_views: 增加的字元：%{characters}，檢視數：%{views}
     revisions_doc: 依據最近期間每天平均編輯數，此編輯者在過去 7 天的預估編輯次數
-    references_doc: 由此編輯者所添加或移除的參考來源數量
     reviewers: 審核者
     reviewing: 審查中
     revisions: 修訂
