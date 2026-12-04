@@ -31,17 +31,12 @@ export const SelectedStudent = ({
   const dispatch = useDispatch();
   const studentArticles = useSelector(state => state.studentArticles);
   const selectedId = selected?.id;
-  // Only ask for a student's articles if the student actually has edits
-  const hasEdits = (selected?.character_sum_draft || 0) !== 0
-    || (selected?.character_sum_ms || 0) !== 0
-    || (selected?.character_sum_us || 0) !== 0;
-
   // Load the selected student's own articles. They are kept per student, apart
   // from the course-wide list, so this never touches the course-wide "See more".
   useEffect(() => {
-    if (!selectedId || !hasEdits) { return; }
+    if (!selectedId) { return; }
     dispatch(fetchStudentArticles(course.slug, selectedId));
-  }, [selectedId, hasEdits, course.slug]);
+  }, [selectedId, course.slug]);
 
   if (!selected) {
     // if user does not exist, then redirect to the articles home page
