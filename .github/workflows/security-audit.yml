@@ -163,10 +163,17 @@ jobs:
             --description 'Opened by the scheduled dependency audit' 2>/dev/null || true
           issue=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
 
-          if [ "$RUBY_OUTCOME" != failure ] && [ "$JS_OUTCOME" != failure ]; then
+          if [ "$RUBY_OUTCOME" = success ] && [ "$JS_OUTCOME" = success ]; then
             if [ -n "$issue" ]; then
               gh issue close "$issue" --comment "The dependency audits pass as of $RUN_URL."
             fi
+            exit 0
+          fi
+
+          # An audit that didn't run (a setup step failed) says nothing about
+          # master, so leave the issue as it is.
+          if [ "$RUBY_OUTCOME" != failure ] && [ "$JS_OUTCOME" != failure ]; then
+            echo "::warning title=Dependency audit::The audits didn't run (Ruby: $RUBY_OUTCOME, JavaScript: $JS_OUTCOME), so the tracking issue was left as it is."
             exit 0
           fi
 
