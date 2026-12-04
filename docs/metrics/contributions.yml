@@ -366,15 +366,13 @@ divergences:
         that still exist, in that namespace.
       - **Course CSV** (mainspace_edits, article_talk_edits and
         userspace_edits) and **per-wiki CSV columns:** counted from
-        per-article records, without removing pages that were deleted after
-        the course's last update.
+        per-article records, leaving out pages known to be deleted.
       - **Site-wide statistics by wiki:** every edit in a course counts
         toward the course's home wiki, wherever it was made. The per-wiki CSV
         columns count each edit on the wiki where it was made.
 
       The namespace tabs' narrower count is intentional, and labelled Edits.
-      The site-wide statistics crediting the home wiki, and the CSV columns
-      including deleted pages, are bugs (#7314).
+      The site-wide statistics crediting the home wiki is a bug (#7314).
     code:
       - ruby: CourseWikiTimeslice#update_revision_count_from_acuwt
       - ruby: UpdateWikiNamespaceStatsTimeslice#revision_counts_by_namespace

@@ -8,8 +8,8 @@ describe TimesliceEditCounts do
   let(:wikidata) { create(:wiki, project: 'wikidata', language: nil) }
   let(:course) { create(:course) }
 
-  def article(title, namespace: Article::Namespaces::MAINSPACE, wiki: en_wiki)
-    create(:article, title:, namespace:, wiki:)
+  def article(title, namespace: Article::Namespaces::MAINSPACE, wiki: en_wiki, deleted: false)
+    create(:article, title:, namespace:, wiki:, deleted:)
   end
 
   def add_edits(course, article, revision_count, tracked: true)
@@ -32,6 +32,13 @@ describe TimesliceEditCounts do
       add_edits(course, article('Template', namespace: Article::Namespaces::TEMPLATE), 4)
 
       expect(described_class.by_namespace(course)).to eq({})
+    end
+
+    it 'ignores deleted articles' do
+      add_edits(course, article('Main'), 3)
+      add_edits(course, article('Deleted', deleted: true), 4)
+
+      expect(described_class.by_namespace(course)).to eq(0 => 3)
     end
 
     it 'only counts scoped articles for article scoped courses' do
@@ -79,6 +86,13 @@ describe TimesliceEditCounts do
 
       expect(described_class.by_course_and_namespace([course.id])).to eq([course.id, 0] => 3)
     end
+
+    it 'ignores deleted articles' do
+      add_edits(course, article('Main'), 3)
+      add_edits(course, article('Deleted', deleted: true), 4)
+
+      expect(described_class.by_course_and_namespace([course.id])).to eq([course.id, 0] => 3)
+    end
   end
 
   describe '.by_wiki' do
@@ -90,6 +104,13 @@ describe TimesliceEditCounts do
       add_edits(course, article('Q42', wiki: wikidata), 4)
 
       expect(described_class.by_wiki(course)).to eq(en_wiki.id => 8, wikidata.id => 4)
+    end
+
+    it 'ignores deleted articles' do
+      add_edits(course, article('Main'), 3)
+      add_edits(course, article('Deleted', deleted: true), 4)
+
+      expect(described_class.by_wiki(course)).to eq(en_wiki.id => 3)
     end
   end
 end
