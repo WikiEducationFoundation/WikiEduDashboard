@@ -77,7 +77,7 @@ views:
   - key: short-texts
     title: "AI text is detectable even with short texts, but not as consistently"
     dataset: short_texts
-    description: "[The larger the amount of AI-generated text](/detector_comparison/short_texts?detectors=p41%7Co5%7Cgz%7Cpt&length=words), the more consistently it gets detected, but [some texts as short as a single sentence](/detector_comparison/units/5837) can still be detected. A substantial portion of 2-3 sentence AI texts get caught by commercial detectors, and most texts longer than about 4 sentences are detected."
+    description: "[The larger the amount of AI-generated text](/detector_comparison/short_texts?detectors=p41%7Co5%7Cgz%7Cpt&length=words), the more consistently it gets detected, but [some texts as short as a single sentence](/detector_comparison/units/5786) can still be detected. A substantial portion of 2-3 sentence AI texts get caught by commercial detectors, and most texts longer than about 4 sentences are detected."
     selection:
       detectors: [p41, o5, gz, pt]
   - key: pangram-false-positives
