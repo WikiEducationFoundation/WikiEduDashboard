@@ -50,5 +50,13 @@ describe MainspaceAiFollowupManager do
       subject.generate_followup_alerts
       expect(MainspaceAiFollowupAlert.count).to eq(0)
     end
+
+    it 'does not create a followup alert for major additions by other users' do
+      classmate = create(:user, username: 'classmate')
+      create(:article_course_user_wiki_timeslice, course:, article:, user: classmate,
+             wiki: article.wiki, start: 2.days.ago, character_sum: large_addition)
+      subject.generate_followup_alerts
+      expect(MainspaceAiFollowupAlert.count).to eq(0)
+    end
   end
 end
