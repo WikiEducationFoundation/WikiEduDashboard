@@ -223,7 +223,7 @@ including an AI coding agent:
 1. Keep the dump outside the repository, and delete it once it is loaded.
 2. Load it into your development database. A production dump names its own
    database; strip the `CREATE DATABASE` and `USE` lines first, e.g.
-   `sed -e '/^CREATE DATABASE /d' -e '/^USE \`dashboard\`;/d'`.
+   `` sed -e '/^CREATE DATABASE /d' -e '/^USE `dashboard`;/d' ``.
 3. $ `bin/rails db:environment:set RAILS_ENV=development`
 4. $ `bin/rails dev:scrub_personal_data`
 
