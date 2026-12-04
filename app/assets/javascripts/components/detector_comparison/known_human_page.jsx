@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useSearchParams } from 'react-router-dom';
 import { DETECTORS, EXPLANATIONS_AUTHORSHIP_NOTE } from './descriptions';
-import { BAR_DETECTORS, EDITION_PARAM, fetchKnownHuman, formatScore, verdictFor } from './data';
+import { BAR_DETECTORS, EDITION_PARAM, fetchKnownHuman, formatScore, upperBound, verdictFor } from './data';
 import { useSelection } from './selection';
 import { ActiveView, TABLE_ID } from './curated_views';
 import { DetectorList } from './explanations';
@@ -21,28 +21,6 @@ const termOrder = (term) => {
   return (Number(year) || 0) * 10 + SEASONS.indexOf(season);
 };
 const termLabel = term => (term ? term.replace('_', ' ').replace(/^\w/, letter => letter.toUpperCase()) : '–');
-
-// The upper end of the exact (Clopper–Pearson) 95% interval on a rate of k in n: the highest
-// rate the sample cannot rule out.
-const binomialCdf = (k, n, p) => {
-  let term = (1 - p) ** n;
-  let sum = term;
-  for (let i = 0; i < k; i += 1) {
-    term *= ((n - i) / (i + 1)) * (p / (1 - p));
-    sum += term;
-  }
-  return sum;
-};
-const upperBound = (k, n) => {
-  if (k >= n) return 1;
-  let [low, high] = [k / n, 1];
-  for (let step = 0; step < 60; step += 1) {
-    const middle = (low + high) / 2;
-    if (binomialCdf(k, n, middle) > 0.025) low = middle;
-    else high = middle;
-  }
-  return low;
-};
 
 const scoreOf = (unit, detector) => verdictFor(unit, detector.key);
 const label = detector => DETECTORS[detector.key]?.label || detector.key;
@@ -169,8 +147,8 @@ const Explanations = ({ terms }) => (
     <ul>
       <li>
         <strong>Detected as AI</strong>: how many texts each detector&apos;s own verdict found AI in. Any verdict short of human
-        counts: AI or Mixed for Pangram 4, AI for Originality.ai, and AI or an AI-edited level for Open Pangram. Every one is a
-        false positive.
+        counts: AI or Mixed for Pangram, Originality.ai 5.0, GPTZero and ParaTrace; AI for AI Allowance and Desklib; and AI or
+        an AI-edited level for Open Pangram. Every one is a false positive.
       </li>
       <li>
         <strong>Plausible maximum rate</strong>: the highest false-positive rate the results cannot rule out, the upper end of

@@ -3,9 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { DATASETS, INDEX_AUTHORSHIP_NOTE } from './descriptions';
-import { datasetPath, editionPath, fetchIndex } from './data';
-import { SELECTION_KEYS } from './selection';
+import { DATASETS, DETECTORS, INDEX_AUTHORSHIP_NOTE } from './descriptions';
+import { BAR_DETECTORS, datasetPath, editionPath, fetchIndex } from './data';
+import { SELECTION_KEYS, selectionParams } from './selection';
 import CuratedViews from './curated_views';
 import AuthorshipNote, { AuthorshipDagger, CreditsDagger } from './authorship_note';
 
@@ -32,6 +32,27 @@ Editions.propTypes = {
   editions: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string, label: PropTypes.string })).isRequired,
   current: PropTypes.string,
 };
+
+// Every detector on the page: its name opens the 16-topic table showing only that detector, in
+// its bar color, and its website follows.
+const DetectorList = () => (
+  <section className="detector-comparison__detector-list">
+    <h2>Detectors</h2>
+    <ul>
+      {BAR_DETECTORS.map(({ key, id, color }) => {
+        const { label, url } = DETECTORS[key];
+        return (
+          <li key={id}>
+            <svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill={color} /></svg>
+            <Link to={`${datasetPath('topics')}?${selectionParams({ detectors: [id] })}`}>{label}</Link>
+            {' '}
+            <a className="detector-comparison__detector-site" href={url}>{new URL(url).hostname.replace(/^www\./, '')}</a>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+);
 
 // The index: the operator's preamble and conclusions (the newest edition, or an earlier one at
 // /detector_comparison/editions/YYYY-MM), then a way into each dataset.
@@ -74,6 +95,7 @@ const IndexPage = () => {
       )}
       {/* Operator-written Markdown rendered with HTML escaped (RenderDetectorComparisonIntro). */}
       <div className="detector-comparison__preamble" dangerouslySetInnerHTML={{ __html: intro.preamble_html }} />
+      <DetectorList />
       <CuratedViews views={intro.views} edition={earlier ? intro.edition : undefined} />
       <Editions editions={intro.editions || []} current={intro.edition} />
 

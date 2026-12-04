@@ -8,11 +8,14 @@
 # on deploy without publishing the comparison data again.
 class RenderDetectorComparisonIntro
   class UnknownEdition < StandardError; end
+  class UnknownOption < StandardError; end
 
   CONTENT_DIR = Rails.root.join('config/detector_comparison')
   EDITION_FORMAT = /\A\d{4}-\d{2}\z/
-  # The table a view's selection applies to: 'topics' or 'known_human'.
+  # The table a view's selection applies to: 'topics', 'known_human' or 'short_texts'.
   DEFAULT_DATASET = 'topics'
+  # A link in a view's description to one of its options: [text](option:name).
+  OPTION_LINK = /href="option:([^"]*)"/
 
   attr_reader :result
 
@@ -46,9 +49,25 @@ class RenderDetectorComparisonIntro
 
   private
 
+  # A view opens its dataset with its selection. Its options are further named selections,
+  # each on the view's dataset unless it names its own, that its description links to.
   def view_row(view)
-    { key: view['key'], title: view['title'], description_html: render(view['description']),
-      dataset: view['dataset'] || DEFAULT_DATASET, selection: view['selection'] || {} }
+    dataset = view['dataset'] || DEFAULT_DATASET
+    options = (view['options'] || {}).to_h do |name, option|
+      [name, { dataset: option['dataset'] || dataset, selection: option['selection'] || {} }]
+    end
+    description_html = render(view['description'])
+    check_option_links(view['key'], description_html, options)
+    { key: view['key'], title: view['title'], description_html:, dataset:,
+      selection: view['selection'] || {}, options: }
+  end
+
+  def check_option_links(key, html, options)
+    html.scan(OPTION_LINK).flatten.each do |name|
+      next if options.key?(name)
+      raise UnknownOption, "view #{key.inspect} links to option #{name.inspect}, " \
+                           "which it does not define"
+    end
   end
 
   def render(text)

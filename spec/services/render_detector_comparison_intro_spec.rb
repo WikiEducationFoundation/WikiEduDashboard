@@ -34,6 +34,43 @@ describe RenderDetectorComparisonIntro do
     expect(view[:description_html]).to include('<a href="https://agpedia.org">Agpedia</a>')
   end
 
+  describe 'options' do
+    it "renders a view's options, each on the view's dataset unless it names another" do
+      File.write(path, <<~YAML)
+        views:
+          - key: factors
+            title: Factors
+            description: By [model](option:model) and [false positives](option:fp).
+            selection: { detectors: [p41] }
+            options:
+              model: { selection: { detectors: [p41], group: strategy } }
+              fp: { dataset: known_human, selection: { detectors: [o5] } }
+      YAML
+      view = described_class.new(dir:).result[:views].first
+
+      expect(view[:options]).to eq(
+        'model' => { dataset: 'topics',
+                     selection: { 'detectors' => ['p41'], 'group' => 'strategy' } },
+        'fp' => { dataset: 'known_human', selection: { 'detectors' => ['o5'] } }
+      )
+      expect(view[:description_html]).to include('<a href="option:model">model</a>')
+    end
+
+    it 'refuses a link to an option the view does not define' do
+      File.write(path, <<~YAML)
+        views:
+          - key: factors
+            title: Factors
+            description: By [model](option:modle).
+            options:
+              model: { selection: { detectors: [p41] } }
+      YAML
+
+      expect { described_class.new(dir:) }
+        .to raise_error(described_class::UnknownOption, /"factors".*"modle"/)
+    end
+  end
+
   describe 'editions' do
     before do
       File.write(path, "preamble: October\nviews:\n  - key: old\n    title: Old\n")
@@ -70,5 +107,16 @@ describe RenderDetectorComparisonIntro do
     expect(result[:views].map { |view| view[:key] }).to include('pangram-vs-originality')
     false_positives = result[:views].find { |view| view[:key] == 'false-positives' }
     expect(false_positives[:selection]['detectors']).to eq(%w[p4 a40 a15 opl opr])
+  end
+
+  it 'makes the December 2026 edition the default, with every detector in its false positives' do
+    result = described_class.new.result
+
+    expect(result).to include(edition: '2026-12', latest: true)
+    reliable = result[:views].find { |view| view[:key] == 'commercial-detectors-reliable' }
+    false_positives = reliable[:options]['false-positives']
+    expect(false_positives[:dataset]).to eq('known_human')
+    expect(false_positives[:selection]['detectors'])
+      .to eq(%w[p4 p41 a40 a15 o5 o5m gz pt opl opr dl])
   end
 end

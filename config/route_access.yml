@@ -230,6 +230,7 @@ dashboard#my_account: public
 
 detector_comparison#index: public
 detector_comparison#known_human: public
+detector_comparison#short_texts: public
 detector_comparison#topic: public
 detector_comparison#topics: public
 detector_comparison#unit: public

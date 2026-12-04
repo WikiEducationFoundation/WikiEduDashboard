@@ -16,7 +16,8 @@ describe DetectorComparisonController, type: :request do
     it 'serves the page introduction and the size of each published dataset for the index' do
       get '/detector_comparison.json'
       expect(response.parsed_body['intro']).to include('preamble_html', 'views')
-      expect(response.parsed_body['counts']).to eq('topics' => 4, 'known_human' => 1)
+      expect(response.parsed_body['counts'])
+        .to eq('topics' => 4, 'known_human' => 1, 'short_texts' => 2)
       expect(response.parsed_body['published_at']).to be_present
     end
 
@@ -47,6 +48,12 @@ describe DetectorComparisonController, type: :request do
       expect(response.parsed_body['units'].map { |unit| unit['id'] }).to eq([human.id])
     end
 
+    it 'serves the published short-text data' do
+      get '/detector_comparison/short_texts.json'
+      expect(response.parsed_body['units'].map { |unit| unit['id'] })
+        .to contain_exactly(short_student.id, short_ai.id)
+    end
+
     it 'sends the gzipped copy to a browser that takes gzip' do
       get '/detector_comparison/topics.json', headers: { 'Accept-Encoding' => 'gzip, br' }
       expect(response.headers['Content-Encoding']).to eq('gzip')
@@ -68,7 +75,8 @@ describe DetectorComparisonController, type: :request do
     end
 
     it 'serves the page shell for each dataset' do
-      %w[/detector_comparison/topics /detector_comparison/known_human].each do |path|
+      %w[/detector_comparison/topics /detector_comparison/known_human
+         /detector_comparison/short_texts].each do |path|
         get path
         expect(response.body).to include('react_root')
       end

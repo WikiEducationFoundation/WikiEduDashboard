@@ -14,6 +14,10 @@ import AuthorshipNote, { CreditsDagger } from './authorship_note';
 const PRIOR_ARTICLE = '{prior_article}';
 
 const unitTitle = (unit, topic) => {
+  if (unit.datasets?.includes('short_texts')) {
+    const author = unit.ground_truth === 'human' ? 'Student' : (MODELS[unit.factors.model]?.label || unit.factors.model);
+    return `${author} edit: ${unit.metadata.title}`;
+  }
   const version = REFERENCE_ROWS.find(row => row.version && row.version === unit.factors.version);
   if (version) return `${unit.factors.topic}: ${version.label}`;
   if (unit.ground_truth === 'human') return `Student's additions: ${topic || unit.sample}`;
@@ -28,6 +32,7 @@ const FACT_LABELS = [
   ['generated_at', 'Generated'], ['rev_timestamp', 'Revision date'], ['fetched_at', 'Collected'], ['web_searches', 'Web searches'], ['web_fetches', 'Pages fetched'],
   ['prior_overlap', 'Copied from the prior article'], ['human_prompt', 'Human prompt'],
   ['agpedia_operators', 'Agpedia operators'], ['agpedia_agents', 'Agpedia agents'], ['agpedia_rev_date', 'Agpedia revision date'],
+  ['edit_type', 'Edit'], ['band', 'Sentences'], ['timestamp', 'Edited'], ['comment', 'Edit summary'], ['prompt_task', 'Task'],
 ];
 
 const Facts = ({ unit }) => {
@@ -220,6 +225,14 @@ const UnitPage = () => {
       )}
       {unit.datasets?.includes('known_human') && (
         <p className="detector-comparison__topic-link"><Link to={datasetPath('known_human')}>Every known-human text</Link></p>
+      )}
+      {unit.partner_id && (
+        <p className="detector-comparison__topic-link">
+          <Link to={`/detector_comparison/units/${unit.partner_id}`}>{unit.ground_truth === 'human' ? 'The AI edit paired with it' : 'The student edit it is paired with'}</Link>
+        </p>
+      )}
+      {unit.datasets?.includes('short_texts') && (
+        <p className="detector-comparison__topic-link"><Link to={datasetPath('short_texts')}>Every short text</Link></p>
       )}
 
       <AuthorshipNote />

@@ -3,8 +3,8 @@
 require "#{Rails.root}/lib/ai/detector_summary"
 
 # A generated text scored by Pangram 4, Originality and an imported offline
-# detector, the human baseline text it is paired with, and units the
-# detector comparison page leaves out.
+# detector, the human baseline text it is paired with, units the detector
+# comparison page leaves out, and two short-text pairs, one of them excluded.
 RSpec.shared_context 'detector comparison data' do
   let(:human_text) { (['A student wrote this paragraph about glacial streams.'] * 50).join(' ') }
   let(:generated_text) do
@@ -72,6 +72,40 @@ RSpec.shared_context 'detector comparison data' do
                               ground_truth: 'human', provenance: 'pre_llm_term')
   end
 
+  let!(:short_student) do
+    AiDetectionSample.create!(
+      sample_name: 'short_student_edits_2026_12', rev_id: 965736838,
+      plain_text: 'Baddeley studied at University College London.', ground_truth: 'human',
+      provenance: 'pre_llm_term', url: 'https://en.wikipedia.org/w/index.php?diff=965736838&oldid=1',
+      factors: { 'edit_type' => 'edit', 'band' => '1' },
+      metadata: { 'title' => 'Alan Baddeley', 'user' => 'ExampleStudent' }
+    )
+  end
+  let!(:short_ai) do
+    AiDetectionSample.create!(
+      sample_name: 'short_ai_edits_2026_12', plain_text: 'Baddeley was educated at UCL.',
+      ground_truth: 'ai_assisted', provenance: 'synthetic',
+      factors: { 'pair_rev_id' => '965736838', 'model' => 'gpt-6-astra', 'edit_type' => 'edit',
+                 'band' => '1' },
+      metadata: { 'title' => 'Alan Baddeley' }
+    )
+  end
+  # A pair config/detector_comparison/short_text_exclusions.yml leaves out (a redirect).
+  let!(:excluded_short_student) do
+    AiDetectionSample.create!(
+      sample_name: 'short_student_edits_2026_12', rev_id: 1063073885,
+      plain_text: "Redirect to:\nRobert Grierson (Missionary)", ground_truth: 'human',
+      provenance: 'pre_llm_term', factors: { 'edit_type' => 'edit', 'band' => '1' }
+    )
+  end
+  let!(:excluded_short_ai) do
+    AiDetectionSample.create!(
+      sample_name: 'short_ai_edits_2026_12', plain_text: "Redirect to:\nRobert Grierson",
+      ground_truth: 'ai_assisted', provenance: 'synthetic',
+      factors: { 'pair_rev_id' => '1063073885', 'model' => 'claude-sonnet-5-5' }
+    )
+  end
+
   def pangram_details(windows, label)
     { 'version' => '4.0', 'prediction_short' => label, 'fraction_ai' => 0.5,
       'fraction_ai_assisted' => 0.0, 'fraction_human' => 0.5, 'windows' => windows,
@@ -115,6 +149,11 @@ RSpec.shared_context 'detector comparison data' do
                                        'vendor' => 'open_pangram', 'label' => 'AI-edited 1',
                                        'document_score' => 0.4, 'max_score' => 0.5),
                  'imported_from' => 'all_units_llama.csv' }
+    )
+    short_ai.revision_ai_scores.create!(
+      check_type: 'Pangram 4.1', check_origin: 'detector_comparison',
+      avg_ai_likelihood: 0.9, max_ai_likelihood: 0.9,
+      details: pangram_details([pangram_window(0.9, 0, short_ai.plain_text.length)], 'AI')
     )
     [human, repeated_baseline].each do |unit|
       unit.revision_ai_scores.create!(

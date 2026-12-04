@@ -22,7 +22,8 @@ describe PublishDetectorComparison do
     expect(published_json('known_human')['units'].map { |unit| unit['id'] }).to eq([human.id])
     expect(published_json("units/#{human.id}")['text']).to eq(human_text)
     expect(described_class.published_file("units/#{retired.id}")).to be_nil
-    expect(described_class.manifest['counts']).to eq('topics' => 4, 'known_human' => 1)
+    expect(described_class.manifest['counts'])
+        .to eq('topics' => 4, 'known_human' => 1, 'short_texts' => 2)
   end
 
   it 'writes a gzipped copy of each file' do

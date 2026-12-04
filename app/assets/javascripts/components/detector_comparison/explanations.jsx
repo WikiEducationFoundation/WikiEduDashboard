@@ -60,22 +60,46 @@ export const DetectorList = () => (
   <>
     <h3>Detectors</h3>
     <dl className="detector-comparison__detectors">
-      <dt>Pangram 4</dt>
+      <dt>Pangram 4.0 and 4.1</dt>
       <dd>
-        The current model from <ExternalLink href="https://www.pangram.com">Pangram Labs</ExternalLink> (
+        Models from <ExternalLink href="https://www.pangram.com">Pangram Labs</ExternalLink> (
         <ExternalLink href="https://www.pangram.com/blog/introducing-pangram-4">Introducing Pangram 4</ExternalLink>),
-        and the detector behind the Dashboard&apos;s AI alerts since September 2026. Its verdict is the document label: AI,
-        Mixed, or Human; this page counts AI and Mixed as a detection. It also scores the text in windows (
-        <ExternalLink href="https://docs.pangram.com/api-reference/ai-detection">API documentation</ExternalLink>). The
-        Dashboard alerts when any window of a student&apos;s edit scores above 0.9, a different rule from the verdict, shown as
-        &quot;would alert&quot; on each text&apos;s page.
+        and the detectors behind the Dashboard&apos;s AI alerts since September 2026. Pangram moved its API from 4.0 to 4.1 on
+        19 October 2026; the texts here were scored with 4.0 in October and again with 4.1 in November. The verdict is the
+        document label: AI, Mixed, or Human; this page counts AI and Mixed as a detection. Pangram also scores the text in
+        windows (<ExternalLink href="https://docs.pangram.com/api-reference/ai-detection">API documentation</ExternalLink>).
+        The Dashboard alerts when any window of a student&apos;s edit scores above 0.9, a different rule from the verdict, shown
+        as &quot;would alert&quot; on each text&apos;s page.
       </dd>
       <dt>Originality.ai AI Allowance 40 and 15</dt>
       <dd>
         <ExternalLink href="https://originality.ai">Originality.ai</ExternalLink>&apos;s{' '}
         <ExternalLink href="https://originality.ai/blog/introducing-ai-allowance">AI Allowance</ExternalLink> mode, which tolerates
         some AI assistance, at its 40% and 15% thresholds, which Originality calls Generous and Moderate (it recommends 15%
-        for most uses). Its verdict is the AI classification it returns.
+        for most uses). Its verdict is the AI classification it returns. Originality retires AI Allowance in December 2026.
+      </dd>
+      <dt>Originality.ai 5.0 and 5.0 Max</dt>
+      <dd>
+        <ExternalLink href="https://originality.ai">Originality.ai</ExternalLink>&apos;s 5.0 models, which replace AI
+        Allowance, scored in November 2026. The verdict is the label they return: AI, Mixed, or Human; this page counts AI and
+        Mixed as a detection. The score is the share of the text Originality judges AI-assisted. 5.0 Max cost the same as 5.0
+        through the API and agreed with it on almost every text.
+      </dd>
+      <dt>GPTZero 5.0b</dt>
+      <dd>
+        <ExternalLink href="https://gptzero.me">GPTZero</ExternalLink>&apos;s model 2026-11-04-base, which GPTZero calls 5.0b,
+        scored in November 2026 through a research arrangement with GPTZero (
+        <ExternalLink href="https://docs.gptzero.me/api-reference/">API documentation</ExternalLink>). The verdict is its
+        predicted class: AI, Mixed, or Human; this page counts AI and Mixed as a detection. The score is its probability that
+        the whole text is AI-generated, which is close to 0 or 1 for most texts. It also scores each sentence.
+      </dd>
+      <dt>ParaTrace v10</dt>
+      <dd>
+        <ExternalLink href="https://paratrace.net">ParaTrace</ExternalLink>&apos;s detector, version v10-ft-g, at its strict
+        operating point (<ExternalLink href="https://paratrace.net/api">API documentation</ExternalLink>), scored in November
+        2026. The verdict is its label: AI, Mixed, or Human; this page counts AI and Mixed as a detection. The score is its
+        whole-text probability. Its verdicts use a threshold well below 0.5 (about 0.17 for short texts and 0.36 for longer
+        ones), so a short bar can still be a detection.
       </dd>
       <dt>Open Pangram (Llama and RoBERTa)</dt>
       <dd>
@@ -91,6 +115,13 @@ export const DetectorList = () => (
         Education scored the texts offline, in windows when a text is longer than the model&apos;s context.
         They are licensed CC BY-NC-SA and Pangram says they must not be used to enforce AI policy in education, so they appear
         here for research only.
+      </dd>
+      <dt>Desklib v1.01</dt>
+      <dd>
+        An open AI text detector from Desklib (
+        <ExternalLink href="https://huggingface.co/desklib/ai-text-detector-v1.01">desklib/ai-text-detector-v1.01</ExternalLink>,
+        MIT licence), scored offline by Wiki Education in November 2026. It scores text in windows of 768 tokens; the score is
+        the mean over windows, weighted by length, and the verdict is AI when the score is 0.5 or more.
       </dd>
     </dl>
   </>
@@ -109,12 +140,12 @@ const Explanations = ({ prompts = {}, children }) => (
     <ul>
       <li>
         <strong>Bar height</strong> is the detector&apos;s whole-text AI score from 0 to 1: for Pangram, the mean of its window
-        scores; for Originality.ai and Open Pangram, the document score.
+        scores; for every other detector, its own whole-text score, as described under Detectors.
       </li>
       <li>
         <strong>Solid and faded bars</strong>: a solid bar means the detector&apos;s own verdict found AI in that text; a faded
-        bar means it called the text human. Any verdict short of human counts: AI or Mixed for Pangram 4, AI for
-        Originality.ai, and AI or an AI-edited level for Open Pangram. A detector that did not score a text leaves its slot
+        bar means it called the text human. Any verdict short of human counts: AI or Mixed for Pangram, Originality.ai 5.0,
+        GPTZero and ParaTrace; AI for AI Allowance and Desklib; and AI or an AI-edited level for Open Pangram. A detector that did not score a text leaves its slot
         empty, and a score of 0 still shows as a thin line.
       </li>
       <li>
@@ -125,7 +156,7 @@ const Explanations = ({ prompts = {}, children }) => (
         each row averages the same models.
       </li>
       <li>
-        <strong>Column order</strong>: topics run from the one Pangram 4 scores highest on the current models&apos; texts, on
+        <strong>Column order</strong>: topics run from the one Pangram 4.0 scores highest on the current models&apos; texts, on
         the left, to the one it scores lowest. The order stays the same whatever is selected.
       </li>
       <li>

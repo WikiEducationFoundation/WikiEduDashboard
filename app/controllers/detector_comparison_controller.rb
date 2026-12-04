@@ -6,8 +6,8 @@ require_dependency "#{Rails.root}/app/services/render_detector_comparison_intro"
 # Public pages presenting the AI detector comparison data: an index with the
 # operator's introduction and conclusions (the newest edition, or an older one
 # at /detector_comparison/editions/YYYY-MM), the 16-topic dataset (generated and
-# Agpedia texts with the human texts they are paired with), the known-human
-# dataset, and every detector's results. Wiki Education Dashboard only, where
+# Agpedia texts with the human texts they are paired with), the known-human and
+# short-text datasets, and every detector's results. Wiki Education Dashboard only, where
 # the comparison samples are collected. The data is served from the files
 # PublishDetectorComparison writes, so requests do no work beyond sending them;
 # the introduction is read from its config file on each request.
@@ -39,6 +39,13 @@ class DetectorComparisonController < ApplicationController
     respond_to do |format|
       format.html { render :index }
       format.json { send_published 'known_human' }
+    end
+  end
+
+  def short_texts
+    respond_to do |format|
+      format.html { render :index }
+      format.json { send_published 'short_texts' }
     end
   end
 

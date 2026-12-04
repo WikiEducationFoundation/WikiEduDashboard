@@ -36,7 +36,7 @@ const meanPangram = (units) => {
 };
 
 // Every row the data supports: the reference rows, an average row per strategy, then each model
-// and strategy with texts. Topics are ordered by Pangram 4's mean on the averaged models' texts.
+// and strategy with texts. Topics are ordered by Pangram 4.0's mean on the averaged models' texts.
 export const buildRows = (units) => {
   const generated = units.filter(isGenerated);
   const topics = topicsIn(generated);
@@ -216,7 +216,7 @@ const TopicMatrix = ({ units }) => {
 
   const detectors = BAR_DETECTORS.filter(detector => selection.detectors.includes(detector.id));
   const columns = [AVERAGE].concat(columnOrder).filter(topic => selection.topics.includes(topic));
-  const columnTitles = Object.fromEntries(columnOrder.map(topic => [topic, `Pangram 4 mean on the current models' texts: ${formatScore(pangramMeans[topic])}. Select for every text on this topic.`]));
+  const columnTitles = Object.fromEntries(columnOrder.map(topic => [topic, `Pangram 4.0 mean on the current models' texts: ${formatScore(pangramMeans[topic])}. Select for every text on this topic.`]));
   // Rows follow the order of the selected strategies, so a curated view can put related ones together.
   const strategyRank = row => (row.reference ? -1 : selection.strategies.indexOf(row.condition));
   const visibleRows = rows
