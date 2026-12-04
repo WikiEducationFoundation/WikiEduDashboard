@@ -341,17 +341,17 @@ divergences:
         each course come from per-article sums, which include Wikidata
         items.
       - When filters hide some of a course's articles, the profile replaces
-        the course total with the sum of the visible articles' words. Each
-        of those was rounded down separately, so the sum can be lower.
+        the course total with the visible articles' characters, converted
+        to words once.
       - The "by language" breakdown puts all of a course's words on the
         course's home wiki, even when the edits were on other wikis.
 
-      All three are bugs (#7315).
+      The first and last are bugs (#7315).
     code:
       - file: app/views/user_profiles/user_articles.json.jbuilder
       - ruby: UserProfileAnalytics#fetch_user_article_stats
       - ruby: UserProfileAnalytics#group_contributions_by_language
-      - js: app/assets/javascripts/components/user_profiles/user_details.jsx#sumArticleStat
+      - js: app/assets/javascripts/components/user_profiles/user_details.jsx#sumArticleWords
     status: bug
     issue: 7315
 
