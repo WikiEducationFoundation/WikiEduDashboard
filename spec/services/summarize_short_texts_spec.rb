@@ -13,6 +13,12 @@ describe SummarizeShortTexts do
     expect(result[:excluded]).to include('redirects' => 2)
   end
 
+  it 'counts a pair listed under two reasons once, under the first' do
+    allow(described_class).to receive(:exclusions)
+      .and_return('references' => [1, 2], 'cite_errors' => [2, 3])
+    expect(described_class.exclusion_counts).to eq('references' => 2, 'cite_errors' => 1)
+  end
+
   it 'gives each text its side, partner, length band, edit type, model and scores' do
     expect(units[short_student.id]).to include(side: 'student', partner_id: short_ai.id,
                                                band: '1', edit_type: 'edit',

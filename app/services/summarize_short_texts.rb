@@ -23,6 +23,13 @@ class SummarizeShortTexts
     YAML.safe_load_file(EXCLUSIONS_FILE).transform_values { |ids| ids.map(&:to_i) }
   end
 
+  # How many pairs each reason leaves out. A pair listed under more than one reason counts
+  # under the first, so the counts add up to the pairs left out.
+  def self.exclusion_counts
+    counted = Set.new
+    exclusions.transform_values { |ids| ids.count { |id| counted.add?(id) } }
+  end
+
   # The student edit a unit is paired with: its own revision, or its partner's.
   def self.pair_of(unit)
     unit.sample_name == STUDENT_SAMPLE ? unit.rev_id : unit.factors['pair_rev_id'].to_i
@@ -46,7 +53,7 @@ class SummarizeShortTexts
     scores = CollectDetectorComparisonScores.new(units).result
     pairs = units.group_by { |unit| self.class.pair_of(unit) }
     { units: units.map { |unit| unit_row(unit, scores[unit.id], pairs) },
-      samples: SAMPLES, excluded: self.class.exclusions.transform_values(&:size),
+      samples: SAMPLES, excluded: self.class.exclusion_counts,
       generated_at: Time.zone.now }
   end
 
