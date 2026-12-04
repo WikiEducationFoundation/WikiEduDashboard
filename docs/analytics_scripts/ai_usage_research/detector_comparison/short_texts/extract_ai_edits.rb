@@ -74,7 +74,8 @@ class ExtractAiEdits
   def factors(edit, sentences)
     band = BANDS.find { |_band, range| range.cover?(sentences) }.first
     { 'pair_rev_id' => edit['pair_rev_id'].to_s, 'model' => edit['model'],
-      'prompt' => edit['condition'], 'tools' => 'web', 'band' => band,
+      'prompt' => edit['condition'], 'tools' => edit['tools'] == false ? 'none' : 'web',
+      'band' => band,
       'sentences' => sentences.to_s, 'human_band' => edit.dig('human_factors', 'band'),
       'edit_type' => edit.dig('human_factors', 'edit_type') }
   end
