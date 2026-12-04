@@ -53,6 +53,13 @@ describe 'User articles and language statistics', type: :request do
         expect(course_data['references_count']).to eq(1)
       end
 
+      it 'sends the characters and ratio the profile needs to total filtered articles' do
+        course_data = json_for('/users/StudentA/user_articles.json')['articles_by_course'].first
+
+        expect(course_data['articles'].first['character_sum']).to eq(300)
+        expect(course_data['bytes_per_word']).to eq(WordCount::HALFAK_EN_WIKI_ESTIMATE)
+      end
+
       it 'reports individual per-user metrics for StudentB' do
         data = json_for('/users/StudentB/user_articles.json')
         course_data = data['articles_by_course'].first
