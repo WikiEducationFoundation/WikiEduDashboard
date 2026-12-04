@@ -28,8 +28,8 @@ describe MainspaceAiFollowupManager do
     it 'creates a followup alert for major additions after the AI alert' do
       expect(MainspaceAiFollowupAlert.count).to eq(0)
       # Simulate significant additions after the AI alert
-      ArticleCourseTimeslice.create!(course_id: course.id, article_id: article.id,
-                                     start: 2.days.ago, character_sum: large_addition)
+      create(:article_course_user_wiki_timeslice, course:, article:, user: student,
+             wiki: article.wiki, start: 2.days.ago, character_sum: large_addition)
 
 
       subject.generate_followup_alerts
@@ -45,8 +45,8 @@ describe MainspaceAiFollowupManager do
     it 'does not create a followup alert for only small additions' do
       expect(MainspaceAiFollowupAlert.count).to eq(0)
       # Simulate minor additions after the AI alert
-      ArticleCourseTimeslice.create!(course_id: course.id, article_id: article.id,
-                                     start: 2.days.ago, character_sum: small_addition)
+      create(:article_course_user_wiki_timeslice, course:, article:, user: student,
+             wiki: article.wiki, start: 2.days.ago, character_sum: small_addition)
       subject.generate_followup_alerts
       expect(MainspaceAiFollowupAlert.count).to eq(0)
     end
