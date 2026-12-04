@@ -960,10 +960,17 @@ describe CoursesController, type: :request do
       expect(course.reload.needs_update).to eq(true)
     end
 
+    it 'also sets the use_acuwt flag' do
+      login_as student
+      put path, params: { id: course.slug }
+      expect(course.reload.use_acuwt?).to eq(true)
+    end
+
     it 'refuses a logged-out visitor' do
       put path, params: { id: course.slug }
       expect(response.status).to eq(401)
       expect(course.reload.needs_update).to eq(false)
+      expect(course.use_acuwt?).to eq(false)
     end
 
     it 'refuses a signed-in user who is not in the course' do
@@ -974,6 +981,8 @@ describe CoursesController, type: :request do
     end
 
     it 'refuses a participant while the course is still running' do
+      # An ACUWT course, so that the date change doesn't set needs_update by itself.
+      course.flags[:use_acuwt] = true
       course.update(end: 1.month.from_now)
       login_as student
       put path, params: { id: course.slug }
@@ -982,6 +991,7 @@ describe CoursesController, type: :request do
     end
 
     it 'lets an admin schedule an update for a running course' do
+      course.flags[:use_acuwt] = true
       course.update(end: 1.month.from_now)
       login_as create(:admin)
       put path, params: { id: course.slug }

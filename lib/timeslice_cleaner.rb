@@ -23,15 +23,14 @@ class TimesliceCleaner
   end
 
   # Deletes the timeslices of an old course that is no longer updated, keeping the
-  # ACUWT and ACT records of its deleted articles: their articles_courses records
-  # are already gone, so those timeslices are the only source of their Articles
-  # CSV rows. ACUWT is kept too, since ACT is meant to be replaced by it.
+  # article timeslices of its deleted articles: their articles_courses records are
+  # already gone, so those timeslices are the only source of their Articles CSV rows.
+  # Only the course's own article timeslice table is kept: ACUWT for ACUWT courses,
+  # ACT otherwise.
   def delete_timeslices_for_purge
-    kept_article_ids = deleted_article_ids
-    delete_in_batches(ArticleCourseUserWikiTimeslice.where(course: @course)
-                                                    .where.not(article_id: kept_article_ids))
-    delete_in_batches(ArticleCourseTimeslice.where(course: @course)
-                                            .where.not(article_id: kept_article_ids))
+    kept, dropped = article_timeslice_tables
+    delete_in_batches(kept.where(course: @course).where.not(article_id: deleted_article_ids))
+    delete_in_batches(dropped.where(course: @course))
     delete_all_course_user_wiki_timeslices
     delete_all_course_wiki_timeslices
   end
@@ -50,14 +49,6 @@ class TimesliceCleaner
 
   def delete_all_course_wiki_timeslices
     delete_in_batches(CourseWikiTimeslice.where(course: @course))
-  end
-
-  # Deletes course user wiki timeslices records for removed course users
-  # Takes a collection of user ids
-  def delete_course_user_timeslices_for_deleted_course_users(user_ids)
-    return if user_ids.empty?
-
-    delete_in_batches(CourseUserWikiTimeslice.where(course: @course, user_id: user_ids))
   end
 
   # Deletes course wiki timeslices records for removed course wikis
@@ -115,17 +106,6 @@ class TimesliceCleaner
     delete_acuwt_and_touch_articles(timeslices)
   end
 
-  # Deletes article course timeslices records with a start date later than the
-  # specific given date
-  def delete_article_course_timeslices_after_date(wikis, date)
-    # Collect the ids of articles to be deleted
-    article_ids = @course.articles_from_timeslices_legacy(wikis).pluck(:id)
-
-    timeslices = ArticleCourseTimeslice.where(course: @course).where(article_id: article_ids)
-                                       .where('start > ?', date)
-    delete_in_batches(timeslices)
-  end
-
   # Deletes course user wiki timeslices records with a date prior to the current start date
   def delete_course_user_wiki_timeslices_prior_to_start_date
     delete_in_batches(CourseUserWikiTimeslice.where(course: @course)
@@ -138,7 +118,8 @@ class TimesliceCleaner
   end
 
   # Deletes article course user wiki timeslices records with a date prior to the
-  # current start date (the surviving rows for affected articles are touched)
+  # current start date (the surviving rows for affected articles are touched).
+  # Returns the ids of the affected articles.
   def delete_article_course_user_wiki_timeslices_prior_to_start_date
     timeslices = ArticleCourseUserWikiTimeslice.where(course: @course)
                                                .where('end <= ?', @course.start)
@@ -146,7 +127,7 @@ class TimesliceCleaner
   end
 
   # Deletes article course user wiki timeslices records with a start date later than
-  # the current end date
+  # the current end date. Returns the ids of the affected articles.
   def delete_article_course_user_wiki_timeslices_after_end_date
     delete_article_course_user_wiki_timeslices_after_date(@course.wikis, @course.end)
   end
@@ -225,47 +206,18 @@ class TimesliceCleaner
                                                                          user_id: user_ids))
   end
 
-  # Resets course wiki timeslices. This involves:
-  # - Marking timeslices as needs_update for dates with associated article course timeslices
-  # - Deleting given article course timeslices if no soft
-  # - Deleting course user wiki timeslices for those dates and wikis
-  # Takes an ActiveRecord::Relation of article course timeslices
-  def reset_timeslices_that_need_update_from_article_timeslices(timeslices,
-                                                                wiki: nil,
-                                                                soft: false)
-    return if timeslices.empty?
-
-    wikis_and_starts = get_wiki_and_start_dates_to_reprocess(timeslices, wiki)
-
-    # Prepare the list of tuples for SQL
-    tuples_list = wikis_and_starts.map do |wiki_id, start_date|
-      "(#{wiki_id}, '#{start_date}')"
-    end.join(', ')
-
-    # Perform the query using raw SQL for specific (wiki_id, start_date) pairs
-    course_wiki_timeslices = CourseWikiTimeslice.where(course: @course)
-                                                .where("(wiki_id, start) IN (#{tuples_list})")
-
-    # Update all CourseWikiTimeslice records with matching course, wiki and start dates
-    course_wiki_timeslices.update_all(needs_update: true) # rubocop:disable Rails/SkipsModelValidations
-
-    delete_in_batches(timeslices) unless soft
-
-    # Perform the query using raw SQL for specific (wiki_id, start_date) pairs
-    cuw_imeslices = CourseUserWikiTimeslice.where(course: @course)
-                                           .where("(wiki_id, start) IN (#{tuples_list})")
-
-    delete_in_batches(cuw_imeslices)
-  end
-
   private
 
-  # Ids of the deleted articles among the course's timeslices. Only ACT is checked:
-  # every course has ACT records for all its articles (ACUWT courses rebuild them from
-  # ACUWT), and it is much smaller than ACUWT.
+  # Returns [kept, dropped]: the course's own article timeslice table first.
+  def article_timeslice_tables
+    tables = [ArticleCourseUserWikiTimeslice, ArticleCourseTimeslice]
+    @course.use_acuwt? ? tables : tables.reverse
+  end
+
+  # Ids of the deleted articles among the course's own article timeslices.
   def deleted_article_ids
-    act_article_ids = ArticleCourseTimeslice.where(course: @course).select(:article_id)
-    Article.where(deleted: true, id: act_article_ids).pluck(:id)
+    timeslices = article_timeslice_tables.first.where(course: @course)
+    Article.where(deleted: true, id: timeslices.select(:article_id)).pluck(:id)
   end
 
   # Deletes existing course wiki timeslices for a collection of wiki ids
@@ -316,6 +268,7 @@ class TimesliceCleaner
   # Deletes the given ACUWT records and touches the surviving ACUWT rows of the
   # affected articles, so their articles courses caches are updated during the
   # next update (see ArticlesCourses.articles_with_updated_timeslices).
+  # Returns the ids of the affected articles.
   def delete_acuwt_and_touch_articles(timeslices)
     article_ids = timeslices.distinct.pluck(:article_id)
     delete_in_batches(timeslices)
@@ -325,6 +278,7 @@ class TimesliceCleaner
                                     .touch_all(:updated_at)
     end
     # rubocop:enable Rails/SkipsModelValidations
+    article_ids
   end
 
   def delete_article_course_user_wiki_timeslices_for_pairs(wikis_and_starts)
@@ -338,24 +292,6 @@ class TimesliceCleaner
     article_ids = @course.articles_from_timeslices_legacy(wiki_ids).pluck(:id)
 
     delete_in_batches(ArticleCourseTimeslice.where(course_id: @course.id, article_id: article_ids))
-  end
-
-  # Returns (wiki, start) tuples for timeslices to reprocess
-  def get_wiki_and_start_dates_to_reprocess(article_course_timeslices, wiki = nil)
-    # Extract article IDs and start dates as unique pairs
-    articles_and_starts = article_course_timeslices.map do |timeslice|
-      [timeslice.article_id, timeslice.start.strftime('%Y-%m-%d %H:%M:%S')]
-    end.uniq
-
-    return articles_and_starts.map { |_, start| [wiki.id, start] }.uniq if wiki
-
-    # Fetch articles and map article IDs to their corresponding wiki IDs
-    id_to_wiki_map = Article.where(id: articles_and_starts.map(&:first))
-                            .index_by(&:id)
-                            .transform_values(&:wiki_id)
-
-    # Return unique combinations of wiki IDs and start dates
-    articles_and_starts.map { |article_id, start| [id_to_wiki_map[article_id], start] }.uniq
   end
 
   # Deletes course wiki timeslices records in the period [start_date, end_date]

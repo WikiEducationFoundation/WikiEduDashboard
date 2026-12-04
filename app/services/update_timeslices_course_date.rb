@@ -87,10 +87,10 @@ class UpdateTimeslicesCourseDate
     # Delete course, course user and article course user timeslices
     @timeslice_cleaner.delete_course_wiki_timeslices_prior_to_start_date
     @timeslice_cleaner.delete_course_user_wiki_timeslices_prior_to_start_date
-    @timeslice_cleaner.delete_article_course_user_wiki_timeslices_prior_to_start_date
+    article_ids = @timeslice_cleaner.delete_article_course_user_wiki_timeslices_prior_to_start_date
 
     # Delete articles courses
-    ArticlesCoursesCleaner.clean_articles_courses_prior_to_course_start(@course)
+    ArticlesCoursesCleaner.clean_articles_courses_prior_to_course_start(@course, article_ids)
   end
 
   def remove_timeslices_after_end_date
@@ -102,10 +102,10 @@ class UpdateTimeslicesCourseDate
     # Delete course, course user and article course user timeslices
     @timeslice_cleaner.delete_course_wiki_timeslices_after_end_date
     @timeslice_cleaner.delete_course_user_wiki_timeslices_after_end_date
-    @timeslice_cleaner.delete_article_course_user_wiki_timeslices_after_end_date
+    article_ids = @timeslice_cleaner.delete_article_course_user_wiki_timeslices_after_end_date
 
     # Delete articles courses
-    ArticlesCoursesCleaner.clean_articles_courses_after_course_end(@course)
+    ArticlesCoursesCleaner.clean_articles_courses_after_course_end(@course, article_ids)
   end
 
   def add_wiki_timeslices_from_new_start_date(wiki)

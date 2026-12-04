@@ -125,11 +125,11 @@ module StudentProgress
     end
 
     # This student's share of the live article: the timeslices for that article
-    # whose user_ids include them. Zeroes (rather than nil) for an article nobody
+    # they edited (see edited_by?). Zeroes (rather than nil) for an article nobody
     # has edited yet, so a view has nothing to special-case.
     def stats_for(assignment)
       slices = @roster.timeslices_for(assignment.article_id).select do |slice|
-        slice.user_ids.include?(assignment.user_id)
+        slice.edited_by?(assignment.user_id)
       end
       Stats.new(characters: slices.sum { |s| s.character_sum.to_i },
                 references: slices.sum { |s| s.references_count.to_i },
