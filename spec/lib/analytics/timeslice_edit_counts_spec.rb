@@ -79,6 +79,42 @@ describe TimesliceEditCounts do
 
       expect(described_class.by_course_and_namespace([course.id])).to eq([course.id, 0] => 3)
     end
+
+    context 'when a course uses ACUWT' do
+      let(:acuwt_course) do
+        create(:course, slug: 'ACUWT/Course_(term)', flags: { use_acuwt: true })
+      end
+      let(:user) { create(:user) }
+
+      def add_acuwt_edits(course, article, revision_count)
+        create(:article_course_user_wiki_timeslice, course:, article:, user:, revision_count:,
+               wiki: article.wiki, start: 1.month.ago, end: 1.month.ago + 1.day)
+      end
+
+      it 'reads its edits from ACUWT and the other courses edits from ACT' do
+        main = article('Main')
+        add_acuwt_edits(acuwt_course, main, 3)
+        add_acuwt_edits(acuwt_course, article('Talk', namespace: Article::Namespaces::TALK), 5)
+        # Ignored: the course's ACT rows are not read
+        add_edits(acuwt_course, main, 9)
+        add_edits(course, article('Other_main'), 4)
+
+        expect(described_class.by_course_and_namespace([acuwt_course.id, course.id]))
+          .to eq([acuwt_course.id, 0] => 3, [acuwt_course.id, 1] => 5, [course.id, 0] => 4)
+      end
+
+      it 'only counts scoped articles for article scoped courses' do
+        acuwt_course.update(flags: { use_acuwt: true, article_scoped: true })
+        scoped = article('Scoped')
+        create(:assignment, course: acuwt_course, article: scoped, article_title: scoped.title)
+        create(:articles_course, course: acuwt_course, article: scoped)
+        add_acuwt_edits(acuwt_course, scoped, 3)
+        add_acuwt_edits(acuwt_course, article('Unscoped'), 4)
+
+        expect(described_class.by_course_and_namespace([acuwt_course.id]))
+          .to eq([acuwt_course.id, 0] => 3)
+      end
+    end
   end
 
   describe '.by_wiki' do
