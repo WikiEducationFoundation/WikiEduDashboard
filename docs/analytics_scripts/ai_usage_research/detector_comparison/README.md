@@ -361,6 +361,65 @@ Pangram 4.1 has no credit balance to cap; the run's ten-failures-in-a-row stop c
 timeouts (seen on 2026-12-01). `ExportDetectorComparisonScores` includes these samples'
 scores, identified by sample name and text hash.
 
+The scoring run (2026-12-03 to 12-04) scored all 1,862 texts with all four detectors,
+apart from three refusals. Originality refused unit 4880, whose text is mostly rendered
+cite errors (#7362), and unit 4956, which is under 50 words by Originality's count but
+not ours, because of a non-breaking space (#7363). GPTZero refused unit 5494, a Spanish
+reference list it routed to its multilingual model. One GPTZero run stopped on a 502
+from its balance endpoint, not from a text; starting again carried on. Originality
+received only the 1,354 texts of 50 words or more.
+
+### Analysis (`short_texts/export_short_table.rb`, `short_texts/short_texts_2026_12.py`)
+
+Run locally (2026-12-03) to find where detectors stop being reliable on short texts. Load
+both samples and their production scores into the local copy, then write the table:
+
+```ruby
+# bin/rails runner: student units from the collector's export, AI rows as in production
+student = JSON.parse(File.read(File.expand_path('~/detector_short_texts/student_edits.json')))
+AiDetectionSample.insert_all(student.map { |u| u.except('id').slice(*AiDetectionSample.column_names) })
+rows = File.readlines(File.expand_path('~/detector_short_texts/ai_edit_rows.jsonl')).map { |l| JSON.parse(l) }
+BuildAiDetectionSampleFromRows.new(sample_name: 'short_ai_edits_2026_12', rows:, min_text_length: 1)
+```
+
+```sh
+bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/load_core_scores.rb \
+  ~/detector_short_texts/detector_comparison_short_scores_2026-12.jsonl
+bin/rails runner docs/analytics_scripts/ai_usage_research/detector_comparison/short_texts/export_short_table.rb \
+  ~/detector_short_texts/short_table.csv
+~/.venvs/detector_comparison/bin/python \
+  docs/analytics_scripts/ai_usage_research/detector_comparison/short_texts/short_texts_2026_12.py \
+  ~/detector_short_texts/short_table.csv all --units ~/detector_short_texts/student_edits.json
+```
+
+The script drops every pair listed in `~/detector_short_texts/exclusions.json`, for every
+detector, so each detector is compared on the same texts. The lists came from a
+heuristic screen (short lines, little sentence punctuation, citation patterns) checked by
+hand, plus a search of the AI texts for first-person or meta text:
+
+- 34 student edits that aren't article prose: pasted reference lists and bibliographies,
+  lists, bare headings, drafting notes ("The outline we had that we submitted to Maddy
+  was:"), and redirects. The collector's prose check reads wikitext markup, and these
+  were pasted as plain text.
+- 13 AI replies that include the model talking (Fable 5.1, Fable 5.2, Sonnet, Qwen): "I
+  have everything I need now…", notes about sources it didn't read, and "Sources:" lists
+  of markdown links that Claude's web search tool asks for. Extraction kept the whole
+  reply; a future generation run should drop anything outside the wikitext.
+- 7 pairs where either text contains a rendered "Cite error" message (#7362).
+
+That leaves 947 student edits and 821 AI texts. AI edits of an existing passage are
+labelled `ai_assisted` and count as the AI side. Bands are each text's own sentence count.
+
+Findings: below about four sentences or 50 words, no detector both catches most AI text
+and keeps false positives near zero. Pangram 4.1 flagged none of the student edits at
+any length but caught 12% of one-sentence AI texts and 38% at two or three sentences.
+GPTZero 5.0b caught about half of the one-sentence AI texts, with all six of its false
+positives at one to three sentences. ParaTrace v10 flagged 12% of one-sentence student
+edits. Originality 5.0 doesn't score anything under 50 words and is the strongest
+detector above that. Fable 5.2 (33 texts after exclusions) wasn't clearly harder to
+detect than Fable 5.1; the Claude models were the hardest overall, and Qwen (no web
+search) the easiest.
+
 ## Exemplars and challenge cases
 
 The longitudinal sample answers "how do detectors behave on typical student work over
