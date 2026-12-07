@@ -278,13 +278,13 @@ describe ApplicationController do
     it 'handles download safety for ungreeted' do
       session[:return_to] = '/ungreeted'
       expect(controller.after_sign_in_path_for(user)).to eq('/')
-      expect(flash[:notice]).to include('/ungreeted')
+      expect(flash[:download_path]).to eq('/ungreeted')
     end
 
     it 'handles download safety for csv' do
       session[:return_to] = '/data.csv'
       expect(controller.after_sign_in_path_for(user)).to eq('/')
-      expect(flash[:notice]).to include('/data.csv')
+      expect(flash[:download_path]).to eq('/data.csv')
     end
   end
 end

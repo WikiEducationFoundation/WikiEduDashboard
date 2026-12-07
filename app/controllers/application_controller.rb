@@ -39,10 +39,10 @@ class ApplicationController < ActionController::Base
 
     # Special case for download/raw data paths:
     # Sending users directly to these after login can be confusing (blank page or download starts).
-    # Instead, we send them to the home page with a clear success message and a link.
+    # Instead, we send them to the home page with a clear success message and a link,
+    # which shared/_flash builds from this path.
     if path.include?('ungreeted') || path.include?('csv')
-      flash[:notice] = t('error.login_success_download_html',
-                         link: helpers.link_to(t('error.download_here'), path)).html_safe
+      flash[:download_path] = path
       return root_path
     end
 
