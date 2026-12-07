@@ -241,6 +241,18 @@ describe CampaignsController, type: :request do
       expect(response.status).to eq(302) # redirect to /overview
       expect(CampaignsCourses.find_by(id: campaigns_course.id)).to be_nil
     end
+
+    it 'escapes the course title in the confirmation notice' do
+      payload = '<img src=x onerror=alert(1)>'
+      course.update!(title: payload)
+      allow_any_instance_of(ApplicationController).to receive(:current_user)
+        .and_return(create(:admin))
+      put "/campaigns/#{campaign.slug}/remove_course",
+          params: request_params.merge(course_title: course.title)
+      follow_redirect!
+      expect(response.body).not_to include(payload)
+      expect(response.body).to include('&lt;img src=x onerror=alert(1)&gt;')
+    end
   end
 
   describe '#users.json' do

@@ -1,5 +1,9 @@
 - if flash[:notice]
-  .notification= flash[:notice].html_safe
+  .notification= flash[:notice]
+
+- if flash[:download_path]
+  - download_link = link_to(t('error.download_here'), flash[:download_path])
+  .notification= t('error.login_success_download_html', link: download_link)
 
 - site_notice = Features.site_notice
 - if !site_notice.empty? && site_notice["status"] == true
