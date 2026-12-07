@@ -60,6 +60,18 @@ describe ScrubPersonalData do
       expect(other_setting.reload.value).to eq(message: 'Hi')
     end
 
+    it 'removes the subject and cc names that inbound email stores in ticket details' do
+      TicketDispenser::Dispenser.call(
+        content: 'My grade', owner_id: user.id, sender_id: user.id,
+        details: { subject: 'About my grade', sender_email: 'student@school.edu',
+                   cc: [{ email: 'parent@home.net', name: 'Parent Name' }] }
+      )
+      described_class.new
+
+      message = TicketDispenser::Message.last
+      expect(message).to have_attributes(content: 'scrubbed', details: {})
+    end
+
     it 'changes nothing when run a second time' do
       described_class.new
       expect(described_class.new.counts.values).to all(eq(0))
