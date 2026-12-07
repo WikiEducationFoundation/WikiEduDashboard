@@ -14,7 +14,7 @@ module TimesliceEditCounts
     course.scoped_article_timeslices
           .where(tracked: true)
           .joins(:article)
-          .where(articles: { namespace: NAMESPACES })
+          .where(articles: { namespace: NAMESPACES, deleted: false })
           .group('articles.namespace')
           .sum(:revision_count)
   end
@@ -36,6 +36,7 @@ module TimesliceEditCounts
     course.scoped_article_timeslices
           .where(tracked: true)
           .joins(:article)
+          .where(articles: { deleted: false })
           .group('articles.wiki_id')
           .sum(:revision_count)
   end
@@ -64,7 +65,7 @@ module TimesliceEditCounts
     timeslices = ArticleCourseTimeslice.where(tracked: true, course_id: course_ids)
     timeslices = timeslices.joins(ARTICLES_COURSES_JOIN) if only_articles_courses
     timeslices.joins(:article)
-              .where(articles: { namespace: NAMESPACES })
+              .where(articles: { namespace: NAMESPACES, deleted: false })
               .group('article_course_timeslices.course_id', 'articles.namespace')
               .sum(:revision_count)
   end
