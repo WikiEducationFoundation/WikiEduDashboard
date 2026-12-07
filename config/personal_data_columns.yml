@@ -48,7 +48,7 @@ scrub:
     value: salesforce_credentials
   ticket_dispenser_messages:
     content: placeholder
-    details: redact_emails
+    details: nullify
   users:
     email: fake_email
     real_name: nullify
