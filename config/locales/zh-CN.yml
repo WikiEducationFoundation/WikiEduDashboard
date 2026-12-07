@@ -17,6 +17,7 @@
 # Author: Interestinghe
 # Author: Josephine W.
 # Author: Lakejason0
+# Author: Libamidi
 # Author: LittlePaw365
 # Author: Liuxinyu970226
 # Author: Looong
@@ -170,7 +171,7 @@ zh-CN:
     deleted: （已删除）
     does_not_exist: 条目不存在。创建沙盒页面并将您分配给该页面以接收建议。
     edited: 编辑的条目
-    edited_by: 由%{author}编辑
+    edited_by: 编辑者：
     edited_mobile: 条目
     edited_none: 还没有任何已编辑的条目。
     filter:

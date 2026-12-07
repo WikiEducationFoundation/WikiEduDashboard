@@ -155,7 +155,6 @@ qqq:
       {{Identical|Activity}}
   articles:
     articles: '{{Identical|Article}}'
-    added_by: Read by screen readers at the start of a passage that the Article Viewer highlights as added by one editor. %{author} is a username.
     article_development: Label for article development link
     assigned: Label for a list of assigned articles
     available: Label for a list of articles not assigned to anyone
@@ -164,6 +163,7 @@ qqq:
     assigned_to: Table header for the user who is assigned to work on an article
     character_doc: Documentation for an article's character total add and remove count.
     edited: Label for a list of articles edited.
+    edited_by: Label for a list of users who edited an article
     edited_mobile: '{{Identical|Article}}'
     edited_none: Label stating that no articles have been edited.
     filter:
@@ -202,6 +202,8 @@ qqq:
     see_more: Message indicating that there are more articles to load
     see_more_tooltip: Tooltip message shown when hovering on "See More" button for
       loading additional articles
+    added_by: Read by screen readers at the start of a passage that the Article Viewer
+      highlights as added by one editor. %{author} is a username.
     title: |-
       Label for an article title.
       {{Identical|Title}}

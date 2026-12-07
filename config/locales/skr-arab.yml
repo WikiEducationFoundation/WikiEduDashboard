@@ -1556,6 +1556,7 @@ skr-arab:
     interwiki_links_added: شامل کیتے ڳئے بین الویکی لنکس
     labels: لیبل
     no_data: کوئی ڈیٹا کائنی
+    other: ٻیا
     other_updates: ٻیاں اپڈیٹاں
     qualifiers_added: شامل کیتے ڳئے کوالیفائر
     redirects_created: بنڑائے ڳئے ری ڈائریکٹس
@@ -2750,6 +2751,10 @@ skr-arab:
     advanced_search: اضافی ڳول
     clear: صاف
     program_date: پروگرام دی تاریخ
+    min: گھٹ و گھٹ
+    max: زیادہ توں زیادہ
+    from: کنوں
+    to: تائیں
   lms_integration:
     heading: '%{lms_name} لنک'
     linked_to: 'کورس:'

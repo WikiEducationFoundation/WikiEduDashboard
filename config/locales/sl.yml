@@ -208,6 +208,8 @@ sl:
       na dashboard@wikiedu.org.
   alerts:
     alert_label: Opomniki
+    ai_stats:
+      timestamp: Časovni žig
   activity:
     all: Dejavnost
     edited_by: Uredil
@@ -277,6 +279,7 @@ sl:
       does_not_exist: Ta članek v Wikipediji ne obstaja
     see_more: Več o tem
     search: Preiščite Wikipedijo za članek
+    added_by: Dodal %{author}
     show_cumulative_changes: Prikaži kumulativne spremembe
     show_current_version: Prikaži trenutno različico
     title: Naslov
@@ -389,6 +392,12 @@ sl:
         bloki), je skopiran. Ne pozabite dodati datumov, ki se ne prenesejo. Se je
         pri vašem tečaju spremenilo še kaj? Zdaj ga lahko  posodobite.
       course_description: Opis tečaja
+      course_confidential: Naredite ustanovo, naslov in inštrukturja zaupne
+      course_confidential_info: To možnost uporabite, če ne želite, da bi bilo vaše
+        sodelovanje v okviru Wiki Education zlahka najti prek iskalnikov. URL vašega
+        tečaja ne bo vseboval imena vaše ustanove ali naslova tečaja, vendar bosta
+        stran tečaja in vaše uporabniško ime še vedno javno dostopna; pazite, da v
+        opisu tečaja ne navajate podatkov, po katerih bi vas bilo mogoče prepoznati.
       course_term: Termin tečaja
       course_term_placeholder: Termin
       course_title: Naslov tečaja
@@ -415,6 +424,7 @@ sl:
     error:
       invalid_wiki: Povezave z/s %{domain} ni mogoče vzpostaviti. Morda to ni veljaven
         vki.
+      confidential_rename: Ta tečaj lahko preimenuje samo administrator.
       invalid_grant_id: '%{grant_id} ni prepoznan ID dotacije. Preverite ID na portalu
         prejemnikov dotacij (Fluxx) ali na meta strani dotacije.'
       grant_ids_unavailable: ID-jev dotacij trenutno ni mogoče preveriti. Poskusite
@@ -484,6 +494,8 @@ sl:
     accepting: Ta tečaj zdaj sprejema prijave.
     account_needed: Če se želite prijaviti, se prijavite s svojim računom na Wikipediji
       ali si ga ustvarite.
+    oauth_note: Uporabili boste svoj Wikipedia račun, da se prijavite tukaj, prek
+      OAuth.
     submit: Pošlji prijavo
     optional: (neobvezno)
     submitted: Vaša prijava je poslana. Hvala!
@@ -650,6 +662,7 @@ sl:
     changed: Spremenjen
     labels: Oznake
     no_data: Ni podatkov
+    other: Drugo
   namespace:
     all: Vsi
     project: Projekt
@@ -771,6 +784,7 @@ sl:
     contributions: Uporabnikovi prispevki
     contributions_more: Ogled več prispevkov
     contribution_statistics: Statistika prispevkov
+    edits: urejanja
     enrolled_success: '%{username} je bil_a uspešno dodan_a!'
     first_name: Ime
     last_name: Priimek
@@ -856,10 +870,50 @@ sl:
     continue: Nadaljuj
     completion_time: Čas dokončanja
     view: Ogled
+  news:
+    nav_tooltip: Novice in zadnje spremembe
+    header:
+      P&E_dashboard_title: Novice in zadnje spremembe
   question_groups:
     none: Brez skupin vprašanj.
     create_one: Ustvari eno
+  form_search:
+    min: Min
+    max: Maks
+    from: Od
+    to: Za
+  process_health:
+    title: Zdravje sistema
+    summary: Zdravje sistema
+    needs_attention: Potrebuje pozornost
+    process: Proces
+    status: Stanje
+    failing_since: Neuspešno od
+    last_success: Zadnji uspeh
+    failures: Neuspehi
+    last_error: Zadnja napaka
+    stale_after: Zastarelo po
+    never: Nikoli
+    courses_checked: Preverjeni tečaji
+    overdue: Zastarano
+    overdue_since: Najstarejša posodobitev
+    course: Tečaj
+    last_update: Zadnja posodobitev
+    groups:
+      scheduled: Načrtovane naloge
+      constant_update: Stalno posodabljanje
+      daily_update: Dnevna posodobitev
+      inbound_email: Prihajajoča e-pošta
+      course_updates: Posodobitve tečajev
+    statuses:
+      failing: Neuspešno
+      skipped: Preskočeno
+      stale: Zastarelo
+      ok: V redu
+      no_record: Ni zapisa
   lti:
     assignment_view:
       hide: Skrij
+      article_work:
+        revisions: Urejanja
 ...

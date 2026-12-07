@@ -1008,7 +1008,7 @@ zh-TW:
     title: 標題
     training_due: 訓練模組 "%{title}" 已經發派到這個課程中，截止日期為 %{date}。
     training_nav: 前往訓練
-    training_overdue: 練模組 "%{title}" 已經發派到這個課程中，截止日期為 %{date}。
+    training_overdue: 訓練模組 "%{title}" 已經發派到這個課程中，截止日期為 %{date}。
     unsubmitted: 尚未送出的課程。
     unsubmitted_show_all: 顯示全部
     unsubmitted_show_recent: 顯示最近
@@ -1072,7 +1072,7 @@ zh-TW:
     notification_sent_success: 訊息已寄送給%{courseTitle}的所有講師
     notification_send_error_no_internet: 無法寄送請求。請檢查您是否已連接至網際網路。
     notification_send_error_server: 伺服器錯誤：無法寄送通知（%{status} %{statusText}）
-    notification_empty_message: 主旨或訊息不能為空
+    notification_empty_message: 主旨或訊息不能為空白
     confirm_send_notification: 寄送給此課程的所有講師？
     write_subject: 主旨
     write_message_placeholder: 訊息
@@ -1082,7 +1082,7 @@ zh-TW:
     school_system: 學院系統
     add_campaign: 新增競賽
     all_courses: 所有學程
-    archived: 歸檔的學程
+    archived: 已歸檔的學程
     articles_i_am_reviewing: 我正在審核的條目
     assignment_headings:
       available_reviews: 可供審核

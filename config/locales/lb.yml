@@ -182,7 +182,7 @@ lb:
     project: Projet
     deleted: (geläscht)
     edited: Geännert Artikelen
-    edited_by: Geännert vum %{author}
+    edited_by: 'Geännert vum:'
     edited_mobile: Artikelen
     edited_none: Et gëtt nach keng geännert Artikelen.
     filter:
@@ -221,6 +221,7 @@ lb:
       does_not_exist: Dësen Artikel gëtt et net op Wikipedia
     see_more: Méi gesinn
     search: A Wikipedia no engem Artikel sichen
+    added_by: Derbäigesat vum %{author}
     show_cumulative_changes: Kumulativ Ännerunge weisen
     show_current_version: Aktuell Versioun weisen
     title: Titel
@@ -989,6 +990,11 @@ lb:
   lti_integrations:
     course: Cours
     installed: Installéiert
+  process_health:
+    status: Status
+    never: Ni
+    statuses:
+      ok: OK
   lti:
     beta_feedback:
       link: Feedback schécken
