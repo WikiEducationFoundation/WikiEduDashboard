@@ -53,9 +53,16 @@
   text-align center
 
 .notification--course-ended
+  // Stick just below the top nav only where the nav is fixed. On course
+  // pages the desktop nav scrolls away, so 55px would leave a gap above
+  // the banner. Same offsets as .floatingHeader in _tables.styl.
   position sticky
-  top 55px
+  top 0
   z-index 98
+  body.fixed-nav &
+    top $nav_height
+  +below(desktop - 1)
+    top $nav_height
   text-align left
   margin-left calc(-50vw + 50%)
   margin-right calc(-50vw + 50%)

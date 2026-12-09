@@ -16,7 +16,9 @@
     border-bottom 1px solid lightgray
     body.fixed-nav &
       top $nav_height
-    +below(desktop)
+    // nav.jsx shows the fixed hamburger nav only below 920px, and
+    // below(desktop) would also match at exactly 920px.
+    +below(desktop - 1)
       top $nav_height
     // In a modal (admin notes), the modal itself scrolls, and sticky offsets
     // are measured inside its padding, so pull the header up over the 20px.
