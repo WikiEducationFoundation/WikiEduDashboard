@@ -5,6 +5,7 @@ import API from '../../utils/api.js';
 import Loading from '../common/loading.jsx';
 import ProfileDownloadButtons from './profile_download_buttons.jsx';
 import { toWikiDomain } from '../../utils/wiki_utils';
+import { bytesToWords } from '../../utils/wordcount_utils';
 
 const columnsByMetric = {
   articles: ['article', 'language', 'type', 'view'],
@@ -83,6 +84,14 @@ const getWikiOptions = (articles) => {
 const sumArticleStat = (articles, key) => {
   if (articles.some(article => article[key] == null)) return null;
   return articles.reduce((total, article) => total + Number(article[key]), 0);
+};
+
+// Sums the characters before converting, so the total isn't lowered by
+// rounding each article down on its own.
+const sumArticleWords = (articles, bytesPerWord) => {
+  const characters = sumArticleStat(articles, 'character_sum');
+  if (characters === null) return null;
+  return bytesToWords(characters, bytesPerWord);
 };
 
 const updateSearchParams = (filter, value) => {
@@ -164,7 +173,7 @@ const UserDetails = ({ username }) => {
         const isFiltered = filteredArticles.length < articles.length;
         return {
           ...courseGroup,
-          word_count: isFiltered ? sumArticleStat(filteredArticles, 'word_count') : courseGroup.word_count,
+          word_count: isFiltered ? sumArticleWords(filteredArticles, courseGroup.bytes_per_word) : courseGroup.word_count,
           references_count: isFiltered ? sumArticleStat(filteredArticles, 'references_count') : courseGroup.references_count,
           articles_edited: filteredArticles.length,
           articles: filteredArticles,

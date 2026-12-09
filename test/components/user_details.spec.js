@@ -17,12 +17,17 @@ jest.mock('../../app/assets/javascripts/utils/api', () => ({
   default: { fetchUserArticles: jest.fn() }
 }));
 
-const article = (title, language, wordCount, newArticle) => ({
+const BYTES_PER_WORD = 5.175;
+
+// Word counts are derived from characters the way the server does it,
+// rounding each article down on its own.
+const article = (title, language, characterSum, newArticle) => ({
   article_id: title.length,
   title,
   url: `https://${language}.wikipedia.org/wiki/${title}`,
-  word_count: wordCount,
-  references_count: wordCount,
+  word_count: characterSum === null ? null : Math.floor(characterSum / BYTES_PER_WORD),
+  character_sum: characterSum,
+  references_count: characterSum === null ? null : Math.floor(characterSum / BYTES_PER_WORD),
   new_article: newArticle,
   language,
   project: 'wikipedia',
@@ -37,18 +42,20 @@ const articlesByCourse = [
     course_title: 'Group course',
     course_slug: 'Uni/Group',
     word_count: 57,
+    bytes_per_word: BYTES_PER_WORD,
     references_count: 57,
     articles_edited: 2,
-    articles: [article('Shared', 'en', null, false), article('Created', 'en', 30, true)]
+    articles: [article('Shared', 'en', null, false), article('Created', 'en', 156, true)]
   },
   {
     course_id: 2,
     course_title: 'Spanish course',
     course_slug: 'Uni/Spanish',
     word_count: 20,
+    bytes_per_word: BYTES_PER_WORD,
     references_count: 20,
     articles_edited: 1,
-    articles: [article('Solo', 'es', 20, false)]
+    articles: [article('Solo', 'es', 104, false)]
   }
 ];
 
@@ -101,6 +108,37 @@ describe('UserDetails course totals', () => {
   test('shows no total when a visible article has no figures of its own', async () => {
     expect(await courseTotalsAt('?newness=existing'))
       .toEqual({ 'Group course': '-', 'Spanish course': '20' });
+  });
+});
+
+describe('UserDetails filtered word totals', () => {
+  // Each new article has 10 characters, which rounds down to 1 word on its
+  // own, but 20 characters together are 3 words.
+  const roundingCourse = [{
+    course_id: 3,
+    course_title: 'Rounding course',
+    course_slug: 'Uni/Rounding',
+    word_count: 13,
+    bytes_per_word: BYTES_PER_WORD,
+    references_count: 13,
+    articles_edited: 3,
+    articles: [
+      article('First new', 'en', 10, true),
+      article('Second new', 'en', 10, true),
+      article('Existing', 'en', 52, false)
+    ]
+  }];
+
+  beforeEach(() => {
+    API.fetchUserArticles.mockResolvedValue({ articles_by_course: roundingCourse });
+  });
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  test('converts the summed characters once instead of adding rounded word counts', async () => {
+    expect(await courseTotalsAt('?newness=new')).toEqual({ 'Rounding course': '3' });
   });
 });
 

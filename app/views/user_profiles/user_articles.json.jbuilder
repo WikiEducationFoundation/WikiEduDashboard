@@ -63,6 +63,8 @@ json.articles_by_course articles_by_course.map do |_course_id, article_courses|
 
   # Calculate totals for this course from user's contributions
   json.word_count WordCount.from_characters(course_char_sum)
+  # Lets the profile convert a filtered sum of characters the same way.
+  json.bytes_per_word WordCount::HALFAK_EN_WIKI_ESTIMATE
   json.references_count course_refs_count
   json.articles_edited articles_data.count
 
@@ -71,6 +73,7 @@ json.articles_by_course articles_by_course.map do |_course_id, article_courses|
     json.title article_data[:title]
     json.url article_data[:url]
     json.word_count article_data[:word_count]
+    json.character_sum article_data[:character_sum]
     json.references_count article_data[:references_count]
     json.new_article article_data[:new_article]
     json.language article_data[:language]
