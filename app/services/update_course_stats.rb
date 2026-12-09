@@ -79,7 +79,7 @@ class UpdateCourseStats
   end
 
   def update_categories
-    Category.refresh_categories_for(@course)
+    Category.refresh_categories_for(@course, update_service: self)
     @debugger.log_update_progress :categories_updated
   end
 
