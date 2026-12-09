@@ -18,6 +18,17 @@ describe UpdateCourseStats do
   let(:flags) { nil }
   let(:user) { create(:user, username: 'Ragesoss') }
 
+  it 'passes the update service to category refresh' do
+    allow_any_instance_of(described_class).to receive(:perform_update)
+
+    update_service = described_class.new(course, sidekiq_status_logger:)
+
+    expect(Category).to receive(:refresh_categories_for)
+      .with(course, update_service: update_service)
+
+    update_service.send(:update_categories)
+  end
+
   context 'when debugging is not enabled' do
     it 'posts no Sentry logs' do
       expect(Sentry).not_to receive(:capture_message)
