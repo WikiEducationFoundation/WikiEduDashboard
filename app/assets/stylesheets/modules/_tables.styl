@@ -4,12 +4,26 @@
       td
         width 20%
 
+  // Stick just below the top nav where the nav is fixed (the hamburger nav
+  // on small screens, and the full nav on fixed-nav pages). Elsewhere, such
+  // as course pages, the nav scrolls away, so any offset would leave a gap
+  // above the header with table rows showing through it.
   .floatingHeader
     position sticky
-    top 50px
+    top 0
     background-color white
     z-index 2
     border-bottom 1px solid lightgray
+    body.fixed-nav &
+      top $nav_height
+    // nav.jsx shows the fixed hamburger nav only below 920px, and
+    // below(desktop) would also match at exactly 920px.
+    +below(desktop - 1)
+      top $nav_height
+    // In a modal (admin notes), the modal itself scrolls, and sticky offsets
+    // are measured inside its padding, so pull the header up over the 20px.
+    .basic-modal &
+      top -20px
 
     tr
       width inherit
