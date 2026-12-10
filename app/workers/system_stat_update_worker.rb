@@ -82,46 +82,62 @@ class SystemStatUpdateWorker
       .count(:user_id)
   end
 
-  # Per-wiki breakdown: edits, program count, articles created,
-  # and new editors grouped by home_wiki_id.
+  # Per-wiki breakdown. Edits and articles created count toward the wiki where
+  # they were made. Programs are counted twice: by home wiki, and by every wiki
+  # a course tracks. New and retained editors are grouped by home wiki.
   # Uses string keys for consistent serialization round-tripping.
   def compute_wiki_stats(courses)
-    wiki_data = fetch_wiki_aggregates(courses)
-    editors = compute_new_editors_with_preregistration_by_wiki
-    retained = compute_retained_editors_by_wiki
-    wikis_by_id = Wiki.where(id: wiki_data.map { |wd| wd[0] }).index_by(&:id)
-
-    wiki_data.each_with_object({}) do |row, stats|
-      entry = build_wiki_entry(row, wikis_by_id, editors, retained)
-      stats[entry[:domain]] = entry[:data] if entry
+    counts = {
+      'edits' => compute_edits_by_wiki(courses),
+      'programs' => courses.group(:home_wiki_id).count,
+      'tracked_programs' => compute_tracked_programs_by_wiki(courses),
+      'articles_created' => compute_articles_created_by_wiki(courses),
+      'new_editors_with_preregistration' => compute_new_editors_with_preregistration_by_wiki,
+      'retained_editors' => compute_retained_editors_by_wiki
+    }
+    wiki_ids = counts.values.flat_map(&:keys).uniq
+    Wiki.where(id: wiki_ids).each_with_object({}) do |wiki, stats|
+      stats[wiki.domain] = counts.transform_values { |by_wiki| by_wiki[wiki.id].to_i }
     end
   end
 
-  def build_wiki_entry(row, wikis_by_id, editors, retained)
-    wiki_id, edits, programs, articles_created = row
-    wiki = wikis_by_id[wiki_id]
-    return nil unless wiki
-
-    {
-      domain: wiki.domain,
-      data: {
-        'edits' => edits.to_i,
-        'programs' => programs.to_i,
-        'articles_created' => articles_created.to_i,
-        'new_editors_with_preregistration' => editors[wiki_id] || 0,
-        'retained_editors' => retained[wiki_id] || 0
-      }
-    }
+  # Edits on each wiki, from CourseWikiTimeslice records. Courses whose
+  # timeslices were purged use the per-wiki edits stored before the purge
+  # (see StoreTimesliceEditCounts).
+  def compute_edits_by_wiki(courses)
+    stored = stored_edits_by_wiki(courses)
+    edits = CourseWikiTimeslice.where(course_id: courses.select(:id))
+                               .where.not(course_id: stored.keys)
+                               .group(:wiki_id)
+                               .sum(:revision_count)
+    stored.each_value do |edits_by_wiki|
+      edits_by_wiki.each { |wiki_id, count| edits[wiki_id.to_i] = edits[wiki_id.to_i].to_i + count }
+    end
+    edits
   end
 
-  def fetch_wiki_aggregates(courses)
-    courses.group(:home_wiki_id)
-           .pluck(
-             :home_wiki_id,
-             Arel.sql('SUM(courses.revision_count)'),
-             Arel.sql('COUNT(*)'),
-             Arel.sql('SUM(courses.new_article_count)')
-           )
+  # Returns { course_id => { wiki_id => edits } }. The SQL filter keeps from
+  # deserializing the stats of every course.
+  def stored_edits_by_wiki(courses)
+    key = StoreTimesliceEditCounts::WIKI_KEY
+    CourseStat.where(course_id: courses.select(:id))
+              .where('stats_hash LIKE ?', "%#{key}%")
+              .to_h { |course_stat| [course_stat.course_id, course_stat.stats_hash[key]] }
+              .compact
+  end
+
+  def compute_tracked_programs_by_wiki(courses)
+    CoursesWikis.where(course_id: courses.select(:id))
+                .group(:wiki_id)
+                .distinct
+                .count(:course_id)
+  end
+
+  def compute_articles_created_by_wiki(courses)
+    ArticlesCourses.where(course_id: courses.select(:id))
+                   .tracked.live.new_article
+                   .group('articles.wiki_id')
+                   .count
   end
 
   def compute_new_editors_with_preregistration_by_wiki

@@ -367,12 +367,11 @@ divergences:
       - **Course CSV** (mainspace_edits, article_talk_edits and
         userspace_edits) and **per-wiki CSV columns:** counted from
         per-article records, leaving out pages known to be deleted.
-      - **Site-wide statistics by wiki:** every edit in a course counts
-        toward the course's home wiki, wherever it was made. The per-wiki CSV
-        columns count each edit on the wiki where it was made.
+      - **Site-wide statistics by wiki:** each edit counts toward the wiki
+        where it was made, from the course's per-wiki records, leaving out
+        pages known to be deleted.
 
       The namespace tabs' narrower count is intentional, and labelled Edits.
-      The site-wide statistics crediting the home wiki is a bug (#7314).
     code:
       - ruby: CourseWikiTimeslice#update_revision_count_from_acuwt
       - ruby: UpdateWikiNamespaceStatsTimeslice#revision_counts_by_namespace
@@ -380,9 +379,8 @@ divergences:
         path: lib/analytics/timeslice_edit_counts.rb
       - ruby: TimesliceEditCounts.by_wiki
         path: lib/analytics/timeslice_edit_counts.rb
-      - ruby: SystemStatUpdateWorker#fetch_wiki_aggregates
-    status: bug
-    issue: 7314
+      - ruby: SystemStatUpdateWorker#compute_edits_by_wiki
+    status: intentional
 
   articles-edited-definitions:
     title: Five ways of counting articles edited
