@@ -7,10 +7,10 @@ import Loading from '../common/loading';
 import List from '../common/list.jsx';
 import TicketOwnersFilter from './ticket_owners_filter';
 import TicketStatusesFilter from './ticket_statuses_filter';
-import NeedHelpTickets from './need_help_tickets';
-import { isOpenNeedHelpTicket } from './util';
+import HighlightedTickets from './highlighted_tickets';
+import { isOpenNeedHelpTicket, isOpenPriorityTicket } from './util';
 import { fetchTickets, sortTickets, setInitialTicketFilters, showAllOpenTickets } from '../../actions/tickets_actions';
-import { getFilteredTickets, getOpenNeedHelpTickets } from '../../selectors';
+import { getFilteredTickets, getOpenNeedHelpTickets, getOpenPriorityTickets } from '../../selectors';
 
 const TicketsHandler = () => {
   const [page, setPage] = useState(0);
@@ -21,6 +21,7 @@ const TicketsHandler = () => {
   const tickets = useSelector(state => state.tickets);
   const filteredTickets = useSelector(state => getFilteredTickets(state));
   const openNeedHelpTickets = useSelector(state => getOpenNeedHelpTickets(state));
+  const openPriorityTickets = useSelector(state => getOpenPriorityTickets(state));
 
   useEffect(() => {
     const searchByCourseParamInURL = getCourseSearchParamInURL();
@@ -66,7 +67,7 @@ const TicketsHandler = () => {
     setPage(newPage);
   };
 
-  const showAllOpenNeedHelpTickets = () => {
+  const showAllHighlightedTickets = () => {
     setPage(0);
     dispatch(showAllOpenTickets());
   };
@@ -114,12 +115,19 @@ const TicketsHandler = () => {
 
   const listedTickets = getTickets();
   const needHelpTickets = listedTickets.filter(isOpenNeedHelpTicket);
-  const otherTickets = listedTickets.filter(ticket => !isOpenNeedHelpTicket(ticket));
-  // Search results are not filtered, so the table shows only when the results
-  // include an open NeedHelpAlert. Otherwise, it shows whenever any are open.
-  const showNeedHelpTickets = mode === 'search'
-    ? needHelpTickets.length > 0
-    : openNeedHelpTickets.length > 0;
+  const priorityTickets = listedTickets.filter(isOpenPriorityTicket);
+  const otherTickets = listedTickets.filter(ticket => (
+    !isOpenNeedHelpTicket(ticket) && !isOpenPriorityTicket(ticket)
+  ));
+  // Search results are not filtered, so each highlighted table shows only when
+  // the results include one of its tickets. Otherwise, it shows whenever any
+  // of its tickets are open.
+  const showHighlighted = (listed, open) => (
+    mode === 'search' ? listed.length > 0 : open.length > 0
+  );
+  const showNeedHelpTickets = showHighlighted(needHelpTickets, openNeedHelpTickets);
+  const showPriorityTickets = showHighlighted(priorityTickets, openPriorityTickets);
+  const sortBy = key => dispatch(sortTickets(key));
 
   const pagesLength = Math.floor((otherTickets.length - 1) / TICKETS_PER_PAGE) + 1;
   const elements = otherTickets
@@ -206,19 +214,37 @@ const TicketsHandler = () => {
           : (
             <>
               {showNeedHelpTickets && (
-                <NeedHelpTickets
+                <HighlightedTickets
+                  className="need-help-tickets"
+                  heading="Need Help Alerts"
+                  hiddenNote={() => 'No open Need Help alerts match current filters.'}
                   tickets={needHelpTickets}
                   hiddenCount={openNeedHelpTickets.length}
                   keys={keys}
-                  sortBy={key => dispatch(sortTickets(key))}
-                  showAll={showAllOpenNeedHelpTickets}
+                  sortBy={sortBy}
+                  showAll={showAllHighlightedTickets}
                 />
+              )}
+              {showPriorityTickets && (
+                <HighlightedTickets
+                  className="priority-tickets"
+                  heading="Priority alerts"
+                  hiddenNote={count => `None of the ${count} open priority alerts match current filters.`}
+                  tickets={priorityTickets}
+                  hiddenCount={openPriorityTickets.length}
+                  keys={keys}
+                  sortBy={sortBy}
+                  showAll={showAllHighlightedTickets}
+                />
+              )}
+              {(showNeedHelpTickets || showPriorityTickets) && (
+                <hr className="highlighted-tickets__divider" />
               )}
               <List
                 className="table--expandable table--hoverable"
                 elements={elements}
                 keys={keys}
-                sortBy={key => dispatch(sortTickets(key))}
+                sortBy={sortBy}
                 sortable={true}
                 table_key="tickets"
               />

@@ -31,6 +31,9 @@ class DeUserfyingAlert < Alert
     "#{course.home_wiki.base_url}/w/index.php?title=Special:Log&logid=#{details[:logid]}"
   end
 
+  # The ticket dashboard lists forwarded alert emails whose subject includes
+  # this tag as priority alerts (PRIORITY_ALERT_SUBJECT_PATTERNS in
+  # constants/tickets.js), so keep the two in step.
   def ai_alerts_tag
     return '' unless details[:ai_edit_alert_ids]
     " (#{details[:ai_edit_alert_ids].count} AI alerts)"
