@@ -494,6 +494,7 @@ be-tarask:
       buttons:
         configure_site_notice:
           enable_button: Увамкнуць
+          disable_button: Вымыкнуць
     categories:
       featured_campaigns: Абраныя кампаніі
     disallowed_users:

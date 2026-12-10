@@ -112,6 +112,9 @@ qqq:
       Heading for part of the interface that shows details about something
       {{Identical|Details}}
     confirm: '{{Identical|OK}}'
+  article_audit:
+    feedback:
+      save: '{{Identical|Save}}'
   dashboard:
     create_note: |-
       Instructions on how to create a course.

@@ -186,7 +186,7 @@ mk:
     name: Назив
     category_name: Име на категоријата
     psid_name: PSID
-    template_name: Назив на предлошката
+    template_name: Име на предлошката
     remove: Отстрани
   courses:
     activity: Активност

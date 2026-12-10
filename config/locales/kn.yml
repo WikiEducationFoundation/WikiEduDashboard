@@ -79,6 +79,7 @@ kn:
     add_available_submit: ಲೇಖನಗಳನ್ನು ಸೇರಿಸಿ
     add_available_submit_wikidata: ವಸ್ತುಗಳನ್ನು ಸೇರಿಸಿ
     group_members: ಗುಂಪಿನ ಸದಸ್ಯರು
+    label: ನಿಯೋಜಿಸಿ
     remove: ತೆಗೆ
   blocks:
     milestones:
@@ -137,6 +138,7 @@ kn:
       other: ಸ್ವಯಂಸೇವಕರು
     wiki_staff: ವಿಕಿ ಎಜುಕೇಶನ್ ಸಿಬ್ಬಂದಿ
   courses_generic:
+    cancel: ರದ್ದುಮಾಡಿ
     creator:
       course_term: ಯಾವಾಗ
       course_term_placeholder: ಯಾವಾಗ

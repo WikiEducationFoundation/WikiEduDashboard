@@ -2782,6 +2782,12 @@ skr-arab:
     connected_students: جُڑے ہوئے طالب علم
     roster: کینوس روسٹر
     not_applicable: —
+  process_health:
+    status: حیثیت
+    never: کݙاہیں وی کائناں
+    course: کورس
+    statuses:
+      ok: ٹھیک ہے
   lti:
     beta_feedback:
       message: اساں ساݙے کینوس انضمام دے ایں بیٹا ورژن بارے تہاݙی رائے دا خیر مقدم
