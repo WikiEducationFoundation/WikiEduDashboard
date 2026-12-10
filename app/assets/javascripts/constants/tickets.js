@@ -25,3 +25,12 @@ export const MESSAGE_KIND_NOTE_DELETE = 'MESSAGE_KIND_NOTE_DELETE';
 // Tickets created by AlertsController#generate_ticket use the alert type as
 // their subject. Open NeedHelpAlert tickets get their own, more prominent table.
 export const NEED_HELP_ALERT_SUBJECT = 'NeedHelpAlert';
+
+// Other alerts reach the dashboard as tickets when their emails are forwarded
+// from staff inboxes, keeping the AlertMailer subject, "<type>: <main_subject>".
+// Open tickets whose subject matches one of these go in the priority table.
+// - DeUserfyingAlert with AI flags: DeUserfyingAlert#ai_alerts_tag adds
+//   "(N AI alerts)" only when the moved article has AiEditAlerts.
+export const PRIORITY_ALERT_SUBJECT_PATTERNS = [
+  /\bDeUserfyingAlert: .*\(\d+ AI alerts\)/
+];

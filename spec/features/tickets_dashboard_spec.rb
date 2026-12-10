@@ -345,6 +345,56 @@ describe 'ticket dashboard', type: :feature, js: true do
 
       within('.need-help-tickets') do
         expect(page).to have_no_css('tbody tr')
+        expect(page).to have_content 'No open Need Help alerts match current filters.'
+        click_button 'Show all'
+        expect(page).to have_css('tbody tr', count: 1)
+        expect(page).to have_content other_admin.username
+      end
+    end
+  end
+
+  context 'with forwarded DeUserfyingAlert tickets' do
+    let(:other_admin) { create(:admin, username: 'OtherAdmin', email: 'other@wikiedu.org') }
+    let(:move_subject) do
+      lambda do |title, ai_tag|
+        "DeUserfyingAlert: Student moved article #{title}#{ai_tag} from sandbox into mainspace"
+      end
+    end
+
+    let(:create_alert_ticket) do
+      lambda do |owner:, subject:|
+        TicketDispenser::Dispenser.call(
+          content: 'Forwarded alert email',
+          owner_id: owner.id,
+          project_id: course.id,
+          details: { subject: }
+        )
+      end
+    end
+
+    it 'lists the ones with AI flags as priority alerts, below Needs Help' do
+      create_alert_ticket.call(owner: admin, subject: 'NeedHelpAlert')
+      create_alert_ticket.call(owner: admin, subject: move_subject.call('Lichen', ' (2 AI alerts)'))
+      create_alert_ticket.call(owner: admin, subject: move_subject.call('Moss', ''))
+      visit '/tickets/dashboard'
+
+      within('.priority-tickets') do
+        expect(page).to have_css('tbody tr', count: 1)
+        expect(page).to have_content 'Lichen'
+      end
+      expect(page).to have_css('.need-help-tickets + .priority-tickets')
+      expect(page).to have_css('table.tickets', text: 'Moss', count: 1)
+      expect(page).to have_no_css('.priority-tickets', text: 'Moss')
+    end
+
+    it 'shows all open priority alerts when the filters hide them' do
+      create_alert_ticket.call(owner: other_admin,
+                               subject: move_subject.call('Lichen', ' (1 AI alerts)'))
+      visit '/tickets/dashboard'
+
+      expect(page).to have_no_css('.need-help-tickets')
+      within('.priority-tickets') do
+        expect(page).to have_content 'None of the 1 open priority alerts match current filters.'
         click_button 'Show all'
         expect(page).to have_css('tbody tr', count: 1)
         expect(page).to have_content other_admin.username

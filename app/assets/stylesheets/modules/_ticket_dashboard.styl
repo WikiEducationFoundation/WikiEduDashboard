@@ -46,12 +46,13 @@
     line-height 1.4
     margin-top 2px
     padding 0 4px
-  // Open NeedHelpAlert tickets sit under a small heading above the main
-  // table, with a rule between them. Nothing wraps the table itself, so both
-  // tables get the same width and their columns line up.
+  // Open Needs Help and priority alert tickets each sit under a small heading
+  // above the main table, with a rule between them and it. Nothing wraps the
+  // tables themselves, so all of them get the same width and their columns
+  // line up.
   // The heading and the row borders share the brand colour, which ties them
   // together and marks these rows as priority without signalling danger.
-  .need-help-tickets
+  .highlighted-tickets
     h2
       color $brand_primary
       font-size 1em
@@ -59,10 +60,12 @@
       margin 0 0 0.25rem
     table.tickets > tbody > tr > td
       border-color $brand_primary
-  .need-help-tickets__divider
+  .highlighted-tickets + .highlighted-tickets
+    margin-top 1.5rem
+  .highlighted-tickets__divider
     border-color suit
     margin 1.5rem 0
-  .need-help-tickets__hidden
+  .highlighted-tickets__hidden
     align-items center
     display flex
     gap 1rem
