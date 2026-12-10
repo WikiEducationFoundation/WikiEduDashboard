@@ -61,6 +61,10 @@ const WikiStatsBreakdown = ({ wikiTrends, loading }) => {
                 {I18n.t('system_stats.tables.programs')}
                 <SortIndicator field="programs" sortField={sortField} sortOrder={sortOrder} />
               </th>
+              <th className={`sortable${sortField === 'tracked_programs' ? ` ${sortOrder}` : ''}`} onClick={() => handleSort('tracked_programs')}>
+                {I18n.t('system_stats.tables.tracked_programs')}
+                <SortIndicator field="tracked_programs" sortField={sortField} sortOrder={sortOrder} />
+              </th>
               <th className={`sortable${sortField === 'articles_created' ? ` ${sortOrder}` : ''}`} onClick={() => handleSort('articles_created')}>
                 {I18n.t('system_stats.tables.articles_created')}
                 <SortIndicator field="articles_created" sortField={sortField} sortOrder={sortOrder} />
@@ -78,7 +82,7 @@ const WikiStatsBreakdown = ({ wikiTrends, loading }) => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="6" className="system-stats__table-empty">{I18n.t('system_stats.loading.wiki_stats')}</td>
+                <td colSpan="7" className="system-stats__table-empty">{I18n.t('system_stats.loading.wiki_stats')}</td>
               </tr>
             ) : paginatedStats.length > 0 ? (
               paginatedStats.map(w => (
@@ -86,6 +90,7 @@ const WikiStatsBreakdown = ({ wikiTrends, loading }) => {
                   <td>{w.name}</td>
                   <td>{w.edits.toLocaleString()}</td>
                   <td>{w.programs.toLocaleString()}</td>
+                  <td>{(w.tracked_programs || 0).toLocaleString()}</td>
                   <td>{w.articles_created.toLocaleString()}</td>
                   <td>{w.new_editors.toLocaleString()}</td>
                   <td>{(w.retained_editors || 0).toLocaleString()}</td>
@@ -93,7 +98,7 @@ const WikiStatsBreakdown = ({ wikiTrends, loading }) => {
               ))
             ) : (
               <tr>
-                <td colSpan="6" className="system-stats__table-empty">{I18n.t('system_stats.empty.no_wiki_stats')}</td>
+                <td colSpan="7" className="system-stats__table-empty">{I18n.t('system_stats.empty.no_wiki_stats')}</td>
               </tr>
             )}
           </tbody>

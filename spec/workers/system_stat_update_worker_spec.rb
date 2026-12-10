@@ -165,10 +165,63 @@ describe SystemStatUpdateWorker do
       expect(stat.wiki_stats).to be_a(Hash)
       expect(stat.wiki_stats.keys).to include(wiki.domain)
       wiki_entry = stat.wiki_stats[wiki.domain]
-      expect(wiki_entry['edits']).to eq(800)
       expect(wiki_entry['programs']).to eq(2)
+      expect(wiki_entry['tracked_programs']).to eq(2)
       expect(wiki_entry['new_editors_with_preregistration']).to eq(2)
       expect(wiki_entry['retained_editors']).to eq(1)
+    end
+
+    context 'with edits and articles on a wiki that is not the home wiki' do
+      let(:wikidata) { Wiki.get_or_create(language: nil, project: 'wikidata') }
+
+      before do
+        stub_wiki_validation
+        create(:courses_wikis, course: active_course, wiki: wikidata)
+        create(:course_wiki_timeslice, course: active_course, wiki:, revision_count: 7,
+                                       start: 1.day.ago, end: Time.zone.now)
+        create(:course_wiki_timeslice, course: active_course, wiki: wikidata, revision_count: 4,
+                                       start: 1.day.ago, end: Time.zone.now)
+        create(:course_wiki_timeslice, course: private_course, wiki:, revision_count: 100,
+                                       start: 1.day.ago, end: Time.zone.now)
+        create_new_article(active_course, wiki, 'Enwiki_article')
+        create_new_article(active_course, wikidata, 'Q1')
+        create_new_article(active_course, wikidata, 'Q2', deleted: true)
+      end
+
+      def create_new_article(course, article_wiki, title, deleted: false)
+        article = create(:article, title:, wiki: article_wiki, deleted:)
+        create(:articles_course, course:, article:, new_article: true, tracked: true)
+      end
+
+      it 'counts edits and articles created on the wiki where they were made' do
+        described_class.new.perform
+        stats = SystemStat.find_by(snapshot_date: Time.zone.today).wiki_stats
+
+        expect(stats[wiki.domain]['edits']).to eq(7)
+        expect(stats[wiki.domain]['articles_created']).to eq(1)
+        expect(stats[wikidata.domain]['edits']).to eq(4)
+        expect(stats[wikidata.domain]['articles_created']).to eq(1)
+      end
+
+      it 'counts programs by home wiki and by tracked wiki' do
+        described_class.new.perform
+        stats = SystemStat.find_by(snapshot_date: Time.zone.today).wiki_stats
+
+        expect(stats[wikidata.domain]['programs']).to eq(0)
+        expect(stats[wikidata.domain]['tracked_programs']).to eq(1)
+        expect(stats[wikidata.domain]['new_editors_with_preregistration']).to eq(0)
+      end
+
+      it 'uses the stored per-wiki edits for courses whose timeslices were purged' do
+        stored = { 'edits_by_wiki' => { wiki.id => 20, wikidata.id => 3 } }
+        create(:course_stats, course: archived_course, stats_hash: stored)
+
+        described_class.new.perform
+        stats = SystemStat.find_by(snapshot_date: Time.zone.today).wiki_stats
+
+        expect(stats[wiki.domain]['edits']).to eq(27)
+        expect(stats[wikidata.domain]['edits']).to eq(7)
+      end
     end
 
     it 'upserts when run twice on the same day' do
