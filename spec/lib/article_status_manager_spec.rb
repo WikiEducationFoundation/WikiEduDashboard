@@ -21,6 +21,25 @@ describe ArticleStatusManager do
   let!(:courses_user) { create(:courses_user, course:, user:) }
 
   describe '.update_article_status_for_course' do
+    it 'passes the update service to both Replica requests' do
+      article = create(:article, id: 1, mw_page_id: 1, title: 'Noarticle',
+                       namespace: 0, updated_at: 2.days.ago)
+      create(:course_wiki_timeslice, course:, wiki:,
+             start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
+      create(:article_course_timeslice, course:, article_id: article.id,
+             start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
+
+      update_service = double('UpdateService')
+      replica = instance_double(Replica,
+                                get_existing_articles_by_id: [],
+                                post_existing_articles_by_title: [])
+
+      expect(Replica).to receive(:new).with(wiki, update_service)
+        .twice.and_return(replica)
+
+      described_class.update_article_status_for_course(course, update_service:)
+    end
+
     it 'marks deleted articles as "deleted"' do
       VCR.use_cassette 'article_status_manager/main' do
         create(:article,
