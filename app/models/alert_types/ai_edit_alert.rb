@@ -292,9 +292,16 @@ class AiEditAlert < Alert
   # This will only work for mainspace, and might exclude
   # revisions that happened after the alert but during the same timeslice.
   def characters_added_after_alert
-    @chars_added_after ||= ArticleCourseTimeslice.where(course_id:, article_id:)
-                                                 .where('start > ?', created_at)
-                                                 .sum(:character_sum)
+    @chars_added_after ||= timeslices_after_alert.sum(:character_sum)
+  end
+
+  # Like characters_added_after_alert, but only counts the alerted user's additions.
+  def characters_added_by_user_after_alert
+    @chars_added_by_user_after ||= timeslices_after_alert.where(user_id:).sum(:character_sum)
+  end
+
+  def timeslices_after_alert
+    ArticleCourseUserWikiTimeslice.where(course_id:, article_id:).where('start > ?', created_at)
   end
 
   def to_partial_path

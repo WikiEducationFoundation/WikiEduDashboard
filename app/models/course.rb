@@ -133,7 +133,7 @@ class Course < ApplicationRecord
 
   has_many :sandboxes, lambda {
     distinct.sandbox
-  }, source: :article, through: :article_course_timeslices
+  }, source: :article, through: :article_course_user_wiki_timeslices
 
   serialize :flags, type: Hash
 
@@ -408,10 +408,12 @@ class Course < ApplicationRecord
       assigned_article_page_ids(wiki).include?(mw_page_id)
   end
 
-  # Returns article course timeslices for scoped articles only.
+  # Returns the article timeslices for scoped articles only: ACUWT records for ACUWT
+  # courses, ACT records otherwise.
   def scoped_article_timeslices
-    return article_course_timeslices unless only_scoped_articles_course?
-    article_course_timeslices.where(article_id: scoped_article_ids)
+    timeslices = use_acuwt? ? article_course_user_wiki_timeslices : article_course_timeslices
+    return timeslices unless only_scoped_articles_course?
+    timeslices.where(article_id: scoped_article_ids)
   end
 
   # A Set rather than a uniq'd Array because scoped_article? looks a title up once per
@@ -454,9 +456,7 @@ class Course < ApplicationRecord
   # Retrieve articles based on the existing article course user wiki timeslices.
   # This includes both tracked and untracked articles, such as those that
   # don't belong to a tracked namespace.
-  # For non-ACUWT courses, it falls back to the legacy ACT-based query.
   def articles_from_timeslices(wiki_id)
-    return articles_from_timeslices_legacy(wiki_id) unless use_acuwt?
     Article.joins(:article_course_user_wiki_timeslices)
            .where(article_course_user_wiki_timeslices: { course_id: id, wiki_id: })
            .distinct
@@ -895,10 +895,21 @@ class Course < ApplicationRecord
   # We need to do this now because we might not be able to identify a change
   # in the start date after.
   def set_needs_update_for_timeslice
+    return if new_record?
+    return unless start_changed? || end_changed?
+    # A date change on a legacy course would trigger a partial update, so it
+    # moves to ACUWT with a full update instead.
+    return move_to_acuwt_with_full_update unless use_acuwt?
+
     wikis.each do |wiki|
       update_timeslice_if_exists(wiki, start) if start_changed?
       update_timeslice_if_exists(wiki, self.end) if end_changed?
     end
+  end
+
+  def move_to_acuwt_with_full_update
+    flags[:use_acuwt] = true
+    self.needs_update = true
   end
 
   def update_timeslice_if_exists(wiki, date)

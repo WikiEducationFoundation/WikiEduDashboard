@@ -38,6 +38,8 @@ class ArticleCourseUserWikiTimeslice < ApplicationRecord
   scope :for_revisions_between, lambda { |period_start, period_end|
     in_period(period_start, period_end).or(for_datetime(period_start)).or(for_datetime(period_end))
   }
+  # Skips the rows with only system or deleted revisions (like ArticleCourseTimeslice.non_empty)
+  scope :non_empty, -> { where('revision_count > 0') }
 
   serialize :stats, type: Hash
 
@@ -94,4 +96,12 @@ class ArticleCourseUserWikiTimeslice < ApplicationRecord
     UpdateWikidataStatsTimeslice.new(course).build_stats_from_revisions(live_revisions)
   end
   private_class_method :acuwt_wikidata_stats
+
+  ####################
+  # Instance methods #
+  ####################
+
+  def edited_by?(user_id)
+    self.user_id == user_id
+  end
 end

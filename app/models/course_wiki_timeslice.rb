@@ -43,22 +43,6 @@ class CourseWikiTimeslice < ApplicationRecord
   # Class methods #
   #################
 
-  # Given a course, a wiki, and a hash of revisions like the following:
-  # {:start=>"20160320000000", :end=>"20160320235959", :revisions=>[...]},
-  # where start and end span a single timeslice period (end is 1 second
-  # before the next timeslice boundary), updates the course wiki timeslice.
-  def self.update_course_wiki_timeslices(course, wiki, revisions)
-    timeslices = for_course_and_wiki(course, wiki)
-                 .for_revisions_between(revisions[:start], revisions[:end])
-    if timeslices.size > 1
-      Sentry.capture_message "Multiple timeslices matched for course #{course.slug}",
-                             level: 'error',
-                             extra: { course_id: course.id, wiki_id: wiki.id,
-                                      start: revisions[:start], end: revisions[:end] }
-    end
-    timeslices.first.update_cache_from_revisions revisions[:revisions]
-  end
-
   def self.update_from_acuwt(course, wiki, start, finish)
     find_by!(course:, wiki:, start:, end: finish).update_cache_from_acuwt
   end
@@ -83,47 +67,11 @@ class CourseWikiTimeslice < ApplicationRecord
     save
   end
 
-  # Assumes that the revisions are for their own course wiki
-  def update_cache_from_revisions(revisions)
-    # Only work with scoped revisions
-    @revisions = revisions.select(&:scoped)
-    @students = course.courses_users.where(role: CoursesUsers::Roles::STUDENT_ROLE)
-    update_character_sum
-    update_references_count
-    update_revision_count
-    update_stats
-    update_mw_rev_count
-    update_needs_update
-    save
-  end
-
   private
 
   ##################
   # Cache updaters #
   ##################
-
-  def update_character_sum
-    # Count character sum in tracked spaces from course user wiki timeslices
-    character_sum = 0
-    @students.each do |student|
-      character_sum += student.course_user_wiki_timeslices.where(wiki:,
-                                                                 start:).sum(:character_sum_ms)
-    end
-    self.character_sum = character_sum
-  end
-
-  def update_references_count
-    # Count character sum in tracked spaces from course user wiki timeslices
-    references_count = 0
-    @students.each do |student|
-      references_count += student
-                          .course_user_wiki_timeslices
-                          .where(wiki:, start:)
-                          .sum(:references_count)
-    end
-    self.references_count = references_count
-  end
 
   def update_character_sum_from_acuwt
     self.character_sum = acuwt_mainspace_tracked_student_records.sum(:character_sum)
@@ -183,26 +131,6 @@ class CourseWikiTimeslice < ApplicationRecord
     @not_tracked_article_ids ||= course.articles_courses.not_tracked.pluck(:article_id)
   end
 
-  def update_revision_count
-    tracked_revisions = @revisions.reject do |revision|
-      not_tracked_article_ids.include?(revision.article_id)
-    end
-
-    self.revision_count = tracked_revisions.count { |rev| !rev.deleted && !rev.system }
-  end
-
-  # Must mirror the same filter that CourseRevisionUpdater#new_revisions? applies
-  # to the live fetched revisions, so the two counts are comparable.
-  # Exclude non-scoped (pre-filtered in @revisions) and system edits.
-  def update_mw_rev_count
-    self.mw_rev_count = @revisions.count { |rev| !rev.system }
-  end
-
-  def update_stats
-    return unless wiki.project == 'wikidata'
-    self.stats = UpdateWikidataStatsTimeslice.new(course).build_stats_from_revisions(@revisions)
-  end
-
   def update_stats_from_acuwt
     return unless wiki.project == 'wikidata'
     query = acuwt_live_article_records
@@ -211,10 +139,4 @@ class CourseWikiTimeslice < ApplicationRecord
     individual_stats = query.map(&:stats).compact
     self.stats = UpdateWikidataStatsTimeslice.new(course).sum_up_stats(individual_stats)
   end
-
-  def update_needs_update
-    self.needs_update = @revisions.any?(&:error)
-  end
-
-
 end

@@ -417,7 +417,7 @@ describe Course, type: :model do
   end
 
   describe '#articles_from_timeslices' do
-    let(:course) { create(:course) }
+    let(:course) { create(:course, flags: { use_acuwt: true }) }
     let(:wiki) { course.home_wiki }
     let(:user) { create(:user) }
     let(:article_with_acuwt) { create(:article, title: 'ACUWT Article', wiki:) }
@@ -430,20 +430,8 @@ describe Course, type: :model do
              start: course.start, end: course.start + 1.day)
     end
 
-    context 'when the course uses ACUWT' do
-      before do
-        course.add_flag(key: :use_acuwt)
-      end
-
-      it 'returns articles based on article course user wiki timeslices' do
-        expect(course.articles_from_timeslices(wiki.id)).to contain_exactly(article_with_acuwt)
-      end
-    end
-
-    context 'when the course does not use ACUWT' do
-      it 'returns articles based on article course timeslices' do
-        expect(course.articles_from_timeslices(wiki.id)).to contain_exactly(article_with_act)
-      end
+    it 'returns articles based on article course user wiki timeslices' do
+      expect(course.articles_from_timeslices(wiki.id)).to contain_exactly(article_with_acuwt)
     end
   end
 
@@ -615,6 +603,46 @@ describe Course, type: :model do
         it 'fails' do
           expect(subject).to eq(false)
         end
+      end
+    end
+
+    describe '#set_needs_update_for_timeslice' do
+      let(:enwiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
+      # A date change moves the end to another day: set_default_times runs first and
+      # would round a same-day change back to the original end of day.
+      let(:new_end) { course.end + 1.day }
+      let(:timeslice) do
+        create(:course_wiki_timeslice, course:, wiki: enwiki,
+                                       start: new_end.beginning_of_day,
+                                       end: new_end.beginning_of_day + 1.day)
+      end
+
+      before do
+        CoursesWikis.find_or_create_by(course:, wiki: enwiki)
+        timeslice
+      end
+
+      context 'when the course does not use ACUWT' do
+        it 'moves the course to ACUWT with a full update on a date change' do
+          course.update(end: new_end)
+          expect(course.reload.use_acuwt?).to eq(true)
+          expect(course.needs_update).to eq(true)
+          expect(timeslice.reload.needs_update).to eq(false)
+        end
+      end
+
+      context 'when the course uses ACUWT' do
+        before { course.update(flags: { use_acuwt: true }) }
+
+        it 'flags the timeslice of the changed date' do
+          course.update(end: new_end)
+          expect(timeslice.reload.needs_update).to eq(true)
+          expect(course.reload.needs_update).to eq(false)
+        end
+      end
+
+      it 'does not set needs_update when a course is created' do
+        expect(create(:course, slug: 'New/Course_(Term)').needs_update).to eq(false)
       end
     end
 

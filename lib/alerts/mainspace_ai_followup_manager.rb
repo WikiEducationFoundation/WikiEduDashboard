@@ -22,7 +22,7 @@ class MainspaceAiFollowupManager
         user_id: ai_alert.user_id,
         details: {
           ai_alert_id: ai_alert.id,
-          characters_added_after_alert: ai_alert.characters_added_after_alert
+          characters_added_after_alert: ai_alert.characters_added_by_user_after_alert
         }
       )
     end
@@ -37,6 +37,6 @@ class MainspaceAiFollowupManager
   # Use the same threshold as RevisionScanner uses for determining which revisions to check for AI.
   CHARACTERS_ADDED_THRESHOLD = RevisionScanner::TEXT_DUMP_CHARACTERS
   def significant_additions_after_ai_alert?(ai_alert)
-    ai_alert.characters_added_after_alert > CHARACTERS_ADDED_THRESHOLD
+    ai_alert.characters_added_by_user_after_alert > CHARACTERS_ADDED_THRESHOLD
   end
 end
