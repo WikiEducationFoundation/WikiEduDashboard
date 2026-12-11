@@ -67,6 +67,14 @@ describe OriginalityApi do
       expect(a_request(:post, OriginalityApi::API_URL)).not_to have_been_made
     end
 
+    it 'does not count a trailing non-breaking space as a word' do
+      forty_nine_words = "#{(['word'] * 49).join(' ')}  "
+
+      expect { described_class.model_5.inference(forty_nine_words) }
+        .to raise_error(OriginalityApi::TextTooShort, /\A49 words/)
+      expect(a_request(:post, OriginalityApi::API_URL)).not_to have_been_made
+    end
+
     it 'raises RequestError with the status on a non-success response' do
       stub_request(:post, OriginalityApi::API_URL)
         .to_return(status: 401, body: { error: 'Invalid API Key' }.to_json)
