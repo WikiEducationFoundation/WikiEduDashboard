@@ -45,8 +45,9 @@ describe('ParsedArticle Authorship Groups', () => {
     expect(labels[0].textContent.trim()).toBe('Added by UserA');
     expect(labels[1].textContent.trim()).toBe('Added by UserB');
 
-    // No role, so screen readers have no "group" to announce
-    expect(parsedArticleDiv.querySelector('[role]')).toBeNull();
+    // No role on authorship runs, so screen readers have no "group" to announce
+    runs.forEach(run => expect(run.hasAttribute('role')).toBe(false));
+    expect(parsedArticleDiv.querySelector('[role="group"]')).toBeNull();
 
     // Apart from the labels, the article text is unchanged
     labels.forEach(label => label.remove());
