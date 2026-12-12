@@ -117,3 +117,106 @@ describe('ParsedArticle Authorship Groups', () => {
     document.body.removeChild(container);
   });
 });
+
+describe('ParsedArticle Chunk Tabbing and Navigation', () => {
+  test('splits paragraphs into focusable .article-chunk spans at punctuation and link boundaries', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+
+    const mockHtml = `
+      <p>First sentence. Second, with <a href="https://example.com">a link</a> inside.</p>
+    `;
+
+    act(() => {
+      createRoot(container).render(
+        React.createElement(ParsedArticle, { html: mockHtml })
+      );
+    });
+
+    const chunks = container.querySelectorAll('.article-chunk');
+    expect(chunks.length).toBe(4);
+    expect(Array.from(chunks).map(c => c.textContent)).toEqual([
+      'First sentence.',
+      'Second,',
+      'with',
+      'inside.'
+    ]);
+    chunks.forEach((chunk) => {
+      expect(chunk.getAttribute('tabindex')).toBe('0');
+      expect(chunk.getAttribute('role')).toBe('text');
+    });
+
+    const link = container.querySelector('a');
+    expect(link).not.toBeNull();
+    expect(link.closest('.article-chunk')).toBeNull();
+
+    document.body.removeChild(container);
+  });
+
+  test('navigates between paragraphs with ArrowDown and ArrowUp', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+
+    const mockHtml = `
+      <p>Paragraph one.</p>
+      <p>Paragraph two.</p>
+    `;
+
+    act(() => {
+      createRoot(container).render(
+        React.createElement(ParsedArticle, { html: mockHtml })
+      );
+    });
+
+    const chunks = container.querySelectorAll('.article-chunk');
+    expect(chunks.length).toBe(2);
+
+    act(() => {
+      chunks[0].focus();
+      chunks[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    });
+    expect(document.activeElement).toBe(chunks[1]);
+
+    act(() => {
+      chunks[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    });
+    expect(document.activeElement).toBe(chunks[0]);
+
+    document.body.removeChild(container);
+  });
+
+  test('temporarily hides surrounding non-ancestor labeled elements on chunk focus and restores on blur', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+
+    const mockHtml = `
+      <div aria-label="Outer label">
+        <p>Focused text.</p>
+        <span aria-label="Sibling label">Other</span>
+      </div>
+    `;
+
+    act(() => {
+      createRoot(container).render(
+        React.createElement(ParsedArticle, { html: mockHtml })
+      );
+    });
+
+    const outer = container.querySelector('[aria-label="Outer label"]');
+    const sibling = container.querySelector('[aria-label="Sibling label"]');
+    const chunk = container.querySelector('.article-chunk');
+
+    act(() => {
+      chunk.focus();
+    });
+    expect(outer.hasAttribute('aria-hidden')).toBe(false);
+    expect(sibling.getAttribute('aria-hidden')).toBe('true');
+
+    act(() => {
+      chunk.blur();
+    });
+    expect(sibling.hasAttribute('aria-hidden')).toBe(false);
+
+    document.body.removeChild(container);
+  });
+});
