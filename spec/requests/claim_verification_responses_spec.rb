@@ -21,10 +21,7 @@ describe 'Claim verification responses', type: :request do
   # A complete path through the exercise: every required question answered,
   # taking the branch where the student got hold of the source.
   let(:accessed_answers) do
-    { source_appropriate: 'appropriate', meets_rs_policy: 'generally_reliable',
-      source_access: 'accessed', verdict: 'partial_support',
-      claim_location: 'p. 44', verification_notes: 'Only the tool use is there.',
-      other_comments: 'Fun exercise.' }
+    { source_access: 'accessed', verdict: 'partial_support' }
   end
 
   before do
@@ -50,7 +47,7 @@ describe 'Claim verification responses', type: :request do
         stored = VerificationClaimResponse.find_by(user: student, course:)
         expect(stored.verification_claim).to eq(claim)
         expect(stored.answer('verdict')).to eq('partial_support')
-        expect(response.parsed_body['response']['answers']['claim_location']).to eq('p. 44')
+        expect(response.parsed_body['response']['answers']['verdict']).to eq('partial_support')
       end
 
       it 'updates the existing response on resubmission' do
@@ -69,9 +66,8 @@ describe 'Claim verification responses', type: :request do
         stored = VerificationClaimResponse.find_by(user: student, course:)
         # The verify-the-claim step is gated on having got the source, so its
         # answers are dropped rather than trusted from the client.
-        expect(stored.answers.keys).not_to include('verdict', 'claim_location')
+        expect(stored.answers.keys).not_to include('verdict')
         expect(stored.answer('source_access_notes')).to eq('Paywalled.')
-        expect(stored.answer('other_comments')).to eq('Fun exercise.')
       end
 
       it 'marks the exercise training module complete for the course' do
@@ -183,7 +179,7 @@ describe 'Claim verification responses', type: :request do
     it 'resolves the question copy server-side' do
       login_as instructor
       get "/courses/#{course.slug}/verify_claim/responses.json"
-      first_step = response.parsed_body['form']['steps'].first
+      first_step = response.parsed_body['form']['steps'].reject { |step| step['retired'] }.first
       expect(first_step['heading']).to start_with('Step 3:')
     end
 

@@ -1,0 +1,103 @@
+# The claims students verify in the Fact Verification exercise, and the
+# feedback they get on each verdict.
+#
+# Students work through the rounds in the order listed: one claim from each,
+# chosen from that round's three. The round keys say which kind of claim the
+# round holds and are never shown to students, since that would give the
+# answer away. A round is done when the student gives its `correct_verdict`,
+# or keeps a wrong verdict and explains why they disagree.
+# ClaimVerification::Rounds reads this file.
+#
+# English only, on purpose. These are English Wikipedia claims for English-
+# language Wiki Ed courses, so the feedback is kept here, next to the claim it
+# is about, and not in config/locales/en.yml: it is not meant for
+# translatewiki.net. The rest of the exercise's copy is in the locales as usual.
+#
+# Claim ids are production `verification_claims` ids, as in
+# config/claim_verification_rollout.yml; other environments need those rows
+# copied in before the exercise has anything to show. The comment above each
+# claim is its article and sentence as quoted in the design document, for
+# readers of this file.
+#
+# Feedback is keyed by verdict (the `verdict` question's options in
+# config/claim_verification_exercise.yml): every claim needs one for each
+# verdict except `undetermined`, which gets the same line for every claim,
+# `undetermined_feedback`. spec/lib/claim_verification/rounds_spec.rb checks
+# this file for that.
+#
+# Source: the Spring 2027 design agreed in December 2026.
+undetermined_feedback: "Try again – or choose another claim to verify!"
+
+rounds:
+  - key: supported
+    correct_verdict: full_support
+    claims:
+      # Psychology of art: “They found that mild transformative experiences, in which viewers feel they gained insight or meaning, tend to create positive emotions, while stronger transformative experiences can be challenging but may ultimately lead to deep personal reflection and growth.”
+      - id: 578
+        feedback:
+          full_support: "Correct! This is a good paraphrase of this quote from the cited source: “The results suggest art that elicits small transformations might be a sweet spot for boosting well-being and personal development, he said. On the other hand, the more conflicted responses of big transformations could lead to revelatory experiences that result in greater personal growth.”"
+          partial_support: "Check again! Here’s a hint: search for “positive emotions” in the text."
+          unsupported: "Check again! Here’s a hint: search for “positive emotions” in the text."
+          contradicted: "Check again! Here’s a hint: search for “positive emotions” in the text."
+      # Sharpfin houndshark: “The sharpfin houndshark is a small coastal shark species, with recorded individuals reaching just over 1 m in total length..”
+      - id: 4724
+        feedback:
+          full_support: "Correct! The article notes the only specimen was caught in the Isla de la Plata off the coast of Ecuador, and measured 102 cm."
+          partial_support: "Check again! Here’s a hint: 100 cm = 1 m."
+          unsupported: "Check again! Here’s a hint: 100 cm = 1 m."
+          contradicted: "Check again! Here’s a hint: 100 cm = 1 m."
+      # History of immigration and nationality law in the United States: “During President Obama’s administration, Deferred Action for Childhood Arrivals (DACA) expanded protections for certain undocumented immigrants brought to the United States as children, although broader immigration reform legislation failed to pass Congress..”
+      - id: 5608
+        feedback:
+          full_support: "Correct! The source notes: “... the government began proactively offering protection from deportation to a select group of unauthorized immigrants—based on criteria including age, year of U.S. entry, educational attainment, military service, and lack of a serious criminal history” and that “Congress has repeatedly declined to extend broader protections to Dreamers.”"
+          partial_support: "Check again! The two clauses don’t need to be in the same paragraph of the source."
+          unsupported: "Check again! The two clauses don’t need to be in the same paragraph of the source."
+          contradicted: "Check again! The two clauses don’t need to be in the same paragraph of the source."
+  - key: partial
+    correct_verdict: partial_support
+    claims:
+      # Surrogacy in India: “Throughout the 2000s and early 2010s, India became a major global destination for transnational commercial surrogacy, attracting heterosexual couples, single intended parents and same-sex couples from abroad.”
+      - id: 1062
+        feedback:
+          full_support: "Check again! While the source calls India a “surrogacy hub”, it doesn’t put this into a global context, so it does not support the claim that it was a major global destination."
+          partial_support: "Correct! The source mentions India drew foreigners, including same-sex couples and individuals, but it doesn’t put India into a global context, so the “major global destination” part of the claim fails verification. The claim should be rewritten to clarify."
+          unsupported: "Check again! The source mentions that India drew foreigners, including same-sex couples and individuals, until a law imposed restrictions in 2012."
+          contradicted: "Check again! Re-read the “Background” section of the source."
+      # Bullerengue: “Although the genre was historically transmitted informally, recent academic research and cultural initiatives have brought increased recognition to bullerengue and its performers.”
+      - id: 3622
+        feedback:
+          full_support: "Check again! While the source talks about how it was transmitted, look for whether it references academic research as a cause for recognition."
+          partial_support: "Correct! The source notes bullerengue was historically transmitted informally, but makes no mention of academic research bringing increased recognition. The claim should be rewritten to clarify."
+          unsupported: "Check again! Here’s a hint: search the source for “informally”."
+          contradicted: "Check again! Here’s a hint: search the source for “informally”."
+      # Diseases of poverty: “Because of the limited access to healthy foods, it follows that individuals who live farther away from supermarkets tend to have higher rates of obesity.”
+      - id: 1403
+        feedback:
+          full_support: "Check again! Was this stated in the source as a hypothesis some people have, or the conclusion of this study?"
+          partial_support: "Correct! While this is stated in the source as something that is hypothesized, the study finds price is more important. The claim should be rewritten to clarify."
+          unsupported: "Check again! Was this stated in the source as a hypothesis some people have?"
+          contradicted: "Check again! Was this stated in the source as a hypothesis some people have?"
+  - key: unsupported
+    correct_verdict: unsupported
+    claims:
+      # Biodesign: “Industrial designers rely on accessible scientific summaries, biological knowledge cards, and other translation tools that distill complex biological information into formats suited for early ideation.”
+      - id: 1556
+        feedback:
+          full_support: "Check again! This journal article merely outlines one scientific study where researchers made bioscientific (not biological) cards and tested the ideation process of industrial designers. It does not generalize this across industrial designers in general, nor does it suggest that they rely on such tools."
+          partial_support: "Check again! While this source mentions using cards with scientific summaries on them, it is a study of a single type of card, and makes no generalizations about whether industrial designers rely on tools like them."
+          unsupported: "Correct! This journal article merely outlines one scientific study about a specific tool and does not generalize this across industrial designers in general."
+          contradicted: "Check again! While this source doesn’t confirm that instructional designers rely on these tools, it does discuss one use of them."
+      # American pika: “Its notable features are suborbicular ears, densely furred feet with black pads at the toes, and a dense undercoat that provides insulation during winter months.”
+      - id: 791
+        feedback:
+          full_support: "Check again! Does the source mention its feet, or its dense undercoat? Remember, your assessment of a photo or finding this information in a different article isn’t enough; the source cited needs to explicitly state each claim."
+          partial_support: "Check again! Does the source mention its feet, or its dense undercoat? Remember, your assessment of a photo or finding this information in a different article isn’t enough; the source cited needs to explicitly state each claim."
+          unsupported: "Correct! The source does not mention the feet or undercoat, so this claim fails verification."
+          contradicted: "Check again! Which features does the cited source mention?"
+      # Climate finance in the United States: “These instruments operate across capital markets, commercial banking, and private investment funds, and together constitute a substantial portion of national climate-related investment.”
+      - id: 3189
+        feedback:
+          full_support: "Check again! Remember, “national” in the context of this claim is the United States, and the report makes no claim about the portion of private climate-related investment in the United States."
+          partial_support: "Check again! Remember, “national” in the context of this claim is the United States, and the report makes no claim about the portion of private climate-related investment in the United States."
+          unsupported: "Correct! If you search the source for “United States”, “capital markets,” “commercial banking,” “private investment funds” and look at how they’re used in context, you realize this claim is not in the source, so it fails verification."
+          contradicted: "Check again! Remember, “national” in the context of this claim is the United States, and the report makes no claim about the portion of private climate-related investment in the United States."

@@ -12,8 +12,7 @@ describe VerificationClaimResponse do
 
   # Every question the exercise currently requires, answered.
   let(:complete_answers) do
-    { 'source_appropriate' => 'appropriate', 'meets_rs_policy' => 'generally_reliable',
-      'source_access' => 'accessed', 'verdict' => 'full_support' }
+    { 'source_access' => 'accessed', 'verdict' => 'full_support' }
   end
 
   let(:base_attributes) do
@@ -40,7 +39,7 @@ describe VerificationClaimResponse do
   end
 
   it 'rejects a required question left unanswered' do
-    answers = complete_answers.except('meets_rs_policy')
+    answers = complete_answers.except('verdict')
     expect(described_class.new(base_attributes.merge(answers:))).not_to be_valid
   end
 

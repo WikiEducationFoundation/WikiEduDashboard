@@ -49,10 +49,16 @@ first_step_number: 3
 # but are still on record: a response recorded with one keeps it, shows its label
 # in the summary, and stays valid if the student edits the response. Their copy
 # stays in the locales alongside the offered options'.
+#
+# `retired: true` on a step or a question does the same for questions: it is
+# no longer asked or accepted, but responses recorded while it was asked keep
+# their answers, and the summaries still show them under its label. A retired
+# step takes no step number. Keep its copy in the locales.
 steps:
-  # Judged from the citation alone — this step comes before the student tries to
-  # get hold of the source.
+  # Judged from the citation alone. Retired for Spring 2027, when the exercise
+  # moved to three guided claims; it may come back later.
   - id: evaluate_source
+    retired: true
     questions:
       - id: source_appropriate
         type: choice
@@ -86,9 +92,7 @@ steps:
         visible_when:
           source_access: [nonexistent, inaccessible]
 
-  # Verifying the claim only makes sense with the source in hand. The two open
-  # questions are self-selecting by their own phrasing ("If you were able…",
-  # "If you were unable…"), so both are asked whenever the step is.
+  # Verifying the claim only makes sense with the source in hand.
   - id: verify
     visible_when:
       source_access: [accessed]
@@ -109,17 +113,20 @@ steps:
         retired_options:
           - mostly_supports
           - mostly_unsupported
+      # Retired for Spring 2027.
       - id: claim_location
         type: text
+        retired: true
       - id: verification_notes
         type: text
+        retired: true
 
-  # The catch-all comment field: asked on every path, and not a numbered step of
-  # the exercise, so it has no heading of its own. It waits on the source-access
-  # answer all the same — either way it is answered, but not before — so that a
-  # student working down the form isn't invited to comment on an exercise they
-  # haven't done yet.
+  # The catch-all comment field, asked with every claim until Spring 2027. It
+  # is now asked once, at the end of the exercise, and stored with the
+  # student's exercise rather than with a claim's response, so it is retired
+  # here.
   - id: comments
+    retired: true
     heading: false
     visible_when:
       source_access: true

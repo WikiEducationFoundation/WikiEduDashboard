@@ -125,27 +125,14 @@ describe 'Claim verification exercise', type: :feature, js: true do
     expect(page).to have_no_css('.cv-form__prompt')
     expect(page).to have_button(I18n.t('claim_verification.choose_different_claim'), count: 1)
 
-    # The source-evaluation step comes first, judged from the citation alone. It
-    # is step 3: the form's numbering (config's `first_step_number`) picks up
-    # where the two pre-form steps left off.
-    expect(page).to have_content(step_heading(3, 'form.step_evaluate_source'))
-    # Step instructions render as Markdown, so a URL in the operator copy is a
-    # link out of the exercise rather than inert text — here to the training
-    # slide on what makes a good source.
-    policy_link = find('.cv-form__step-instructions a', match: :first)
-    expect(policy_link[:href]).to include('what-is-a-good-source')
-    expect(policy_link[:target]).to eq('_blank')
-    choose I18n.t('claim_verification.form.source_appropriate_options.appropriate')
-    choose I18n.t('claim_verification.form.meets_rs_policy_options.context_dependent')
-
-    # Then finding the source. The closing comments field has no business being
-    # asked before the student has said whether they even got the source, so it
-    # waits on that answer too — and then arrives whichever way they answered.
-    expect(page).to have_content(I18n.t('claim_verification.form.step_find_source'))
-    expect(page).to have_no_field(I18n.t('claim_verification.form.other_comments_label'))
+    # Finding the source comes first. It is step 3: the form's numbering
+    # (config's `first_step_number`) picks up where the two pre-form steps left
+    # off, and the retired source-evaluation step takes no number.
+    expect(page).to have_content(step_heading(3, 'form.step_find_source'))
+    expect(page).to have_no_content(I18n.t('claim_verification.form.step_evaluate_source'))
     choose I18n.t('claim_verification.form.source_access_options.accessed')
     expect(page).to have_content(I18n.t('claim_verification.form.step_verify'))
-    expect(page).to have_field(I18n.t('claim_verification.form.other_comments_label'))
+    expect(page).to have_no_field(I18n.t('claim_verification.form.claim_location_label'))
     # The worked example's article screenshots link to the revision pictured
     # (a permalink); each case's conclusion links the source it names inline.
     within '.cv-example' do
@@ -158,7 +145,6 @@ describe 'Claim verification exercise', type: :feature, js: true do
                                 href: %r{jstor\.org/stable/3518767})
     end
     choose I18n.t('claim_verification.form.verdict_options.partial_support')
-    fill_in I18n.t('claim_verification.form.claim_location_label'), with: 'p. 44'
     click_button I18n.t('claim_verification.form.submit')
 
     # Submission swaps the form for the summary of their answers. Switching
@@ -182,10 +168,8 @@ describe 'Claim verification exercise', type: :feature, js: true do
     )
 
     response = VerificationClaimResponse.find_by(user: student, course:)
-    expect(response.answer('source_appropriate')).to eq('appropriate')
-    expect(response.answer('meets_rs_policy')).to eq('context_dependent')
+    expect(response.answer('source_access')).to eq('accessed')
     expect(response.answer('verdict')).to eq('partial_support')
-    expect(response.answer('claim_location')).to eq('p. 44')
     expect(response.verification_claim).to eq(assignment.verification_claim)
 
     # Navigating (client-side) back to the timeline shows the exercise as
@@ -286,6 +270,7 @@ describe 'Claim verification exercise', type: :feature, js: true do
       expect(page).to have_content(
         I18n.t('claim_verification.form.verdict_options.mostly_supports')
       )
+      # An answer to a question since retired, recorded while it was asked.
       expect(page).to have_content('chapter 3')
     end
     # Long free-text answers wrap inside the popover rather than pushing it
