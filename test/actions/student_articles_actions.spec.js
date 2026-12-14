@@ -5,6 +5,7 @@ import {
   RECEIVE_MORE_STUDENT_ARTICLES
 } from '../../app/assets/javascripts/constants';
 import { fetchWikidataLabelsForArticles } from '../../app/assets/javascripts/actions/wikidata_actions';
+import { ApiError } from '../../app/assets/javascripts/utils/request';
 
 jest.mock('../../app/assets/javascripts/utils/log_error_message');
 jest.mock('../../app/assets/javascripts/actions/wikidata_actions', () => ({
@@ -14,11 +15,13 @@ jest.mock('../../app/assets/javascripts/actions/wikidata_actions', () => ({
 const rows = ids => ids.map(id => ({ id, articles_course_id: id + 1000 }));
 const getState = (studentArticles = {}) => () => ({ studentArticles });
 
-const mockResponse = (body, ok = true, status = 200) => {
+const mockResponse = (body, ok = true, status = 200, statusText = '') => {
   global.fetch = jest.fn(() => Promise.resolve({
     ok,
     status,
-    json: () => Promise.resolve(body)
+    statusText,
+    json: () => Promise.resolve(body),
+    text: () => Promise.resolve(JSON.stringify(body))
   }));
 };
 
@@ -63,14 +66,17 @@ describe('student articles actions', () => {
       expect(fetchWikidataLabelsForArticles).toHaveBeenCalledWith(page, dispatch);
     });
 
-    it('dispatches API_FAIL when the request fails', async () => {
-      mockResponse({}, false, 500);
+    it('dispatches API_FAIL with ApiError when the request fails', async () => {
+      mockResponse({}, false, 500, 'Internal Server Error');
       const dispatch = jest.fn();
       await fetchStudentArticles('School/Course_(2026)', 42)(dispatch, getState());
 
-      const types = dispatch.mock.calls.map(call => call[0].type);
+      const actions = dispatch.mock.calls.map(call => call[0]);
+      const types = actions.map(action => action.type);
       expect(types).toContain(API_FAIL);
       expect(types).not.toContain(RECEIVE_STUDENT_ARTICLES);
+      expect(actions[0].data).toBeInstanceOf(ApiError);
+      expect(actions[0].data.status).toBe(500);
     });
   });
 
@@ -97,6 +103,21 @@ describe('student articles actions', () => {
       const action = dispatch.mock.calls.map(call => call[0]).find(a => a.type === RECEIVE_MORE_STUDENT_ARTICLES);
       expect(action.userId).toBe(42);
       expect(action.data.course.articles).toEqual(page);
+    });
+
+    it('dispatches API_FAIL with ApiError when the request fails', async () => {
+      mockResponse({}, false, 500, 'Internal Server Error');
+      const dispatch = jest.fn();
+      await fetchMoreStudentArticles('School/Course_(2026)', 42)(
+        dispatch, getState({ 42: { articles: rows([1, 2]), limitReached: false } })
+      );
+
+      const actions = dispatch.mock.calls.map(call => call[0]);
+      const types = actions.map(action => action.type);
+      expect(types).toContain(API_FAIL);
+      expect(types).not.toContain(RECEIVE_MORE_STUDENT_ARTICLES);
+      expect(actions[0].data).toBeInstanceOf(ApiError);
+      expect(actions[0].data.status).toBe(500);
     });
   });
 });
