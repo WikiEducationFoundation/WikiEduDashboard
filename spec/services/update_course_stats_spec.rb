@@ -441,4 +441,38 @@ describe UpdateCourseStats do
       expect(ArticlesCourses.articles_courses_to_update(course.reload)).to include(article.id)
     end
   end
+
+  context 'when article status Replica requests fail' do
+    let(:course) { create(:course, start: 1.year.ago, end: 1.year.from_now) }
+
+    it 'records the Replica failure in the course update log' do
+      wiki = course.home_wiki
+      article = create(:article, id: 1, mw_page_id: 1, title: 'Noarticle',
+                       namespace: 0, updated_at: 2.days.ago)
+      create(:course_wiki_timeslice, course:, wiki:,
+             start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
+      create(:article_course_timeslice, course:, article_id: article.id,
+             start: 2.days.ago.beginning_of_day, end: 1.day.ago.beginning_of_day)
+
+      allow(Features).to receive(:wiki_ed?).and_return(true)
+      allow(Sentry).to receive(:capture_exception)
+      allow_any_instance_of(described_class).to receive(:import_uploads)
+      allow_any_instance_of(described_class).to receive(:update_categories)
+      allow_any_instance_of(described_class).to receive(:update_average_pageviews)
+      allow_any_instance_of(described_class).to receive(:update_caches)
+      allow_any_instance_of(described_class).to receive(:update_wiki_namespace_stats)
+      allow_any_instance_of(Replica).to receive(:sleep)
+      allow_any_instance_of(UpdateCourseWikiTimeslices).to receive(:run).and_return([0, 0, 0])
+
+      stub_request(:any, %r{#{Regexp.escape(Replica::REPLICA_TOOL_URL)}articles\.php})
+        .to_raise(Errno::ECONNREFUSED)
+
+      described_class.new(course)
+
+      course.reload
+      expect(course.flags['update_logs'][1]['error_count']).to be_positive
+    end
+  end
+
+
 end

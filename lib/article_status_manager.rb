@@ -16,21 +16,23 @@ require_dependency "#{Rails.root}/lib/assignment_updater"
 # TODO: this class can probably be made simpler
 
 class ArticleStatusManager
-  def initialize(course, wiki = nil)
+  def initialize(course, wiki = nil, update_service: nil)
     @course = course
     @wiki = wiki || Wiki.default_wiki
+    @update_service = update_service
   end
 
   ################
   # Entry points #
   ################
 
-  def self.update_article_status_for_course(course)
+  def self.update_article_status_for_course(course, update_service: nil)
     course.wikis.each do |wiki|
       # Retrieve articles based on timeslices to also include current untracked articles.
       # For ACUWT courses this reads ACUWT rows (which exist for tracked and untracked
       # articles alike); for legacy courses it falls back to the ACT-based query.
-      update_status_in_batches(course, wiki, course.articles_from_timeslices(wiki.id))
+      timeslice_articles = course.articles_from_timeslices(wiki.id)
+      update_status_in_batches(course, wiki, timeslice_articles, update_service:)
       # Assigned articles may have no timeslices, for example a page created
       # by an instructor and then deleted, or an existing article no student
       # has edited yet. Without this, their assignments keep pointing at them
@@ -38,17 +40,17 @@ class ArticleStatusManager
       # timeslice pass were just touched, so the updated_at filter skips them.
       assigned_articles = Article.where(id: course.assignments.select(:article_id),
                                         wiki_id: wiki.id)
-      update_status_in_batches(course, wiki, assigned_articles)
+      update_status_in_batches(course, wiki, assigned_articles, update_service:)
     end
   end
 
-  def self.update_status_in_batches(course, wiki, articles)
+  def self.update_status_in_batches(course, wiki, articles, update_service: nil)
     # Updating only those articles which are updated more than 1 day ago
     articles.where('articles.updated_at < ?', 1.day.ago).in_batches do |article_batch|
       # Using in_batches so that the update_at of all articles in the batch can be
       # excuted in a single query, otherwise if we use find_in_batches, query for
       # each article for updating the same would be required
-      new(course, wiki).update_status(article_batch)
+      new(course, wiki, update_service:).update_status(article_batch)
       # Touch through a fresh, non-distinct relation: `articles_from_timeslices`
       # applies `.distinct`, and combining `.distinct` with `update_all` is
       # deprecated in Rails 8.1 and will raise in 8.2. `update_status` above
@@ -110,7 +112,7 @@ class ArticleStatusManager
   def article_data_from_replica(articles)
     @failed_request_count = 0
     synced_articles = Utils.chunk_requests(articles, 100) do |block|
-      request_results = Replica.new(@wiki).get_existing_articles_by_id block
+      request_results = Replica.new(@wiki, @update_service).get_existing_articles_by_id block
       @failed_request_count += 1 if request_results.nil?
       request_results
     end
@@ -225,7 +227,8 @@ class ArticleStatusManager
     maybe_deleted = Article.where(mw_page_id: deleted_page_ids, wiki_id: @wiki.id)
     return if maybe_deleted.empty?
     # These pages have titles that match Articles in our DB with deleted ids
-    request_results = Replica.new(@wiki).post_existing_articles_by_title maybe_deleted
+    replica = Replica.new(@wiki, @update_service)
+    request_results = replica.post_existing_articles_by_title maybe_deleted
     @failed_request_count += 1 if request_results.nil?
 
     # Update articles whose IDs have changed (keyed on title and namespace)
