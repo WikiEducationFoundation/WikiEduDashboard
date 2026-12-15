@@ -6,7 +6,7 @@ import ClaimAndSource from './ClaimAndSource.jsx';
 import FormSteps from './FormSteps.jsx';
 import VerdictCheck from './VerdictCheck.jsx';
 import { formPropType, visibleQuestions } from './formDefinition';
-import { roundProgress } from './rounds';
+import { claimsVerified } from './rounds';
 
 /*
   The claim the student has taken in the current round: the claim, its cited
@@ -52,7 +52,10 @@ export const TakenClaim = ({
 
   return (
     <div className="container narrow claim-verification-exercise">
-      <p className="claim-verification-exercise__round">{roundProgress(round, totalRounds)}</p>
+      {/* The claim counts as verified as soon as its round is done. */}
+      <p className="claim-verification-exercise__round">
+        {claimsVerified(done ? round : round - 1, totalRounds)}
+      </p>
       <div className="claim-verification-exercise__intro claim-verification-exercise__taken-header">
         <h1>{I18n.t('claim_verification.your_selected_claim')}</h1>
         {/*

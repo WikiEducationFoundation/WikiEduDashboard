@@ -42,8 +42,8 @@ describe 'Claim verification exercise', type: :feature, js: true do
            number:, name: I18n.t("claim_verification.#{name_key}"))
   end
 
-  def round_progress(number)
-    I18n.t('claim_verification.round_progress', number:, total: 3)
+  def claims_verified(verified)
+    I18n.t('claim_verification.claims_verified', verified:, total: 3)
   end
 
   def verdict(value)
@@ -94,7 +94,7 @@ describe 'Claim verification exercise', type: :feature, js: true do
     expect(page).to have_css('h2', text: step_heading(1, 'step_select_claim'), wait: 20)
     expect(page).to have_css('h1', text: I18n.t('claim_verification.exercise_heading'))
     expect(page).to have_content(I18n.t('claim_verification.intro_p1'))
-    expect(page).to have_content(round_progress(1))
+    expect(page).to have_content(claims_verified(0))
     expect(page).to have_content(other_first_claim.sentence)
     expect(page).to have_no_content(second_claim.sentence)
     # Mark the window so we can prove the rest of the flow never triggers a reload.
@@ -154,10 +154,12 @@ describe 'Claim verification exercise', type: :feature, js: true do
                              text: feedback_for(first_claim, 'full_support'), wait: 10)
     expect(page).to have_field(verdict('full_support'), disabled: true)
     expect(page).to have_no_button(I18n.t('claim_verification.choose_different_claim'))
+    # The claim counts as verified as soon as its round is done.
+    expect(page).to have_content(claims_verified(1))
     click_button I18n.t('application.next')
 
     # Round 2 gets straight to its claims.
-    expect(page).to have_content(round_progress(2), wait: 10)
+    expect(page).to have_content(claims_verified(1), wait: 10)
     expect(page).to have_no_content(I18n.t('claim_verification.intro_p1'))
     take_claim(second_claim.sentence)
     choose I18n.t('claim_verification.form.source_access_options.accessed')
@@ -172,7 +174,7 @@ describe 'Claim verification exercise', type: :feature, js: true do
     expect(page).to have_content('Page 4 says exactly this.')
     click_button I18n.t('application.next')
 
-    expect(page).to have_content(round_progress(3), wait: 10)
+    expect(page).to have_content(claims_verified(2), wait: 10)
     take_claim(third_claim.sentence)
     choose I18n.t('claim_verification.form.source_access_options.accessed')
     check_verdict('unsupported')
@@ -181,7 +183,7 @@ describe 'Claim verification exercise', type: :feature, js: true do
 
     # The end: every round's claim and answers, then the comments box, asked
     # once here.
-    expect(page).to have_content(I18n.t('claim_verification.complete_message'), wait: 10)
+    expect(page).to have_content(claims_verified(3), wait: 10)
     [sentence, second_claim.sentence, third_claim.sentence].each do |text|
       expect(page).to have_content(text)
     end

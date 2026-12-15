@@ -186,7 +186,8 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
     choose I18n.t('claim_verification.form.source_access_options.accessed')
     check_verdict('unsupported')
     click_button I18n.t('application.next')
-    expect(page).to have_content(I18n.t('claim_verification.complete_message'), wait: 10)
+    all_verified = I18n.t('claim_verification.claims_verified', verified: 3, total: 3)
+    expect(page).to have_content(all_verified, wait: 10)
     shoot_element(exercise, '10_complete')
 
     fill_in I18n.t('claim_verification.form.other_comments_label'),

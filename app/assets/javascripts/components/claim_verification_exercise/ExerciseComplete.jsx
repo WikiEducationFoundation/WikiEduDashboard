@@ -5,7 +5,7 @@ import ClaimVerificationAPI from '@components/common/ArticleViewer/claim_verific
 import ResponseSummary from './ResponseSummary.jsx';
 import { TextQuestion } from './FormSteps.jsx';
 import { formPropType } from './formDefinition';
-import { roundProgress } from './rounds';
+import { claimsVerified, roundProgress } from './rounds';
 
 // The end-of-exercise comments box. It reuses the question's copy from when it
 // was asked with every claim (it is retired from the per-claim form).
@@ -43,7 +43,9 @@ export const ExerciseComplete = ({ rounds, form, comments, courseSlug, onComment
     <div className="container narrow claim-verification-exercise">
       <div className="claim-verification-exercise__intro">
         <h1>{I18n.t('claim_verification.exercise_heading')}</h1>
-        <p>{I18n.t('claim_verification.complete_message')}</p>
+        <p className="claim-verification-exercise__round">
+          {claimsVerified(rounds.length, rounds.length)}
+        </p>
       </div>
 
       {rounds.filter(round => round.response).map(round => (

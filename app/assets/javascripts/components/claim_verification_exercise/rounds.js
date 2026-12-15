@@ -4,9 +4,15 @@
   claims and, once done, the response that finished it.
 */
 
-// The line saying which round the student is on, e.g. "Claim 2 of 3".
+// One round's claim, labelled by its place in the exercise: "Claim 2 of 3".
 export const roundProgress = (number, total) => (
   I18n.t('claim_verification.round_progress', { number, total })
+);
+
+// How far the student has got: "1/3 claims verified" counts the rounds done,
+// so it reads 0/3 on the first claim and 3/3 at the end.
+export const claimsVerified = (verified, total) => (
+  I18n.t('claim_verification.claims_verified', { verified, total })
 );
 
 // The round the student is on now, or undefined once all are done.

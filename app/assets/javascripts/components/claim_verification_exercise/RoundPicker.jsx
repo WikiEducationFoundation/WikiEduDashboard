@@ -4,7 +4,7 @@ import PropTypes from 'prop-types';
 import ClaimVerificationAPI from '@components/common/ArticleViewer/claim_verification/ClaimVerificationAPI';
 import { isStudentViewActive } from '~/app/assets/javascripts/utils/student_view';
 import { stepHeading } from './steps';
-import { roundProgress } from './rounds';
+import { claimsVerified } from './rounds';
 
 // Why taking a claim failed. In an instructor's "View as student" the take is
 // blocked before it's sent; otherwise 403 means the user isn't enrolled in
@@ -59,9 +59,10 @@ export const RoundPicker = ({ round, totalRounds, courseSlug, onTaken, onReturnT
             <p>{I18n.t('claim_verification.intro_p3')}</p>
           </>
         )}
-        <p className="claim-verification-exercise__round">{roundProgress(round.number, totalRounds)}</p>
+        <p className="claim-verification-exercise__round">
+          {claimsVerified(round.number - 1, totalRounds)}
+        </p>
         <h2>{stepHeading('select_claim')}</h2>
-        <p>{I18n.t('claim_verification.round_instructions')}</p>
       </div>
       {error && <p className="cv-form__error" role="alert">{error}</p>}
       <ul className="claim-verification-exercise__choices">
