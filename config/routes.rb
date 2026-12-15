@@ -183,12 +183,15 @@ Rails.application.routes.draw do
   # reload.
   post 'courses/*id/verify_claim/take' => 'claim_verification_exercises#take',
        :as => :take_verify_claim, constraints: { id: /.*/ }, defaults: { format: :json }
-  # Check a verdict on the taken claim, returning the feedback; and say why
-  # the student disagrees with the feedback on a wrong one.
+  # Check a verdict on the taken claim, returning the feedback; say why the
+  # student disagrees with the feedback on a wrong one; and record what they
+  # found about the source of a claim they leave for another.
   post 'courses/*id/verify_claim/check' => 'claim_verification_responses#check',
        :as => :check_verify_claim, constraints: { id: /.*/ }, defaults: { format: :json }
   post 'courses/*id/verify_claim/disagree' => 'claim_verification_responses#disagree',
        :as => :disagree_verify_claim, constraints: { id: /.*/ }, defaults: { format: :json }
+  post 'courses/*id/verify_claim/skip' => 'claim_verification_responses#skip',
+       :as => :skip_verify_claim, constraints: { id: /.*/ }, defaults: { format: :json }
   # The end-of-exercise comments box.
   post 'courses/*id/verify_claim/comments' => 'claim_verification_exercises#comments',
        :as => :verify_claim_comments, constraints: { id: /.*/ }, defaults: { format: :json }

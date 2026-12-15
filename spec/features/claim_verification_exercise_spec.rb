@@ -111,8 +111,13 @@ describe 'Claim verification exercise', type: :feature, js: true do
     expect(page).to have_content(step_heading(2, 'form.step_find_source'))
     choose I18n.t('claim_verification.form.source_access_options.nonexistent')
     expect(page).to have_button(I18n.t('claim_verification.choose_different_claim'), count: 2)
+    fill_in I18n.t('claim_verification.form.source_access_notes_label'), with: 'The DOI is dead.'
     within('.cv-form__prompt') { click_button I18n.t('claim_verification.choose_different_claim') }
     expect(page).to have_content(step_heading(1, 'step_select_claim'), wait: 10)
+    # What they said about the source is kept for the claim they left.
+    left = VerificationClaimResponse.find_by(user: student, verification_claim: first_claim)
+    expect(left.answers).to eq('source_access' => 'nonexistent',
+                               'source_access_notes' => 'The DOI is dead.')
     click_button "← #{I18n.t('claim_verification.back_to_claim')}"
     expect(page).to have_content(I18n.t('claim_verification.your_selected_claim'), wait: 10)
     expect(page).to have_no_css('.cv-form__prompt')
@@ -337,6 +342,11 @@ describe 'Claim verification exercise', type: :feature, js: true do
     )
     disagreed.record_attempt('full_support')
     disagreed.save!
+    # A claim in round 1 the student left, unable to get its source.
+    VerificationClaimResponse.create!(
+      user: student, course:, verification_claim: other_first_claim, round: 'supported',
+      answers: { 'source_access' => 'inaccessible', 'source_access_notes' => 'Paywalled.' }
+    )
     VerificationClaimAssignment.create!(user: student, course:, verification_claim: third_claim,
                                         comments: 'Harder than it looks.')
     stub_token_request
@@ -344,6 +354,10 @@ describe 'Claim verification exercise', type: :feature, js: true do
 
     visit "/courses/#{course.slug}/verify_claim/responses"
     expect(page).to have_content(I18n.t('claim_verification.responses.heading'), wait: 20)
+    within('.cv-response-card', text: other_first_claim.sentence) do
+      expect(page).to have_content(I18n.t('claim_verification.responses.outcome_skipped'))
+      expect(page).to have_content('Paywalled.')
+    end
     cards = all('.cv-response-card', minimum: 2)
     within cards[0] do
       expect(page).to have_content(I18n.t('claim_verification.round_progress', number: 1, total: 3))

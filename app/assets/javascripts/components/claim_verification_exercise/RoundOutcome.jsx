@@ -5,8 +5,10 @@ import { answerLabel, formPropType } from './formDefinition';
 import { roundProgress } from './rounds';
 
 // How a response's round stands: done on a correct verdict, done because the
-// student disagreed with the feedback on a wrong one, or still going.
+// student disagreed with the feedback on a wrong one, left for another claim,
+// or still going.
 const outcomeLabel = (response) => {
+  if (response.skipped) { return I18n.t('claim_verification.responses.outcome_skipped'); }
   if (!response.completed_at) { return I18n.t('claim_verification.responses.pending_heading'); }
   if (response.correct) { return I18n.t('claim_verification.responses.outcome_correct'); }
   return I18n.t('claim_verification.responses.outcome_disagreed');
@@ -54,6 +56,7 @@ RoundOutcome.propTypes = {
     round_number: PropTypes.number,
     correct: PropTypes.bool,
     completed_at: PropTypes.string,
+    skipped: PropTypes.bool,
     attempts: PropTypes.arrayOf(PropTypes.shape({ verdict: PropTypes.string })),
   }).isRequired,
   roundCount: PropTypes.number.isRequired,

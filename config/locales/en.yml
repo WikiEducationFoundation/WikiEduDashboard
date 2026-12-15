@@ -2118,11 +2118,12 @@ en:
       taken_at: "Claim taken %{date}"
       none_yet: "No students have selected a claim yet."
       # How a round ended up, beside the student's answers on its claim: the
-      # verdict was correct, or they disagreed with the feedback on a wrong
-      # one (still working on it reuses pending_heading); then every verdict
-      # they checked, in order.
+      # verdict was correct, they disagreed with the feedback on a wrong one,
+      # or they left the claim for another (still working on it reuses
+      # pending_heading); then every verdict they checked, in order.
       outcome_correct: Correct
       outcome_disagreed: Disagreed
+      outcome_skipped: Skipped
       attempts: Attempts
     # Internal staff harvest page.
     admin:

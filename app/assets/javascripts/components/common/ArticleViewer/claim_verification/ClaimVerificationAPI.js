@@ -50,6 +50,19 @@ export class ClaimVerificationAPI {
     return this.__post('disagree', { disagreement }, 'Disagree request failed');
   }
 
+  // Leave the claim taken in the current round for another, keeping what the
+  // student found about its source (the find-the-source answers). The
+  // server answers with no content, so this resolves to nothing.
+  skip(answers) {
+    return request(`${this.basePath()}/skip`, { method: 'POST', body: JSON.stringify(answers) })
+      .then((response) => {
+        if (response.ok) { return; }
+        const error = new Error(`Skip claim request failed [${response.status}]`);
+        error.status = response.status;
+        throw error;
+      });
+  }
+
   // The end-of-exercise comments box.
   saveComments(comments) {
     return this.__post('comments', { comments }, 'Save comments request failed');

@@ -201,6 +201,51 @@ describe 'Claim verification responses', type: :request do
       expect(stored(other_claim)).to be_done
     end
 
+    describe 'leaving a claim for another' do
+      def skip(**answers)
+        post "/courses/#{course.slug}/verify_claim/skip", params: answers
+      end
+
+      before { take(claim) }
+
+      it 'keeps what the student said about a source they could not get' do
+        skip(source_access: 'nonexistent', source_access_notes: 'The DOI goes nowhere.')
+        expect(response.status).to eq(204)
+        expect(stored.answers).to eq('source_access' => 'nonexistent',
+                                     'source_access_notes' => 'The DOI goes nowhere.')
+        expect(stored.round).to eq('supported')
+        expect(stored).not_to be_done
+      end
+
+      it 'records only the find-the-source answers' do
+        skip(source_access: 'inaccessible', verdict: 'full_support', disagreement: 'No.')
+        expect(stored.answers).to eq('source_access' => 'inaccessible')
+        expect(stored.attempts).to be_empty
+      end
+
+      it 'keeps the verdicts already checked on the claim' do
+        check('unsupported')
+        skip(source_access: 'inaccessible')
+        expect(stored.attempts.pluck('verdict')).to eq(['unsupported'])
+        expect(stored.answers).to eq('source_access' => 'inaccessible')
+      end
+
+      # The client saves only when the source couldn't be had; a source in
+      # hand needs a verdict, so this is a hand-crafted request.
+      it 'refuses a source the student says they got, with no verdict' do
+        skip(source_access: 'accessed')
+        expect(response.status).to eq(422)
+        expect(stored).to be_nil
+      end
+
+      it 'refuses once the claim\'s round is done' do
+        check('full_support')
+        skip(source_access: 'inaccessible')
+        expect(response.status).to eq(422)
+        expect(stored.answers['source_access']).to eq('accessed')
+      end
+    end
+
     it 'is forbidden for a signed-in user not enrolled in the course' do
       login_as create(:user, username: 'Interloper')
       check('full_support')
@@ -300,6 +345,29 @@ describe 'Claim verification responses', type: :request do
         expect(response.parsed_body['comments']).to contain_exactly(
           include('username' => 'Otterfan', 'comments' => 'Harder than it looks.')
         )
+      end
+    end
+
+    context 'with a claim the student left for another' do
+      let(:left_claim) { VerificationClaim.create!(wiki:, sentence: 'Otters purr.') }
+
+      before do
+        verification_rounds([claim, left_claim])
+        VerificationClaimResponse.create!(
+          user: student, course:, verification_claim: left_claim, round: 'supported',
+          answers: { 'source_access' => 'nonexistent', 'source_access_notes' => 'No DOI.' }
+        )
+        VerificationClaimResponse.find_by(user: student, verification_claim: claim)
+                                 .update!(round: 'supported')
+        login_as instructor
+        get "/courses/#{course.slug}/verify_claim/responses.json"
+      end
+
+      it 'marks it skipped, unlike the claim they are working on now' do
+        skipped = response.parsed_body['responses'].to_h do |listed|
+          [listed['claim']['sentence'], listed['skipped']]
+        end
+        expect(skipped).to eq('Otters purr.' => true, claim.sentence => false)
       end
     end
 

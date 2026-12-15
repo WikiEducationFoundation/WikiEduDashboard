@@ -50,6 +50,20 @@ export const TakenClaim = ({
   };
   const api = new ClaimVerificationAPI({ courseSlug });
 
+  // A student who couldn't get the source is pointed to another claim and
+  // asked what happened. Answers otherwise reach the server only with a
+  // verdict check, so leaving saves them first. Leaving goes ahead even if
+  // the save fails: the student isn't held on a claim they can't verify.
+  const chooseDifferent = () => {
+    const couldNotGetSource = answers.source_access && answers.source_access !== 'accessed';
+    if (done || !couldNotGetSource) { return onChooseDifferent(); }
+    setBusy(true);
+    return api.skip(answers).catch(() => {}).finally(() => {
+      setBusy(false);
+      onChooseDifferent();
+    });
+  };
+
   return (
     <div className="container narrow claim-verification-exercise">
       {/* The claim counts as verified as soon as its round is done. */}
@@ -64,7 +78,7 @@ export const TakenClaim = ({
           it, and down at the foot of the form it was easy to miss entirely.
         */}
         {!done && (
-          <button type="button" className="button" onClick={onChooseDifferent}>
+          <button type="button" className="button" onClick={chooseDifferent} disabled={busy}>
             {I18n.t('claim_verification.choose_different_claim')}
           </button>
         )}
@@ -78,7 +92,7 @@ export const TakenClaim = ({
             steps={otherSteps}
             answers={answers}
             onAnswer={answer}
-            handlers={{ onChooseDifferent }}
+            handlers={{ onChooseDifferent: chooseDifferent }}
           />
         </fieldset>
         {verifyStep && visibleQuestions(verifyStep, answers).length > 0 && (
@@ -91,7 +105,7 @@ export const TakenClaim = ({
             onCheck={() => send(api.check(answers))}
             onDisagree={text => send(api.disagree(text))}
             onNext={onNext}
-            onChooseDifferent={onChooseDifferent}
+            onChooseDifferent={chooseDifferent}
           />
         )}
         {failed && (

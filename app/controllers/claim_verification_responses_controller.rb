@@ -5,14 +5,15 @@ require_dependency "#{Rails.root}/lib/claim_verification/exercise_form"
 # Student responses for the claim-verification exercise, which is done
 # entirely in the dashboard. A student checks a verdict on the claim they have
 # taken in the current round (`check`), and may say why they disagree with the
-# feedback on a wrong one (`disagree`); `index` serves the responses back —
+# feedback on a wrong one (`disagree`), and leaves a claim with what they found
+# about its source (`skip`); `index` serves the responses back —
 # everyone's for the course's instructional staff, their own for an enrolled
 # student.
 class ClaimVerificationResponsesController < ApplicationController
   respond_to :json
   before_action :require_signed_in
   before_action :set_course
-  before_action :require_claim_in_current_round, only: %i[check disagree]
+  before_action :require_claim_in_current_round, only: %i[check disagree skip]
 
   # Records the student's answers and checks their verdict; the response
   # carries whether it was correct and the feedback for it.
@@ -30,6 +31,15 @@ class ClaimVerificationResponsesController < ApplicationController
                                                 disagreement: params[:disagreement])
     return render_errors(result.errors) if result.errors.any?
     render_result(result)
+  end
+
+  # Records the student's answers about finding the source as they leave the
+  # claim for another; see RecordSkippedVerificationClaim.
+  def skip
+    result = RecordSkippedVerificationClaim.new(assignment: @assignment, round: @round,
+                                                answers: skip_params)
+    return render_errors(result.errors) if result.errors.any?
+    head :no_content
   end
 
   # Submitted responses plus taken-but-unsubmitted claims, scoped to the
@@ -57,7 +67,14 @@ class ClaimVerificationResponsesController < ApplicationController
     params.permit(*(ClaimVerification::ExerciseForm.new.answer_keys - ['disagreement']))
   end
 
-  # Checking and disagreeing are about the claim taken in the current round,
+  # What leaving a claim records: the answers of the find-the-source step.
+  def skip_params
+    form = ClaimVerification::ExerciseForm.new
+    find_source = form.steps.find { |step| step.id == 'find_source' }
+    params.permit(*(find_source.questions.map(&:id) & form.answer_keys))
+  end
+
+  # Checking, disagreeing and skipping are about the claim taken in the current round,
   # and only for a student enrolled in the course. The exercise offers neither
   # otherwise, so a refusal here means a hand-crafted request.
   def require_claim_in_current_round

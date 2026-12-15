@@ -85,6 +85,23 @@ describe('ClaimVerificationAPI', () => {
     await expect(api.check({})).rejects.toMatchObject({ status: 422 });
   });
 
+  describe('.skip()', () => {
+    it('POSTs the answers to verify_claim/skip', async () => {
+      global.fetch = jest.fn(() => Promise.resolve({ ok: true, status: 204, json: () => Promise.resolve({}) }));
+      const answers = { source_access: 'nonexistent', source_access_notes: 'No DOI.' };
+      await expect(api.skip(answers)).resolves.toBeUndefined();
+      const [url, options] = global.fetch.mock.calls[0];
+      expect(url).toContain('/courses/School/Claims_2024/verify_claim/skip');
+      expect(options.method).toEqual('POST');
+      expect(JSON.parse(options.body)).toEqual(answers);
+    });
+
+    it('rejects a refused skip with its status', async () => {
+      global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 422, json: () => Promise.resolve({}) }));
+      await expect(api.skip({})).rejects.toMatchObject({ status: 422 });
+    });
+  });
+
   describe('.fetchResponses()', () => {
     it('GETs the responses endpoint and resolves its JSON', async () => {
       const payload = { responses: [], pending: [] };

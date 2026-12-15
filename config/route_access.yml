@@ -156,6 +156,7 @@ claim_verification_exercises#take: signed_in
 
 claim_verification_responses#check: participant
 claim_verification_responses#disagree: participant
+claim_verification_responses#skip: participant
 claim_verification_responses#index: admin
 
 confidential_course_details#show: admin

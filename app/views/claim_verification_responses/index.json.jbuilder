@@ -14,6 +14,10 @@ json.form { json.partial! 'form', form: @form }
 # How many rounds the exercise has, for "claim 2 of 3"-style labels.
 json.round_count rounds.rounds.length
 
+# The claim each student has taken now, to tell a claim they left for another
+# (skipped) from the one they are working on.
+current_claims = @assignments.pluck(:user_id, :verification_claim_id).to_h
+
 # Each response carries its claim in full, as the student saw it, so the
 # answers can be read against the citation and the source.
 json.responses @responses do |response|
@@ -23,6 +27,10 @@ json.responses @responses do |response|
     json.partial! 'claim_verification_exercises/claim', claim: response.verification_claim
   end
   json.partial!('response', response:, rounds:)
+  # Left unfinished for another claim: one of the student's claims in the
+  # rounds that isn't done and isn't the one they have taken now.
+  json.skipped !response.legacy? && !response.done? &&
+               current_claims[response.user_id] != response.verification_claim_id
 end
 
 # A claim taken but not yet answered carries the same claim details, so the
