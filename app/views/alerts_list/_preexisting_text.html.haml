@@ -1,0 +1,19 @@
+- if evidence[:source]
+  %strong= t("alerts.preexisting_text.#{evidence[:source]}")
+%div
+  = t('alerts.preexisting_text.coverage')
+  - options = { precision: 1, strip_insignificant_zeros: true }
+  - coverage = evidence[:windows].pluck(:coverage)
+  = coverage.map { |v| v ? number_to_percentage(v * 100, **options) : '—' }.join(', ')
+- if evidence[:references].any?
+  %div= t('alerts.preexisting_text.references')
+  - evidence[:references].each do |ref|
+    %div
+      = t("alerts.preexisting_text.#{ref[:kind]}")
+      = link_to ref[:title], "#{@alert.wiki.base_url}/w/index.php?oldid=#{ref[:rev_id]}"
+- if evidence.key?(:before_course)
+  %div
+    = t('alerts.preexisting_text.course_start')
+    = evidence[:before_course] ? '✓' : '✗'
+    - evidence[:course_start_revisions].each do |title, rev_id|
+      = link_to title, "#{@alert.wiki.base_url}/w/index.php?oldid=#{rev_id}"
