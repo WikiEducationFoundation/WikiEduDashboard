@@ -212,6 +212,70 @@ describe 'Claim verification exercise', type: :feature, js: true do
     expect(page.evaluate_script('window.cvSameDocument')).to be(true)
   end
 
+  it 'refreshes a stale tab without applying its verdict to a different claim' do
+    visit "/courses/#{course.slug}/verify_claim"
+    take_claim(sentence)
+    choose I18n.t('claim_verification.form.source_access_options.accessed')
+    other = open_new_window
+    within_window other do
+      visit "/courses/#{course.slug}/verify_claim"
+      click_button I18n.t('claim_verification.choose_different_claim')
+      take_claim(other_first_claim.sentence)
+    end
+    other.close
+
+    expect(page).to have_content(sentence)
+    check_verdict('full_support')
+    expect(page).to have_css('.claim-verification-exercise__claim-text',
+                             text: other_first_claim.sentence)
+    expect(VerificationClaimResponse.where(user: student, course:)).to be_empty
+  end
+
+  it 'waits for a verdict after the student gains access to a skipped source' do
+    visit "/courses/#{course.slug}/verify_claim"
+    take_claim(sentence)
+    choose I18n.t('claim_verification.form.source_access_options.inaccessible')
+    within('.cv-form__prompt') { click_button I18n.t('claim_verification.choose_different_claim') }
+    take_claim(sentence)
+    choose I18n.t('claim_verification.form.source_access_options.accessed')
+    expect(page).to have_field(verdict('full_support'))
+    expect(page).to have_no_field(I18n.t('claim_verification.form.disagreement_label'))
+    check_verdict('unsupported')
+    expect(page).to have_field(I18n.t('claim_verification.form.disagreement_label'))
+  end
+
+  context 'with a Fall response to one of the new claims' do
+    def resume_fall_response(value)
+      VerificationClaimAssignment.create!(user: student, course:, verification_claim: first_claim)
+      VerificationClaimResponse.create!(
+        user: student, course:, verification_claim: first_claim,
+        answers: { 'source_appropriate' => 'appropriate', 'meets_rs_policy' => 'generally_reliable',
+                   'source_access' => 'accessed', 'verdict' => value, 'claim_location' => 'p. 4' }
+      )
+      visit "/courses/#{course.slug}/verify_claim"
+      expect(page).to have_checked_field(verdict(value))
+    end
+
+    it 'lets the student check the same correct verdict' do
+      resume_fall_response('full_support')
+      click_button I18n.t('claim_verification.form.submit')
+      expect(page).to have_css('.cv-feedback--correct')
+      click_button I18n.t('application.next')
+      expect(page).to have_content(second_claim.sentence)
+    end
+
+    it 'offers disagreement only after a new check and advances when the student disagrees' do
+      resume_fall_response('unsupported')
+      label = I18n.t('claim_verification.form.disagreement_label')
+      expect(page).to have_no_field(label)
+      click_button I18n.t('claim_verification.form.submit')
+      fill_in label, with: 'Page 4 only mentions clams.'
+      within('.cv-feedback__disagree') { click_button I18n.t('claim_verification.form.submit') }
+      click_button I18n.t('application.next')
+      expect(page).to have_content(second_claim.sentence)
+    end
+  end
+
   it 'shows a student their own submitted response in a popover on the students tab' do
     TrainingModule.load_all
     exercise_module = TrainingModule.find_by(slug: 'fact-verification-exercise')

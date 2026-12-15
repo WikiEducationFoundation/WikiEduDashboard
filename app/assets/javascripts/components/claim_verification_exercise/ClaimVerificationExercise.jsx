@@ -78,8 +78,8 @@ const ClaimVerificationExercise = ({ course }) => {
     if (exerciseComplete) { dispatch(fetchTimeline(course.slug)); }
   };
 
-  // On to the next round, or the end of the exercise, from the server.
-  const next = () => {
+  // Move on to the next round or catch up with a claim taken in another tab.
+  const reload = () => {
     window.scrollTo(0, 0);
     setState(null);
     load();
@@ -109,7 +109,7 @@ const ClaimVerificationExercise = ({ course }) => {
         totalRounds={state.rounds.length}
         onChooseDifferent={() => setChoosing(true)}
         onChecked={afterChecked}
-        onNext={next}
+        onReload={reload}
       />
     );
   }

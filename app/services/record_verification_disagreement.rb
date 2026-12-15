@@ -16,7 +16,8 @@ class RecordVerificationDisagreement
     @disagreement = disagreement.to_s.strip
     @errors = []
     @exercise_complete = false
-    perform
+    # As with a correct verdict, the round and training credit commit together.
+    VerificationClaimResponse.transaction { perform }
   end
 
   private
@@ -36,7 +37,7 @@ class RecordVerificationDisagreement
   end
 
   def refusal
-    return 'There is no verdict to disagree with.' if @response.nil?
+    return 'There is no verdict to disagree with.' if @response.nil? || @response.legacy?
     return 'This claim is already done.' if @response.done?
     return 'Only a wrong verdict can be disagreed with.' unless wrong_verdict?
     'Say why you disagree.' if @disagreement.blank?
@@ -44,7 +45,7 @@ class RecordVerificationDisagreement
 
   def wrong_verdict?
     verdict = @response.answer('verdict')
-    verdict.present? && verdict != ClaimVerification::Rounds::UNDETERMINED &&
-      !@response.correct?
+    verdict.present? && @response.attempts.last&.fetch('verdict') == verdict &&
+      verdict != ClaimVerification::Rounds::UNDETERMINED && !@response.correct?
   end
 end

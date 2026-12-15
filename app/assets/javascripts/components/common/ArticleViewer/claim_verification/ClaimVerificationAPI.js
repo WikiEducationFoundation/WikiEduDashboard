@@ -40,21 +40,24 @@ export class ClaimVerificationAPI {
   // Check a verdict on the claim taken in the current round, along with the
   // find-the-source answers. Resolves to { response, exercise_complete }, the
   // response carrying whether the verdict was correct and its feedback.
-  check(answers) {
-    return this.__post('check', answers, 'Check verdict request failed');
+  check(claimId, answers) {
+    const body = { ...answers, verification_claim_id: claimId };
+    return this.__post('check', body, 'Check verdict request failed');
   }
 
   // Say why the student disagrees with the feedback on a wrong verdict, which
   // finishes the round. Resolves like check().
-  disagree(disagreement) {
-    return this.__post('disagree', { disagreement }, 'Disagree request failed');
+  disagree(claimId, disagreement) {
+    const body = { verification_claim_id: claimId, disagreement };
+    return this.__post('disagree', body, 'Disagree request failed');
   }
 
   // Leave the claim taken in the current round for another, keeping what the
   // student found about its source (the find-the-source answers). The
   // server answers with no content, so this resolves to nothing.
-  skip(answers) {
-    return request(`${this.basePath()}/skip`, { method: 'POST', body: JSON.stringify(answers) })
+  skip(claimId, answers) {
+    const body = JSON.stringify({ ...answers, verification_claim_id: claimId });
+    return request(`${this.basePath()}/skip`, { method: 'POST', body })
       .then((response) => {
         if (response.ok) { return; }
         const error = new Error(`Skip claim request failed [${response.status}]`);

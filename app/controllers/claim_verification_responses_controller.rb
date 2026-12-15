@@ -74,13 +74,13 @@ class ClaimVerificationResponsesController < ApplicationController
     params.permit(*(find_source.questions.map(&:id) & form.answer_keys))
   end
 
-  # Checking, disagreeing and skipping are about the claim taken in the current round,
-  # and only for a student enrolled in the course. The exercise offers neither
-  # otherwise, so a refusal here means a hand-crafted request.
+  # The assignment can change in another tab. Only accept answers for the
+  # claim the student actually saw, and let a stale tab refresh on conflict.
   def require_claim_in_current_round
     return head(:forbidden) unless enrolled_in_course?
     summary = SummarizeVerificationRounds.new(user: current_user, course: @course)
     return head(:unprocessable_entity) if summary.current_claim.nil?
+    return head(:conflict) if params[:verification_claim_id].to_s != summary.current_claim.id.to_s
     @assignment = summary.assignment
     @round = summary.current_round.round
   end

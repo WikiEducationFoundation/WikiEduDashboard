@@ -38,7 +38,9 @@ export const VerdictCheck = ({
   const feedbackTextId = useId();
 
   const done = Boolean(response?.completed_at);
-  const checked = response && response.answers.verdict === answers.verdict ? response : null;
+  // A skipped claim can have no verdict, and a Fall answer has no checks.
+  const checked = answers.verdict && response?.attempts?.length
+    && response.answers.verdict === answers.verdict ? response : null;
   const wrong = checked && !checked.correct && !isUndetermined(checked);
 
   // A new check or a recorded disagreement changes the response; feedback that

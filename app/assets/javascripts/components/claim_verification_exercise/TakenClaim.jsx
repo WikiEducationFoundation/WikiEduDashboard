@@ -23,8 +23,9 @@ import { claimsVerified } from './rounds';
 */
 export const TakenClaim = ({
   assignment, form, response, courseSlug, round, totalRounds,
-  onChooseDifferent, onChecked, onNext
+  onChooseDifferent, onChecked, onReload
 }) => {
+  const claimId = assignment.claim.id;
   const [answers, setAnswers] = useState(response?.answers || {});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -43,7 +44,9 @@ export const TakenClaim = ({
     request.then((result) => {
       setBusy(false);
       onChecked(result);
-    }).catch(() => {
+    }).catch((error) => {
+      // Another tab took a different claim. Never retry against that claim.
+      if (error.status === 409) { return onReload(); }
       setBusy(false);
       setFailed(true);
     });
@@ -58,10 +61,9 @@ export const TakenClaim = ({
     const couldNotGetSource = answers.source_access && answers.source_access !== 'accessed';
     if (done || !couldNotGetSource) { return onChooseDifferent(); }
     setBusy(true);
-    return api.skip(answers).catch(() => {}).finally(() => {
-      setBusy(false);
-      onChooseDifferent();
-    });
+    return api.skip(claimId, answers)
+      .then(onChooseDifferent, error => (error.status === 409 ? onReload() : onChooseDifferent()))
+      .finally(() => setBusy(false));
   };
 
   return (
@@ -87,7 +89,7 @@ export const TakenClaim = ({
       <ClaimAndSource claim={assignment.claim} />
 
       <div className="cv-form">
-        <fieldset className="cv-form__locked" disabled={done}>
+        <fieldset className="cv-form__locked" disabled={done || busy}>
           <FormSteps
             steps={otherSteps}
             answers={answers}
@@ -102,9 +104,9 @@ export const TakenClaim = ({
             onAnswer={answer}
             response={response}
             busy={busy}
-            onCheck={() => send(api.check(answers))}
-            onDisagree={text => send(api.disagree(text))}
-            onNext={onNext}
+            onCheck={() => send(api.check(claimId, answers))}
+            onDisagree={text => send(api.disagree(claimId, text))}
+            onNext={onReload}
             onChooseDifferent={chooseDifferent}
           />
         )}
@@ -133,8 +135,8 @@ TakenClaim.propTypes = {
   onChooseDifferent: PropTypes.func.isRequired,
   // Called with { response, exercise_complete } after each check or disagreement.
   onChecked: PropTypes.func.isRequired,
-  // Moves on once the round is done.
-  onNext: PropTypes.func.isRequired,
+  // Refresh after finishing a round or when another tab changed claims.
+  onReload: PropTypes.func.isRequired,
 };
 
 export default TakenClaim;

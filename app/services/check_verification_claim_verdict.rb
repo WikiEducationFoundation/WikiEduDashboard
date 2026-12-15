@@ -25,7 +25,8 @@ class CheckVerificationClaimVerdict
     @round = round
     @answers = answers
     @exercise_complete = false
-    perform
+    # A failed training credit must leave the last round open for retry.
+    VerificationClaimResponse.transaction { perform }
   end
 
   private

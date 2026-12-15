@@ -29,11 +29,11 @@ class CompleteVerificationExercise
   # The exercise's module is identified by its launch path, not a hardcoded id.
   def complete_exercise_module
     exercise_modules.each do |training_module|
-      tmu = TrainingModulesUsers.create_or_find_by(user: @assignment.user,
-                                                   training_module_id: training_module.id)
+      tmu = TrainingModulesUsers.create_or_find_by!(user: @assignment.user,
+                                                    training_module_id: training_module.id)
       tmu.completed_at ||= Time.zone.now
       tmu.mark_completion(true, @assignment.course_id)
-      tmu.save
+      tmu.save!
     end
   end
 

@@ -60,8 +60,10 @@ describe('ClaimVerificationAPI', () => {
 
   // Each POST sends its payload as JSON to its own path and resolves the JSON.
   const posts = [
-    ['.check()', () => api.check({ verdict: 'full_support' }), 'check', { verdict: 'full_support' }],
-    ['.disagree()', () => api.disagree('Page 4 says so.'), 'disagree', { disagreement: 'Page 4 says so.' }],
+    ['.check()', () => api.check(42, { verdict: 'full_support' }), 'check',
+      { verification_claim_id: 42, verdict: 'full_support' }],
+    ['.disagree()', () => api.disagree(42, 'Page 4 says so.'), 'disagree',
+      { verification_claim_id: 42, disagreement: 'Page 4 says so.' }],
     ['.saveComments()', () => api.saveComments('Fun.'), 'comments', { comments: 'Fun.' }],
   ];
 
@@ -82,23 +84,23 @@ describe('ClaimVerificationAPI', () => {
 
   it('rejects a refused check with its status', async () => {
     global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 422, json: () => Promise.resolve({}) }));
-    await expect(api.check({})).rejects.toMatchObject({ status: 422 });
+    await expect(api.check(42, {})).rejects.toMatchObject({ status: 422 });
   });
 
   describe('.skip()', () => {
     it('POSTs the answers to verify_claim/skip', async () => {
       global.fetch = jest.fn(() => Promise.resolve({ ok: true, status: 204, json: () => Promise.resolve({}) }));
       const answers = { source_access: 'nonexistent', source_access_notes: 'No DOI.' };
-      await expect(api.skip(answers)).resolves.toBeUndefined();
+      await expect(api.skip(42, answers)).resolves.toBeUndefined();
       const [url, options] = global.fetch.mock.calls[0];
       expect(url).toContain('/courses/School/Claims_2024/verify_claim/skip');
       expect(options.method).toEqual('POST');
-      expect(JSON.parse(options.body)).toEqual(answers);
+      expect(JSON.parse(options.body)).toEqual({ ...answers, verification_claim_id: 42 });
     });
 
     it('rejects a refused skip with its status', async () => {
       global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 422, json: () => Promise.resolve({}) }));
-      await expect(api.skip({})).rejects.toMatchObject({ status: 422 });
+      await expect(api.skip(42, {})).rejects.toMatchObject({ status: 422 });
     });
   });
 

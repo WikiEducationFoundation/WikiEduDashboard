@@ -43,13 +43,15 @@ describe 'Claim verification responses', type: :request do
                                settings: { 'exercise_path' => 'verify_claim' })
     end
 
-    def check(verdict, **answers)
+    def check(verdict, claim_id: claim.id, **answers)
       post "/courses/#{course.slug}/verify_claim/check",
-           params: { source_access: 'accessed', verdict: }.merge(answers)
+           params: { verification_claim_id: claim_id, source_access: 'accessed',
+                     verdict:, **answers }
     end
 
-    def disagree(text)
-      post "/courses/#{course.slug}/verify_claim/disagree", params: { disagreement: text }
+    def disagree(text, claim_id: claim.id)
+      post "/courses/#{course.slug}/verify_claim/disagree",
+           params: { verification_claim_id: claim_id, disagreement: text }
     end
 
     def take(claim)
@@ -129,7 +131,7 @@ describe 'Claim verification responses', type: :request do
 
       it 'refuses a check with no verdict' do
         post "/courses/#{course.slug}/verify_claim/check",
-             params: { source_access: 'inaccessible', source_access_notes: 'Paywalled.' }
+             params: { verification_claim_id: claim.id, source_access: 'inaccessible' }
         expect(response.status).to eq(422)
         expect(stored).to be_nil
       end
@@ -169,6 +171,21 @@ describe 'Claim verification responses', type: :request do
         expect(response.status).to eq(422)
       end
 
+      it 'requires a fresh check before a student can disagree with a Fall answer' do
+        VerificationClaimResponse.create!(user: student, course:, verification_claim: claim,
+                                          answers: accessed_answers.stringify_keys)
+        disagree('Page 4.')
+        expect(response).to have_http_status(422)
+        expect(stored).not_to be_done
+        expect(stored).to be_legacy
+      end
+
+      it 'rejects a check that does not identify the displayed claim' do
+        post "/courses/#{course.slug}/verify_claim/check", params: accessed_answers
+        expect(response).to have_http_status(:conflict)
+        expect(stored).to be_nil
+      end
+
       it 'does not complete the exercise before the last round' do
         check('full_support')
         expect(module_completed?).to be(false)
@@ -179,10 +196,10 @@ describe 'Claim verification responses', type: :request do
       take(claim)
       check('full_support')
       take(partial_claim)
-      check('unsupported')
-      disagree('It is all in there.')
+      check('unsupported', claim_id: partial_claim.id)
+      disagree('It is all in there.', claim_id: partial_claim.id)
       take(unsupported_claim)
-      check('unsupported')
+      check('unsupported', claim_id: unsupported_claim.id)
       expect(response.parsed_body['exercise_complete']).to be(true)
       expect(VerificationClaimAssignment.find_by(user: student, course:)).to be_complete
       tmu = TrainingModulesUsers.find_by(user: student, training_module_id: exercise_module.id)
@@ -196,14 +213,72 @@ describe 'Claim verification responses', type: :request do
       take(claim)
       check('undetermined')
       take(other_claim)
-      check('full_support')
+      check('full_support', claim_id: other_claim.id)
       expect(stored(claim).attempts.pluck('verdict')).to eq(['undetermined'])
       expect(stored(other_claim)).to be_done
     end
 
+    context 'when another tab has switched claims' do
+      let(:other_claim) { VerificationClaim.create!(wiki:, sentence: 'Otters purr.') }
+
+      before do
+        verification_rounds([claim, other_claim])
+        take(claim)
+        take(other_claim)
+        check('unsupported', claim_id: other_claim.id)
+      end
+
+      it 'does not finish the new claim with a disagreement about the old one' do
+        disagree('Page 4.')
+        expect(response).to have_http_status(:conflict)
+        expect(stored(other_claim)).not_to be_done
+      end
+
+      it 'does not overwrite the new claim when skipping the old one' do
+        post "/courses/#{course.slug}/verify_claim/skip",
+             params: { verification_claim_id: claim.id, source_access: 'inaccessible' }
+        expect(response).to have_http_status(:conflict)
+        expect(stored(other_claim).answer('verdict')).to eq('unsupported')
+      end
+    end
+
+    context 'when recording training credit fails' do
+      before do
+        verification_rounds([claim])
+        take(claim)
+        allow(TrainingModulesUsers).to receive(:create_or_find_by!)
+          .and_raise(ActiveRecord::StatementInvalid)
+      end
+
+      def retry_completion
+        expect(response).to have_http_status(:internal_server_error)
+        expect(VerificationClaimAssignment.find_by(user: student, course:)).not_to be_complete
+        allow(TrainingModulesUsers).to receive(:create_or_find_by!).and_call_original
+        yield
+        expect(response.parsed_body['exercise_complete']).to be(true)
+        expect(module_completed?).to be(true)
+      end
+
+      it 'rolls back the correct verdict so it can be checked again' do
+        check('full_support')
+        expect(stored).to be_nil
+        retry_completion { check('full_support') }
+        expect(stored.attempts.length).to eq(1)
+      end
+
+      it 'rolls back the disagreement and preserves the earlier check for retry' do
+        check('unsupported')
+        disagree('Page 4.')
+        expect(stored).not_to be_done
+        expect(stored.answer('disagreement')).to be_nil
+        retry_completion { disagree('Page 4.') }
+      end
+    end
+
     describe 'leaving a claim for another' do
       def skip(**answers)
-        post "/courses/#{course.slug}/verify_claim/skip", params: answers
+        post "/courses/#{course.slug}/verify_claim/skip",
+             params: { verification_claim_id: claim.id, **answers }
       end
 
       before { take(claim) }
