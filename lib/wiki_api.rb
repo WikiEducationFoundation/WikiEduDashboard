@@ -155,10 +155,15 @@ class WikiApi
       sleep retry_delay_for(e)
     end
     retry unless tries.zero?
-    extra = rate_limit_sentry_extra(e).merge(action:, query: args, api_url: @api_url)
-    log_error(e, update_service: @update_service, sentry_extra: extra,
+    log_error(e, update_service: @update_service, sentry_extra: sentry_extra(e, action, args),
               sentry_tags: rate_limit_sentry_tags(e))
     return nil
+  end
+
+  # Exact-phrase searches can contain excerpts from a flagged revision.
+  def sentry_extra(error, action, args)
+    query = args.map { |arg| arg.is_a?(Hash) ? arg.except(:srsearch, 'srsearch') : arg }
+    { action:, query:, api_url: @api_url, retry_after: retry_after_seconds(error) }.compact
   end
 
   def rate_limit_sentry_tags(error)
@@ -189,11 +194,6 @@ class WikiApi
     Integer(raw) if raw.present?
   rescue ArgumentError, TypeError
     nil
-  end
-
-  def rate_limit_sentry_extra(error)
-    raw = retry_after_seconds(error)
-    raw ? { retry_after: raw } : {}
   end
 
   def api_client

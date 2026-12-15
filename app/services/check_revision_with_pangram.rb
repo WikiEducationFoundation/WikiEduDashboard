@@ -147,13 +147,14 @@ class CheckRevisionWithPangram
     attrs = { revision_id: @mw_rev_id, user_id: @user_id, course_id: @course_id,
               article_id: @article.id }
     details = @parser.pangram_details
-    prior_id = PangramAlert.earlier_page_alert_id(@course_id, @article.id, @mw_rev_id)
-    evidence = classify_text(prior_id)
+    prior = PangramAlert.earlier_page_alert(@course_id, @article.id, @mw_rev_id)
+    evidence = classify_text(prior)
     details[:preexisting_text] = evidence if evidence
-    if PreexistingAiTextAlert.applicable?(evidence, prior_id)
-      details[:prior_alert_for_page] = prior_id if prior_id
+    if PreexistingAiTextAlert.applicable?(evidence, prior)
+      details[:prior_alert_for_page] = prior.id if prior
       PreexistingAiTextAlert.create!(**attrs, details: details.merge(article_title: @article_title))
     else
+      details[:prior_alert_for_preexisting_text] = prior.id if prior.is_a?(PreexistingAiTextAlert)
       AiEditAlert.generate_alert_from_pangram(**attrs, article_title: @article_title,
                                               pangram_details: details)
     end
@@ -163,8 +164,8 @@ class CheckRevisionWithPangram
     Alert.pangram_alerts.exists?(revision_id: @mw_rev_id)
   end
 
-  def classify_text(prior_id)
-    course_start = Course.where(id: @course_id).pick(:start) unless prior_id
+  def classify_text(prior)
+    course_start = Course.where(id: @course_id).pick(:start) unless prior
     evidence = ClassifyPreexistingAiText.new(
       wiki: @wiki, flagged_texts:, page_title: @article_title, page_id: @article.mw_page_id,
       parent_rev_id: @parent_rev_id, rev_time: @rev_datetime, user_id: @user_id,

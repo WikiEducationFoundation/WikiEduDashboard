@@ -7,10 +7,10 @@ class PreexistingAiTextAlert < Alert
 
   # A parent match can be the student's own earlier writing that only just
   # crossed the threshold. Copies still need their own email before we route them.
-  def self.applicable?(evidence, prior_page_alert_id)
+  def self.applicable?(evidence, prior_page_alert)
     return false unless evidence&.dig(:preexisting) && evidence[:source] == 'same_page'
 
-    prior_page_alert_id.present? || evidence[:before_course] == true
+    prior_page_alert.present? || evidence[:before_course] == true
   end
 
   def main_subject

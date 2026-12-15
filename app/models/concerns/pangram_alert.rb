@@ -4,9 +4,9 @@
 # student follow-up, instructor advice and course AI statistics.
 module PangramAlert
   # Workers can finish out of order. A later edit must not silence the first one.
-  def self.earlier_page_alert_id(course_id, article_id, revision_id)
+  def self.earlier_page_alert(course_id, article_id, revision_id)
     Alert.pangram_alerts.where(course_id:, article_id:)
-         .where('revision_id < ?', revision_id).order(revision_id: :desc).pick(:id)
+         .where('revision_id < ?', revision_id).order(revision_id: :desc).select(:id, :type).first
   end
 
   def wiki

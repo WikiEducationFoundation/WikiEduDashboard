@@ -215,7 +215,8 @@ describe CheckRevisionWithPangram do
                                               revision_id: parent_id, created_at: 2.days.ago)
       check
       alert = AiEditAlert.last
-      expect(alert.prior_alert_id_for_page).to eq(prior.id)
+      expect(alert.details[:prior_alert_for_preexisting_text]).to eq(prior.id)
+      expect(alert.prior_alert_id_for_page).to be_nil
       expect(alert.prior_alert_id_for_user).to be_nil
       expect(alert.details[:prior_mainspace_alerts]).to eq(0)
       expect(AiEditAlertMailer).to have_received(:send_emails).with(alert)

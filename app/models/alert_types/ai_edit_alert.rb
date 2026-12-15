@@ -44,10 +44,10 @@ class AiEditAlert < Alert
     alert.send_alert_emails
   end
 
-  # A previous silent match is useful page context even though it does
-  # not count as an earlier notification for the user or course.
+  # The email subject and repeat-page statistics use this field. Silent
+  # matches have their own admin link and must not count as repeats.
   def self.add_same_page_alert(course_id, article_id, details)
-    prior_alert = Alert.pangram_alerts.find_by(course_id:, article_id:)
+    prior_alert = AiEditAlert.find_by(course_id:, article_id:)
     return unless prior_alert
 
     details[:prior_alert_for_page] = prior_alert.id
