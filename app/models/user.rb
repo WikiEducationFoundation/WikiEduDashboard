@@ -232,8 +232,12 @@ class User < ApplicationRecord
   end
 
   def taught_courses_with_edited_articles(viewer: nil)
-    courses = instructed_courses.includes(articles_courses: :article, courses_users: :user)
-    courses = courses.select { |course| course.visible_to?(viewer) }
+    courses = instructed_courses.includes(:campaigns, articles_courses: :article,
+                                                      courses_users: :user)
+    courses = courses.select do |course|
+      course.visible_to?(viewer) &&
+        (!course.unsubmitted? || viewer&.admin? || viewer == self || viewer&.nonvisitor?(course))
+    end
 
     courses.map do |course|
       {

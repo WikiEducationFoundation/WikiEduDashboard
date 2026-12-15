@@ -16,7 +16,7 @@ json.courses_details @courses_users.reverse_each do |c|
   json.course_slug c.course.slug
 end
 
-if @user.course_instructor?
+if @courses_list.any?
   json.as_instructor do
     json.course_string_prefix @courses_presenter.course_string_prefix
     json.courses_count @courses_presenter.courses.count
@@ -36,7 +36,7 @@ if @user.course_instructor?
   end
 end
 
-if @user.course_student?
+if @individual_stats_presenter.individual_courses.any?
   json.as_student do
     json.course_string_prefix @individual_stats_presenter.course_string_prefix
     json.individual_courses_count @individual_stats_presenter.individual_courses.count

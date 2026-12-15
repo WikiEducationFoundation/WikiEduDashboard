@@ -72,6 +72,29 @@ describe 'Private course visibility', type: :request do
       get path
       expect(lists_private_course?).to be true
     end
+
+    context 'when an instructor has a non-private unsubmitted course' do
+      before do
+        unsubmitted = create(:course, slug: 'Draft_School/Draft_Course_(term)',
+                                      title: 'Draft Course', private: false, submitted: false)
+        create(:courses_user, course: unsubmitted, user: instructor,
+                              role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
+      end
+
+      it 'hides the unsubmitted course from outsiders' do
+        login_as outsider
+        get path
+        expect(response.body).not_to include('Draft_Course')
+      end
+
+      it 'shows the unsubmitted course to the instructor and admins' do
+        [instructor, admin].each do |viewer|
+          login_as viewer
+          get path
+          expect(response.body).to include('Draft_Course')
+        end
+      end
+    end
   end
 
   describe 'finding a course by id' do
