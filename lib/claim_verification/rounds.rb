@@ -18,6 +18,11 @@ module ClaimVerification
     # students), the verdict its claims call for, and its claims' ids in order.
     Round = Data.define(:number, :key, :correct_verdict, :claim_ids)
 
+    # The round with this key, or nil (e.g. a key since removed from the file).
+    def round_keyed(key)
+      rounds.find { |round| round.key == key }
+    end
+
     def self.definition
       # Reloaded every time outside production so editing the rounds doesn't
       # need a restart, matching ExerciseForm and RolloutList.
@@ -76,8 +81,9 @@ module ClaimVerification
 
     private
 
+    # Read once per instance, so one request sees one version of the file.
     def definition
-      self.class.definition
+      @definition ||= self.class.definition
     end
 
     def claim_config(claim_id)

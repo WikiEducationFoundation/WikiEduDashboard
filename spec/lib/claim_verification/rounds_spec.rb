@@ -9,6 +9,8 @@ describe ClaimVerification::Rounds do
   # The real declaration: a missing feedback line would otherwise surface as a
   # blank feedback panel in front of a student.
   describe 'config/claim_verification_rounds.yml' do
+    before { real_verification_rounds }
+
     it 'declares every round completely' do
       expect(rounds.errors).to be_empty
     end

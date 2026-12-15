@@ -5,6 +5,7 @@
 # Real names come from the course enrollment records, matching how the
 # students tab identifies students to instructors.
 real_names = CoursesUsers.where(course: @course).pluck(:user_id, :real_name).to_h
+rounds = ClaimVerification::Rounds.new
 
 # The questions the exercise asks, so each response's answers can be shown as
 # the questions the student answered.
@@ -18,7 +19,7 @@ json.responses @responses do |response|
   json.claim do
     json.partial! 'claim_verification_exercises/claim', claim: response.verification_claim
   end
-  json.partial! 'response', response:
+  json.partial!('response', response:, rounds:)
 end
 
 # A claim taken but not yet answered carries the same claim details, so the

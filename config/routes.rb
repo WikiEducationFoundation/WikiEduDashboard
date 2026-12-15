@@ -178,14 +178,20 @@ Rails.application.routes.draw do
         'claim_verification_exercises#annotated_article',
       :as => :verify_claim_annotated_article, constraints: { id: /.*/ },
       defaults: { format: :json }
-  # Take on a chosen claim (persist it as the student's assignment); returns the
-  # assignment so the SPA can transition without a reload.
+  # Take on one of the current round's claims (persist it as the student's
+  # assignment); returns the assignment so the SPA can transition without a
+  # reload.
   post 'courses/*id/verify_claim/take' => 'claim_verification_exercises#take',
        :as => :take_verify_claim, constraints: { id: /.*/ }, defaults: { format: :json }
-  # The student's verification form answers (an upsert; submitting completes
-  # the exercise).
-  post 'courses/*id/verify_claim/response' => 'claim_verification_responses#create',
-       :as => :verify_claim_response, constraints: { id: /.*/ }, defaults: { format: :json }
+  # Check a verdict on the taken claim, returning the feedback; and say why
+  # the student disagrees with the feedback on a wrong one.
+  post 'courses/*id/verify_claim/check' => 'claim_verification_responses#check',
+       :as => :check_verify_claim, constraints: { id: /.*/ }, defaults: { format: :json }
+  post 'courses/*id/verify_claim/disagree' => 'claim_verification_responses#disagree',
+       :as => :disagree_verify_claim, constraints: { id: /.*/ }, defaults: { format: :json }
+  # The end-of-exercise comments box.
+  post 'courses/*id/verify_claim/comments' => 'claim_verification_exercises#comments',
+       :as => :verify_claim_comments, constraints: { id: /.*/ }, defaults: { format: :json }
   # Everyone's responses, for the course's instructional staff. The explicit
   # `.json` is mandatory (format: true): the bare path then falls through to
   # courses#show, so `/courses/*id/verify_claim/responses` is an SPA page (the

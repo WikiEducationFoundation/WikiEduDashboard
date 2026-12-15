@@ -9,6 +9,7 @@
 # Only expose the surrounding paragraph when it adds something beyond the claim.
 surrounding = claim.context if claim.context.present? && claim.context != claim.sentence
 
+json.id claim.id
 json.sentence claim.sentence
 json.cite_text claim.cite_text
 json.context surrounding

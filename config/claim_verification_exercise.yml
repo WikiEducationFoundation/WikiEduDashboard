@@ -113,6 +113,15 @@ steps:
         retired_options:
           - mostly_supports
           - mostly_unsupported
+      # Why the student disagrees with the feedback on a wrong verdict, which
+      # finishes the round on that verdict. Whether a verdict is wrong depends
+      # on the claim (config/claim_verification_rounds.yml), which a
+      # `visible_when` gate can't express, so it isn't gated here: the
+      # exercise asks it only after feedback on a wrong verdict, and it is
+      # stored by its own endpoint (RecordVerificationDisagreement), never with
+      # the verdict.
+      - id: disagreement
+        type: text
       # Retired for Spring 2027.
       - id: claim_location
         type: text

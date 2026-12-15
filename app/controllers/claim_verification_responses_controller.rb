@@ -3,25 +3,33 @@
 require_dependency "#{Rails.root}/lib/claim_verification/exercise_form"
 
 # Student responses for the claim-verification exercise, which is done
-# entirely in the dashboard: the student answers the form on their taken
-# claim (`create`, an upsert — they may revise their answers), and `index`
-# serves the submissions back — everyone's for the course's instructional
-# staff, their own for an enrolled student.
+# entirely in the dashboard. A student checks a verdict on the claim they have
+# taken in the current round (`check`), and may say why they disagree with the
+# feedback on a wrong one (`disagree`); `index` serves the responses back —
+# everyone's for the course's instructional staff, their own for an enrolled
+# student.
 class ClaimVerificationResponsesController < ApplicationController
   respond_to :json
   before_action :require_signed_in
   before_action :set_course
+  before_action :require_claim_in_current_round, only: %i[check disagree]
 
-  # Upsert the current user's response. Requires a taken claim — the form only
-  # exists on the taken-claim view — and course enrollment. Submission marks
-  # the exercise's training module complete for this course.
-  def create
-    return head(:forbidden) unless enrolled_in_course?
-    assignment = VerificationClaimAssignment.find_by(user: current_user, course: @course)
-    return head(:unprocessable_entity) if assignment.nil?
-    @response = RecordVerificationClaimResponse.new(assignment:, answers: answer_params).response
-    return render_validation_errors unless @response.errors.empty?
-    # renders create.json.jbuilder
+  # Records the student's answers and checks their verdict; the response
+  # carries whether it was correct and the feedback for it.
+  def check
+    result = CheckVerificationClaimVerdict.new(assignment: @assignment, round: @round,
+                                               answers: check_params)
+    return render_errors(result.response.errors.full_messages) if result.response.errors.any?
+    render_result(result)
+  end
+
+  # Records why the student disagrees with the feedback on their wrong verdict,
+  # which finishes the round.
+  def disagree
+    result = RecordVerificationDisagreement.new(assignment: @assignment,
+                                                disagreement: params[:disagreement])
+    return render_errors(result.errors) if result.errors.any?
+    render_result(result)
   end
 
   # Submitted responses plus taken-but-unsubmitted claims, scoped to the
@@ -41,15 +49,31 @@ class ClaimVerificationResponsesController < ApplicationController
 
   private
 
-  # Whatever the exercise currently asks — the question ids come from
-  # config/claim_verification_exercise.yml, so a new question needs no change
-  # here. Answers to questions the student's path skipped are dropped downstream.
-  def answer_params
-    params.permit(*ClaimVerification::ExerciseForm.new.answer_keys)
+  # The answers a check records: everything the exercise asks except the
+  # disagreement, which only `disagree` records.
+  def check_params
+    params.permit(*(ClaimVerification::ExerciseForm.new.answer_keys - ['disagreement']))
   end
 
-  def render_validation_errors
-    render json: { errors: @response.errors.full_messages }, status: :unprocessable_entity
+  # Checking and disagreeing are about the claim taken in the current round,
+  # and only for a student enrolled in the course. The exercise offers neither
+  # otherwise, so a refusal here means a hand-crafted request.
+  def require_claim_in_current_round
+    return head(:forbidden) unless enrolled_in_course?
+    summary = SummarizeVerificationRounds.new(user: current_user, course: @course)
+    return head(:unprocessable_entity) if summary.current_claim.nil?
+    @assignment = summary.assignment
+    @round = summary.current_round.round
+  end
+
+  def render_result(result)
+    @response = result.response
+    @exercise_complete = result.exercise_complete
+    render :result
+  end
+
+  def render_errors(messages)
+    render json: { errors: messages }, status: :unprocessable_entity
   end
 
   # Who may read what: staff read everyone's responses ({}), an enrolled

@@ -4,8 +4,9 @@ require 'rails_helper'
 
 # The exercise UI is the course SPA (served by courses#show); this controller
 # only provides the flow's JSON and the slug-less entry funnel. These specs cover
-# those: state (pool-backed tiles), annotated_article (the flagged revision with
-# its harvested claims tagged), take (assigning a pool claim) and entry.
+# those: state (progress through the rounds), take (a claim of the current
+# round), comments, annotated_article (the flagged revision with its harvested
+# claims tagged) and entry.
 describe 'Claim verification exercise', type: :request do
   let(:wiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
   let(:course) do
@@ -41,35 +42,99 @@ describe 'Claim verification exercise', type: :request do
     login_as student
   end
 
+  # The exercise's rounds: two claims to choose from in the first, one in each
+  # of the others.
+  let(:claim_one) { round_claim('Sea otters use rocks as tools.') }
+  let(:claim_two) { round_claim('Sea otters hold hands while sleeping.') }
+  let(:claim_three) { round_claim('Sea otters are the largest weasels.') }
+  let(:claim_four) { round_claim('Sea otters live only in Antarctica.') }
+
+  def round_claim(sentence)
+    VerificationClaim.create!(wiki:, article_title: 'Sea_otter', mw_rev_id: flagged_rev,
+                              sentence:, ref_id: 'cite_note-1', cite_text: 'Riedman 1990',
+                              source_url: 'https://example.com/otters')
+  end
+
+  def finish_round(claim, round_key)
+    VerificationClaimResponse.create!(
+      user: student, course:, verification_claim: claim, round: round_key,
+      answers: { 'source_access' => 'accessed', 'verdict' => 'full_support' },
+      completed_at: Time.zone.now
+    )
+  end
+
+  before { verification_rounds([claim_one, claim_two], [claim_three], [claim_four]) }
+
   describe 'GET state' do
-    it 'lists the (article, flagged-revision) tiles from the pool when no claim is taken' do
+    it 'lists the rounds and their claims, starting on the first' do
       get "/courses/#{course.slug}/verify_claim/state"
       body = response.parsed_body
+      expect(body['rounds'].pluck('number')).to eq([1, 2, 3])
+      expect(body['rounds'].first['claims'].pluck('id')).to eq([claim_one.id, claim_two.id])
+      expect(body['rounds'].first['claims'].first['sentence']).to eq(claim_one.sentence)
+      expect(body['current_round']).to eq(1)
+      expect(body['complete']).to be(false)
       expect(body['assignment']).to be_nil
-      expect(body['articles'].first)
-        .to include('id' => article.id, 'mw_rev_id' => flagged_rev, 'title' => 'Sea otter',
-                    'language' => 'en', 'project' => 'wikipedia')
     end
 
-    it 'returns the taken claim when one is taken' do
-      VerificationClaimAssignment.create!(user: student, course:, verification_claim: pool_claim)
+    # The round's key says what kind of claim it holds, which is the answer.
+    it 'does not say what kind of claim a round holds' do
+      VerificationClaimAssignment.create!(user: student, course:, verification_claim: claim_two)
+      finish_round(claim_one, 'supported')
       get "/courses/#{course.slug}/verify_claim/state"
-      assignment = response.parsed_body['assignment']
-      expect(assignment['claim']['sentence']).to eq('Sea otters use rocks as tools.')
-      expect(assignment['claim']['source_url']).to eq('https://example.com/otters')
-      expect(response.parsed_body['response']).to be_nil
+      body = response.parsed_body
+      expect(body['rounds'].first.keys).not_to include('key', 'round')
+      expect(body['rounds'].first['response'].keys).not_to include('key', 'round')
     end
 
-    it 'returns the submitted response alongside the taken claim' do
-      VerificationClaimAssignment.create!(user: student, course:, verification_claim: pool_claim)
-      VerificationClaimResponse.create!(
-        user: student, course:, verification_claim: pool_claim,
-        answers: { 'source_appropriate' => 'appropriate',
-                   'meets_rs_policy' => 'generally_reliable',
-                   'source_access' => 'accessed', 'verdict' => 'full_support' }
+    it 'returns the claim taken in the current round, with the verdicts checked on it' do
+      VerificationClaimAssignment.create!(user: student, course:, verification_claim: claim_one)
+      response_record = VerificationClaimResponse.new(
+        user: student, course:, verification_claim: claim_one, round: 'supported',
+        answers: { 'source_access' => 'accessed', 'verdict' => 'unsupported' }
       )
+      response_record.record_attempt('unsupported')
+      response_record.save!
       get "/courses/#{course.slug}/verify_claim/state"
-      expect(response.parsed_body['response']['answers']['verdict']).to eq('full_support')
+      body = response.parsed_body
+      expect(body['assignment']['claim']['sentence']).to eq(claim_one.sentence)
+      expect(body['response']['attempts'].pluck('verdict')).to eq(['unsupported'])
+      expect(body['response']['correct']).to be(false)
+      expect(body['response']['feedback']).to eq("Feedback on #{claim_one.id} for unsupported")
+    end
+
+    it 'moves on to the next round once one is done' do
+      VerificationClaimAssignment.create!(user: student, course:, verification_claim: claim_one)
+      finish_round(claim_one, 'supported')
+      get "/courses/#{course.slug}/verify_claim/state"
+      body = response.parsed_body
+      expect(body['current_round']).to eq(2)
+      expect(body['rounds'].first['done']).to be(true)
+      expect(body['rounds'].first['response']['claim']['sentence']).to eq(claim_one.sentence)
+      # The claim taken in the finished round is not the current round's.
+      expect(body['assignment']).to be_nil
+      expect(body['response']).to be_nil
+    end
+
+    it 'is complete once every round is done, and carries the comments' do
+      VerificationClaimAssignment.create!(user: student, course:, verification_claim: claim_four,
+                                          comments: 'Hard but useful.')
+      finish_round(claim_one, 'supported')
+      finish_round(claim_three, 'partial')
+      finish_round(claim_four, 'unsupported')
+      get "/courses/#{course.slug}/verify_claim/state"
+      body = response.parsed_body
+      expect(body['complete']).to be(true)
+      expect(body['current_round']).to be_nil
+      expect(body['comments']).to eq('Hard but useful.')
+    end
+
+    # A claim taken before the exercise had rounds starts the student afresh.
+    it 'ignores a claim taken outside the rounds' do
+      VerificationClaimAssignment.create!(user: student, course:, verification_claim: pool_claim)
+      get "/courses/#{course.slug}/verify_claim/state"
+      expect(response.parsed_body['assignment']).to be_nil
+      expect(response.parsed_body['current_round']).to eq(1)
     end
 
     # The SPA renders the form from this rather than from anything it knows
@@ -77,7 +142,7 @@ describe 'Claim verification exercise', type: :request do
     it 'returns the questions the exercise asks' do
       get "/courses/#{course.slug}/verify_claim/state"
       steps = response.parsed_body['form']['steps']
-      expect(steps.pluck('id')).to include('evaluate_source', 'find_source', 'verify')
+      expect(steps.pluck('id')).to include('find_source', 'verify')
     end
 
     # Options the exercise no longer offers still go out, labelled and apart from
@@ -96,7 +161,7 @@ describe 'Claim verification exercise', type: :request do
       login_as outsider
       get "/courses/#{course.slug}/verify_claim/state"
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body['articles']).to be_present
+      expect(response.parsed_body['rounds']).to be_present
     end
   end
 
@@ -117,33 +182,89 @@ describe 'Claim verification exercise', type: :request do
   end
 
   describe 'POST take' do
-    it 'assigns the chosen pool claim and returns it as the assignment' do
+    it 'assigns a claim of the current round and returns it as the assignment' do
       post "/courses/#{course.slug}/verify_claim/take",
-           params: { article_id: article.id, verification_claim_id: pool_claim.id }
+           params: { verification_claim_id: claim_two.id }
       assignment = response.parsed_body['assignment']
-      expect(assignment['claim']['sentence']).to eq('Sea otters use rocks as tools.')
+      expect(assignment['claim']['sentence']).to eq(claim_two.sentence)
       expect(VerificationClaimAssignment.find_by(user: student, course:).verification_claim)
-        .to eq(pool_claim)
+        .to eq(claim_two)
+    end
+
+    it 'refuses a claim from a later round' do
+      post "/courses/#{course.slug}/verify_claim/take",
+           params: { verification_claim_id: claim_three.id }
+      expect(response).to have_http_status(422)
+      expect(VerificationClaimAssignment.where(user: student)).to be_empty
+    end
+
+    it 'refuses a claim from a round already done' do
+      finish_round(claim_one, 'supported')
+      post "/courses/#{course.slug}/verify_claim/take",
+           params: { verification_claim_id: claim_two.id }
+      expect(response).to have_http_status(422)
+    end
+
+    it 'refuses a claim that is in no round' do
+      post "/courses/#{course.slug}/verify_claim/take",
+           params: { verification_claim_id: pool_claim.id }
+      expect(response).to have_http_status(422)
+    end
+
+    it 'returns the earlier response when coming back to a claim' do
+      VerificationClaimResponse.create!(
+        user: student, course:, verification_claim: claim_one, round: 'supported',
+        answers: { 'source_access' => 'accessed', 'verdict' => 'undetermined' }
+      )
+      post "/courses/#{course.slug}/verify_claim/take",
+           params: { verification_claim_id: claim_one.id }
+      expect(response.parsed_body['response']['answers']['verdict']).to eq('undetermined')
     end
 
     it 'forbids taking a claim in a course the user is not enrolled in' do
       outsider = create(:user, username: 'Outsider', onboarded: true)
       login_as outsider
       post "/courses/#{course.slug}/verify_claim/take",
-           params: { article_id: article.id, verification_claim_id: pool_claim.id }
+           params: { verification_claim_id: claim_one.id }
       expect(response).to have_http_status(:forbidden)
       expect(VerificationClaimAssignment.where(user: outsider)).to be_empty
     end
 
     it 'lets more than one student take the same claim (claims are not exclusive)' do
       post "/courses/#{course.slug}/verify_claim/take",
-           params: { article_id: article.id, verification_claim_id: pool_claim.id }
+           params: { verification_claim_id: claim_one.id }
       other = create(:user, username: 'Otterfan2', onboarded: true)
       create(:courses_user, course:, user: other, role: CoursesUsers::Roles::STUDENT_ROLE)
       login_as other
       post "/courses/#{course.slug}/verify_claim/take",
-           params: { article_id: article.id, verification_claim_id: pool_claim.id }
-      expect(VerificationClaimAssignment.where(verification_claim: pool_claim).count).to eq(2)
+           params: { verification_claim_id: claim_one.id }
+      expect(VerificationClaimAssignment.where(verification_claim: claim_one).count).to eq(2)
+    end
+  end
+
+  describe 'POST comments' do
+    before do
+      VerificationClaimAssignment.create!(user: student, course:, verification_claim: claim_one)
+    end
+
+    it 'stores the end-of-exercise comments on the assignment' do
+      post "/courses/#{course.slug}/verify_claim/comments", params: { comments: ' Fun. ' }
+      expect(response.parsed_body['comments']).to eq('Fun.')
+      expect(VerificationClaimAssignment.find_by(user: student, course:).comments).to eq('Fun.')
+    end
+
+    it 'needs a claim to have been taken' do
+      other = create(:user, username: 'Otterfan2', onboarded: true)
+      create(:courses_user, course:, user: other, role: CoursesUsers::Roles::STUDENT_ROLE)
+      login_as other
+      post "/courses/#{course.slug}/verify_claim/comments", params: { comments: 'Fun.' }
+      expect(response).to have_http_status(422)
+    end
+
+    it 'is forbidden for a user not enrolled in the course' do
+      login_as create(:user, username: 'Outsider', onboarded: true)
+      post "/courses/#{course.slug}/verify_claim/comments", params: { comments: 'Fun.' }
+      expect(response).to have_http_status(:forbidden)
     end
   end
 

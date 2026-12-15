@@ -149,11 +149,13 @@ claim_verification#index: admin
 claim_verification#status: admin
 
 claim_verification_exercises#annotated_article: signed_in
+claim_verification_exercises#comments: participant
 claim_verification_exercises#entry: signed_in
 claim_verification_exercises#state: signed_in
 claim_verification_exercises#take: signed_in
 
-claim_verification_responses#create: signed_in
+claim_verification_responses#check: participant
+claim_verification_responses#disagree: participant
 claim_verification_responses#index: admin
 
 confidential_course_details#show: admin

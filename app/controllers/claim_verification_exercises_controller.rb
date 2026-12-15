@@ -4,35 +4,33 @@ require_dependency "#{Rails.root}/lib/claim_verification/exercise_form"
 
 # Data + entry for the student claim-verification exercise (issue #6910).
 # The exercise UI itself is the course SPA: `/courses/*id/verify_claim` falls
-# through to `courses#show` and React Router renders the exercise (article
-# picker → in-viewer claim selection → taken claim) with no reloads. This
-# controller serves only that flow's JSON and the slug-less entry funnel:
-# - GET state: the student's taken claim + submitted response (if any) + the
-#   (article, flagged revision) tiles they can pick, drawn from the
-#   pre-harvested claim pool.
-# - GET annotated_article: the flagged revision's HTML with its pre-harvested
-#   claims tagged.
-# - POST take: assign the chosen (already-persisted) pool claim, return it.
+# through to `courses#show` and React Router renders the exercise with no
+# reloads. This controller serves only that flow's JSON and the slug-less
+# entry funnel:
+# - GET state: the student's progress through the rounds
+#   (config/claim_verification_rounds.yml) — each round's claims, which are
+#   done, the current round, the claim taken in it and the response to that
+#   claim — plus the form and the end-of-exercise comments.
+# - POST take: take one of the current round's claims.
+# - POST comments: the end-of-exercise comments box.
+# - GET annotated_article: a flagged revision's HTML with its pre-harvested
+#   claims tagged. Used by the article picker the rounds replaced, and due to
+#   go with it.
 # - GET entry (slug-less): infer the course and send the student into its SPA
 #   exercise, else show a course picker.
-# Claims are harvested ahead of time (rake claim_verification:harvest_pool) from
-# mainspace AiEditAlert revisions; the student then does the verification in
-# the dashboard, submitting the form handled by
-# ClaimVerificationResponsesController.
+# Verdicts are checked by ClaimVerificationResponsesController.
 class ClaimVerificationExercisesController < ApplicationController
   include CourseFromReturnTo
   before_action :require_signed_in
 
   def state
     @course = course_from_slug
-    @assignment = VerificationClaimAssignment.find_by(user: current_user, course: @course)
-    # The response for the *current* claim (responses are keyed per claim);
-    # after switching claims, the fresh claim has no response yet.
-    @response = @assignment && VerificationClaimResponse.find_by(
-      user: current_user, course: @course,
-      verification_claim: @assignment.verification_claim
+    @summary = SummarizeVerificationRounds.new(user: current_user, course: @course)
+    # The response to the claim taken in the current round, if they have
+    # checked a verdict on it (responses are keyed per claim).
+    @response = @summary.current_claim && VerificationClaimResponse.find_by(
+      user: current_user, course: @course, verification_claim: @summary.current_claim
     )
-    @tiles = RelevantClaimRevisionsForCourse.new(@course).tiles
     # The questions to ask: the SPA renders the form from this rather than
     # knowing the exercise itself.
     @form = ClaimVerification::ExerciseForm.new
@@ -48,22 +46,33 @@ class ClaimVerificationExercisesController < ApplicationController
     render json: { html: annotation.html, mw_rev_id: annotation.mw_rev_id }
   end
 
-  # Assigning a claim is the only write in this controller, so it's the only
-  # action that requires course enrollment: any signed-in user may browse a
-  # course's claims (state / annotated_article), but only a user enrolled in the
-  # course may create an assignment record in it.
+  # Taking a claim requires course enrollment: any signed-in user may see a
+  # course's exercise state, but only a user enrolled in the course may create
+  # an assignment record in it. Only a claim of the current round can be taken;
+  # the exercise offers no other, so refusing one means a hand-crafted request.
   def take
     @course = course_from_slug
     return head(:forbidden) unless enrolled_in_course?
-    claim = VerificationClaim.find_by(id: params[:verification_claim_id])
-    assign(claim) if claim
+    round = SummarizeVerificationRounds.new(user: current_user, course: @course).current_round
+    claim = round&.claims&.find { |candidate| candidate.id == params[:verification_claim_id].to_i }
+    return head(:unprocessable_entity) if claim.nil?
+    assign(claim)
     # An earlier response for this same claim, if any (responses are keyed per
-    # claim, so switching claims never orphans one) — re-taking a claim brings
-    # the student back to their submitted answers.
-    @response = claim && VerificationClaimResponse.find_by(user: current_user, course: @course,
-                                                           verification_claim: claim)
-    # renders take.json.jbuilder (@assignment is nil if the claim was not found),
-    # so the SPA can transition. Claims are shareable: no exclusivity is enforced.
+    # claim, so switching claims never orphans one) — coming back to a claim
+    # brings back the verdicts already checked on it.
+    @response = VerificationClaimResponse.find_by(user: current_user, course: @course,
+                                                  verification_claim: claim)
+    # renders take.json.jbuilder. Claims are shared: no exclusivity is enforced.
+  end
+
+  # The end-of-exercise comments box, stored with the student's assignment.
+  def comments
+    @course = course_from_slug
+    return head(:forbidden) unless enrolled_in_course?
+    assignment = VerificationClaimAssignment.find_by(user: current_user, course: @course)
+    return head(:unprocessable_entity) if assignment.nil?
+    assignment.update!(comments: params[:comments].to_s.strip.presence)
+    render json: { comments: assignment.comments }
   end
 
   # Slug-less entry: send the student into the inferred course's SPA exercise,

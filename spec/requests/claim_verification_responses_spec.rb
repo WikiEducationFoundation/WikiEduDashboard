@@ -2,9 +2,10 @@
 
 require 'rails_helper'
 
-# The claim-verification exercise's form submission (create, an upsert that
-# also completes the exercise's training module) and the instructor-facing
-# listing of everyone's responses (index).
+# Checking verdicts in the claim-verification exercise's rounds (check, and
+# disagree with the feedback on a wrong verdict; finishing the last round
+# completes the exercise's training module) and the instructor-facing listing
+# of everyone's responses (index).
 describe 'Claim verification responses', type: :request do
   let(:wiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
   let(:course) { create(:course, slug: 'School/Claims_2024', home_wiki: wiki) }
@@ -28,95 +29,183 @@ describe 'Claim verification responses', type: :request do
     create(:courses_user, course:, user: student, role: CoursesUsers::Roles::STUDENT_ROLE)
   end
 
-  describe 'POST response' do
-    before { login_as student }
+  describe 'checking verdicts' do
+    # Three rounds: the claim above is the first round's (the source fully
+    # supports it), then one claim each that it partly supports and doesn't.
+    let(:partial_claim) { VerificationClaim.create!(wiki:, sentence: 'Otters juggle.') }
+    let(:unsupported_claim) { VerificationClaim.create!(wiki:, sentence: 'Otters fly.') }
+    let(:exercise_module) do
+      # Training modules survive database cleaning, so the real module may
+      # already be loaded from another suite's TrainingModule.load_all.
+      TrainingModule.find_by(slug: 'fact-verification-exercise') ||
+        TrainingModule.create!(slug: 'fact-verification-exercise', name: 'Fact verification',
+                               kind: TrainingModule::Kinds::EXERCISE,
+                               settings: { 'exercise_path' => 'verify_claim' })
+    end
 
-    it 'requires a taken claim' do
-      post "/courses/#{course.slug}/verify_claim/response", params: accessed_answers
+    def check(verdict, **answers)
+      post "/courses/#{course.slug}/verify_claim/check",
+           params: { source_access: 'accessed', verdict: }.merge(answers)
+    end
+
+    def disagree(text)
+      post "/courses/#{course.slug}/verify_claim/disagree", params: { disagreement: text }
+    end
+
+    def take(claim)
+      post "/courses/#{course.slug}/verify_claim/take",
+           params: { verification_claim_id: claim.id }
+    end
+
+    def stored(claim = self.claim)
+      VerificationClaimResponse.find_by(user: student, course:, verification_claim: claim)
+    end
+
+    def module_completed?
+      TrainingModulesUsers.find_by(user: student, training_module_id: exercise_module.id)
+                          &.completed_at.present?
+    end
+
+    before do
+      verification_rounds([claim], [partial_claim], [unsupported_claim])
+      exercise_module
+      login_as student
+    end
+
+    it 'needs a claim taken in the current round' do
+      check('full_support')
       expect(response.status).to eq(422)
     end
 
-    context 'with a taken claim' do
-      before do
-        VerificationClaimAssignment.create!(user: student, course:, verification_claim: claim)
+    context 'with the first round\'s claim taken' do
+      before { take(claim) }
+
+      it 'finishes the round on the correct verdict, with its feedback' do
+        check('full_support')
+        body = response.parsed_body
+        expect(body['response']['correct']).to be(true)
+        expect(body['response']['feedback']).to eq("Feedback on #{claim.id} for full_support")
+        expect(body['response']['round_number']).to eq(1)
+        expect(body['exercise_complete']).to be(false)
+        expect(stored).to be_done
+        expect(stored.round).to eq('supported')
       end
 
-      it 'stores the response for the taken claim and returns it' do
-        post "/courses/#{course.slug}/verify_claim/response", params: accessed_answers
-        expect(response.status).to eq(200)
-        stored = VerificationClaimResponse.find_by(user: student, course:)
-        expect(stored.verification_claim).to eq(claim)
-        expect(stored.answer('verdict')).to eq('partial_support')
-        expect(response.parsed_body['response']['answers']['verdict']).to eq('partial_support')
+      it 'leaves the round open on a wrong verdict, with that verdict\'s feedback' do
+        check('unsupported')
+        body = response.parsed_body
+        expect(body['response']['correct']).to be(false)
+        expect(body['response']['feedback']).to eq("Feedback on #{claim.id} for unsupported")
+        expect(stored).not_to be_done
       end
 
-      it 'updates the existing response on resubmission' do
-        post "/courses/#{course.slug}/verify_claim/response", params: accessed_answers
-        post "/courses/#{course.slug}/verify_claim/response",
-             params: accessed_answers.merge(verdict: 'contradicted')
+      it 'gives the shared feedback for "unable to determine", which never finishes a round' do
+        check('undetermined')
+        expect(response.parsed_body['response']['feedback']).to eq('Try another claim.')
+        expect(stored).not_to be_done
+      end
+
+      it 'keeps every verdict checked, in order, on one response' do
+        check('contradicted')
+        check('partial_support')
+        check('full_support')
         expect(VerificationClaimResponse.where(user: student, course:).count).to eq(1)
-        expect(VerificationClaimResponse.find_by(user: student, course:).answer('verdict'))
-          .to eq('contradicted')
+        expect(stored.attempts.pluck('verdict'))
+          .to eq(%w[contradicted partial_support full_support])
+        expect(stored.answer('verdict')).to eq('full_support')
       end
 
-      it 'stores no answers for a step the student\'s path never asked' do
-        post "/courses/#{course.slug}/verify_claim/response",
-             params: accessed_answers.merge(source_access: 'inaccessible',
-                                            source_access_notes: 'Paywalled.')
-        stored = VerificationClaimResponse.find_by(user: student, course:)
-        # The verify-the-claim step is gated on having got the source, so its
-        # answers are dropped rather than trusted from the client.
-        expect(stored.answers.keys).not_to include('verdict')
-        expect(stored.answer('source_access_notes')).to eq('Paywalled.')
-      end
-
-      it 'marks the exercise training module complete for the course' do
-        # Training modules survive database cleaning, so the real module may
-        # already be loaded from another suite's TrainingModule.load_all.
-        exercise_module = TrainingModule.find_by(slug: 'fact-verification-exercise') ||
-                          TrainingModule.create!(
-                            slug: 'fact-verification-exercise', name: 'Fact verification',
-                            kind: TrainingModule::Kinds::EXERCISE,
-                            settings: { 'exercise_path' => 'verify_claim' }
-                          )
-        post "/courses/#{course.slug}/verify_claim/response", params: accessed_answers
-        tmu = TrainingModulesUsers.find_by(user: student, training_module_id: exercise_module.id)
-        expect(tmu.completed_at).to be_present
-        expect(tmu.flags[course.id][:marked_complete]).to eq(true)
-      end
-
-      it 'rejects invalid answers without storing anything' do
-        post "/courses/#{course.slug}/verify_claim/response",
-             params: accessed_answers.except(:verdict)
+      it 'refuses to check once the round is done' do
+        check('full_support')
+        check('unsupported')
         expect(response.status).to eq(422)
-        expect(VerificationClaimResponse.find_by(user: student, course:)).to be_nil
+        expect(stored.attempts.length).to eq(1)
       end
 
-      it 'allows a further claim and response after submitting (no per-course limit)' do
-        post "/courses/#{course.slug}/verify_claim/response", params: accessed_answers
-        other_claim = VerificationClaim.create!(wiki:, sentence: 'Another claim.')
-        post "/courses/#{course.slug}/verify_claim/take",
-             params: { verification_claim_id: other_claim.id }
-        expect(response.status).to eq(200)
-        post "/courses/#{course.slug}/verify_claim/response",
-             params: accessed_answers.merge(source_access: 'nonexistent',
-                                            source_access_notes: 'No trace.')
-        expect(VerificationClaimResponse.where(user: student, course:).count).to eq(2)
+      it 'stores only the answers the student\'s path asked' do
+        check('full_support', claim_location: 'p. 44', disagreement: 'Sneaky.')
+        expect(stored.answers).to eq('source_access' => 'accessed', 'verdict' => 'full_support')
       end
 
-      it 'returns the earlier response when re-taking an already-answered claim' do
-        post "/courses/#{course.slug}/verify_claim/response", params: accessed_answers
-        post "/courses/#{course.slug}/verify_claim/take",
-             params: { verification_claim_id: claim.id }
-        expect(response.parsed_body['response']['answers']['verdict'])
-          .to eq('partial_support')
+      it 'refuses a check with no verdict' do
+        post "/courses/#{course.slug}/verify_claim/check",
+             params: { source_access: 'inaccessible', source_access_notes: 'Paywalled.' }
+        expect(response.status).to eq(422)
+        expect(stored).to be_nil
+      end
+
+      it 'finishes the round on a wrong verdict once the student says why they disagree' do
+        check('partial_support')
+        disagree('The source does say so, on page 4.')
+        body = response.parsed_body
+        expect(body['response']['answers']['disagreement'])
+          .to eq('The source does say so, on page 4.')
+        expect(stored).to be_done
+        expect(stored.answer('verdict')).to eq('partial_support')
+      end
+
+      it 'refuses a disagreement with a correct verdict' do
+        check('full_support')
+        disagree('I disagree anyway.')
+        expect(response.status).to eq(422)
+      end
+
+      it 'refuses a disagreement with "unable to determine"' do
+        check('undetermined')
+        disagree('I could not tell.')
+        expect(response.status).to eq(422)
+        expect(stored).not_to be_done
+      end
+
+      it 'refuses an empty disagreement' do
+        check('unsupported')
+        disagree('  ')
+        expect(response.status).to eq(422)
+        expect(stored).not_to be_done
+      end
+
+      it 'refuses a disagreement before any verdict' do
+        disagree('Nothing to disagree with.')
+        expect(response.status).to eq(422)
+      end
+
+      it 'does not complete the exercise before the last round' do
+        check('full_support')
+        expect(module_completed?).to be(false)
       end
     end
 
+    it 'completes the exercise and its training module when the last round is done' do
+      take(claim)
+      check('full_support')
+      take(partial_claim)
+      check('unsupported')
+      disagree('It is all in there.')
+      take(unsupported_claim)
+      check('unsupported')
+      expect(response.parsed_body['exercise_complete']).to be(true)
+      expect(VerificationClaimAssignment.find_by(user: student, course:)).to be_complete
+      tmu = TrainingModulesUsers.find_by(user: student, training_module_id: exercise_module.id)
+      expect(tmu.completed_at).to be_present
+      expect(tmu.flags[course.id][:marked_complete]).to eq(true)
+    end
+
+    it 'lets a student switch claims within a round, keeping each claim\'s verdicts' do
+      other_claim = VerificationClaim.create!(wiki:, sentence: 'Otters purr.')
+      verification_rounds([claim, other_claim], [partial_claim], [unsupported_claim])
+      take(claim)
+      check('undetermined')
+      take(other_claim)
+      check('full_support')
+      expect(stored(claim).attempts.pluck('verdict')).to eq(['undetermined'])
+      expect(stored(other_claim)).to be_done
+    end
+
     it 'is forbidden for a signed-in user not enrolled in the course' do
-      outsider = create(:user, username: 'Interloper')
-      login_as outsider
-      post "/courses/#{course.slug}/verify_claim/response", params: accessed_answers
+      login_as create(:user, username: 'Interloper')
+      check('full_support')
+      expect(response.status).to eq(403)
+      disagree('Hmm.')
       expect(response.status).to eq(403)
     end
   end
@@ -174,6 +263,14 @@ describe 'Claim verification responses', type: :request do
       get "/courses/#{course.slug}/verify_claim/responses.json"
       questions = response.parsed_body['form']['steps'].flat_map { |step| step['questions'] }
       expect(questions.pluck('id')).to include(*VerificationClaimResponse.last.answers.keys)
+    end
+
+    it 'marks a response from before the rounds as legacy, with nothing about rounds' do
+      login_as instructor
+      get "/courses/#{course.slug}/verify_claim/responses.json"
+      legacy = response.parsed_body['responses'].first
+      expect(legacy['legacy']).to be(true)
+      expect(legacy.keys).not_to include('attempts', 'correct', 'feedback', 'round_number')
     end
 
     it 'resolves the question copy server-side' do

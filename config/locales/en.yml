@@ -2077,6 +2077,7 @@ en:
         partial_support: "I can find some of the facts in the claim, but there is information in the claim that I cannot find in the cited source."
         unsupported: "I cannot find any of the facts from the claim in the cited source."
         contradicted: "I found facts in the cited source that state the opposite of what is mentioned in the claim."
+      disagreement_label: "Disagree with our assessment? Tell us why:"
       claim_location_label: "If you were able to find the claim, where in the source was it located? (e.g. page number, chapter, etc…)"
       verification_notes_label: "If you were unable to verify the information, tell us more about your experience. (e.g. was the source unclear or difficult to read? Was the source unrelated to the claim? Was the citation imprecise and the source too long to reasonably consult?)"
       other_comments_label: "Any other comments about this exercise?"
