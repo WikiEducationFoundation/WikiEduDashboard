@@ -7,12 +7,14 @@ import ClaimVerificationAPI from '@components/common/ArticleViewer/claim_verific
 import { formatDate } from '@components/assignments_tab/assignmentHelpers';
 import ClaimAndSource from './ClaimAndSource.jsx';
 import ClaimResponse from './ClaimResponse.jsx';
+import { ExerciseComments } from './RoundOutcome.jsx';
 
 /*
   One student's fact-verification work, in the Assignments tab grader: each
   response they submitted, with the claim and source it answers, then the
-  claim they are working on if they haven't submitted for it yet. A student
-  who hasn't taken a claim has nothing here; the grader's status says so.
+  claim they are working on if they haven't submitted for it yet, then their
+  end-of-exercise comments. A student who hasn't taken a claim has nothing
+  here; the grader's status says so.
 
   Everyone's responses come in one fetch, kept as the grader steps from
   student to student (this stays mounted while only `username` changes).
@@ -33,6 +35,7 @@ const ClaimVerificationWork = ({ username }) => {
 
   const responses = data.responses.filter(response => response.username === username);
   const pending = data.pending.filter(assignment => assignment.username === username);
+  const comments = (data.comments || []).find(entry => entry.username === username);
 
   return (
     <div className="cv-grader">
@@ -42,7 +45,12 @@ const ClaimVerificationWork = ({ username }) => {
             {I18n.t('claim_verification.responses.submitted_at',
                     { date: formatDate(response.created_at) })}
           </p>
-          <ClaimResponse form={data.form} response={response} headingLevel={5} />
+          <ClaimResponse
+            form={data.form}
+            response={response}
+            headingLevel={5}
+            roundCount={data.round_count}
+          />
         </div>
       ))}
       {pending.map(assignment => (
@@ -54,6 +62,11 @@ const ClaimVerificationWork = ({ username }) => {
           <ClaimAndSource claim={assignment.claim} headingLevel={5} />
         </div>
       ))}
+      {comments && (
+        <div className="cv-grader__item">
+          <ExerciseComments comments={comments} headingLevel={5} />
+        </div>
+      )}
     </div>
   );
 };

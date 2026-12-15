@@ -315,6 +315,55 @@ describe 'Claim verification exercise', type: :feature, js: true do
     expect(page).to have_content('Slowpoke', wait: 10)
   end
 
+  it 'shows an instructor how each round went, every verdict checked, and the comments' do
+    instructor = create(:user, username: 'Prof', onboarded: true)
+    create(:courses_user, course:, user: instructor,
+                          role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
+    finished = VerificationClaimResponse.new(
+      user: student, course:, verification_claim: first_claim, round: 'supported',
+      answers: { 'source_access' => 'accessed', 'verdict' => 'full_support' },
+      completed_at: Time.zone.now
+    )
+    finished.record_attempt('unsupported')
+    finished.record_attempt('full_support')
+    finished.save!
+    disagreed = VerificationClaimResponse.new(
+      user: student, course:, verification_claim: second_claim, round: 'partial',
+      answers: { 'source_access' => 'accessed', 'verdict' => 'full_support',
+                 'disagreement' => 'Page 4 says exactly this.' },
+      completed_at: Time.zone.now
+    )
+    disagreed.record_attempt('full_support')
+    disagreed.save!
+    VerificationClaimAssignment.create!(user: student, course:, verification_claim: third_claim,
+                                        comments: 'Harder than it looks.')
+    stub_token_request
+    login_as instructor
+
+    visit "/courses/#{course.slug}/verify_claim/responses"
+    expect(page).to have_content(I18n.t('claim_verification.responses.heading'), wait: 20)
+    cards = all('.cv-response-card', minimum: 2)
+    within cards[0] do
+      expect(page).to have_content(I18n.t('claim_verification.round_progress', number: 1, total: 3))
+      expect(page).to have_css('.cv-round-outcome__status--correct',
+                               text: I18n.t('claim_verification.responses.outcome_correct'))
+      expect(page).to have_css('.cv-round-outcome__attempts li', count: 2)
+      expect(all('.cv-round-outcome__attempts li').map(&:text))
+        .to eq([verdict('unsupported'), verdict('full_support')])
+    end
+    within cards[1] do
+      expect(page).to have_content(I18n.t('claim_verification.responses.outcome_disagreed'))
+      expect(page).to have_content(I18n.t('claim_verification.form.disagreement_label'))
+      expect(page).to have_content('Page 4 says exactly this.')
+    end
+    # The label is a small-caps eyebrow (text-transform), hence the regexp.
+    within '.cv-exercise-comments' do
+      label = I18n.t('claim_verification.form.other_comments_label')
+      expect(page).to have_css('h3', text: /#{Regexp.escape(label)}/i)
+      expect(page).to have_content('Harder than it looks.')
+    end
+  end
+
   # With the exercise on the timeline, the Assignments tab tracks it, so the
   # timeline's "Student responses" link opens that tab's grader: one student at
   # a time, with everyone's status in the list beside them.

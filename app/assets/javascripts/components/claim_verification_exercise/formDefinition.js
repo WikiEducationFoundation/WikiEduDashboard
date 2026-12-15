@@ -49,10 +49,16 @@ export const retiredOptions = question => question.retired_options || [];
 // How to show one stored answer: a choice's option label — offered or retired —
 // or the text as typed. Falls back to the raw value so an answer whose option
 // has since been renamed still displays instead of vanishing.
-const displayValue = (question, value) => {
+export const displayValue = (question, value) => {
   if (question.type !== 'choice') { return value; }
   return [...question.options, ...retiredOptions(question)]
     .find(option => option.value === value)?.label || value;
+};
+
+// The label of one answer to the question with this id, e.g. a verdict's.
+export const answerLabel = (form, questionId, value) => {
+  const question = form.steps.flatMap(step => step.questions).find(q => q.id === questionId);
+  return question ? displayValue(question, value) : value;
 };
 
 /*

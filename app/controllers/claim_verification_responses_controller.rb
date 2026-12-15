@@ -41,7 +41,9 @@ class ClaimVerificationResponsesController < ApplicationController
     @responses = VerificationClaimResponse.where(course: @course, **scope)
                                           .includes(:user, verification_claim: :wiki)
                                           .order(:created_at)
-    @pending = pending_assignments(scope)
+    @assignments = VerificationClaimAssignment.where(course: @course, **scope)
+                                              .includes(:user, verification_claim: :wiki)
+    @pending = pending_assignments
     # The questions each response answered, so the view can show them as asked.
     @form = ClaimVerification::ExerciseForm.new
     # renders index.json.jbuilder
@@ -84,14 +86,12 @@ class ClaimVerificationResponsesController < ApplicationController
     nil
   end
 
-  # Current claims with no submitted form yet. Responses are keyed per claim,
-  # so a student who submitted for an earlier claim and then took a new one
-  # counts as pending again for the new claim.
-  def pending_assignments(scope)
+  # Current claims with no response yet. Responses are keyed per claim, so a
+  # student who answered for an earlier claim and then took a new one counts
+  # as pending again for the new claim.
+  def pending_assignments
     responded = @responses.map { |r| [r.user_id, r.verification_claim_id] }.to_set
-    VerificationClaimAssignment.where(course: @course, **scope)
-                               .includes(:user, verification_claim: :wiki)
-                               .reject do |assignment|
+    @assignments.reject do |assignment|
       responded.include?([assignment.user_id, assignment.verification_claim_id])
     end
   end

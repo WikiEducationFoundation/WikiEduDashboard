@@ -534,6 +534,50 @@
     font-size 1em
 
 // A submitted response's answers, below the claim and source it answers.
+// How a round stands, for an instructor reading a response: which round, the
+// outcome, then the verdicts checked in order as a run of small tags.
+.cv-round-outcome
+  margin 0 0 16px 0
+
+  &__round
+    margin 0 0 8px 0
+    font-size .9em
+    font-weight 600
+    color $text_med
+
+  &__status
+    color $text_dk
+    &--correct
+      color $success_text
+
+  &__attempts
+    display flex
+    flex-wrap wrap
+    align-items baseline
+    gap 6px 10px
+    font-size .9em
+    ol
+      display flex
+      flex-wrap wrap
+      gap 6px
+      list-style none
+      margin 0
+      padding 0
+    li
+      padding 2px 8px
+      border 1px solid $border_lt
+      border-radius 10px
+      background $bg_light_gray
+
+  &__attempts-label
+    color $text_med
+
+.cv-exercise-comments
+  p
+    margin 0
+    white-space pre-wrap
+    overflow-wrap anywhere
+
 .cv-claim-response__answers
   margin-top 22px
 

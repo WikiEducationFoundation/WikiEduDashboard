@@ -273,6 +273,36 @@ describe 'Claim verification responses', type: :request do
       expect(legacy.keys).not_to include('attempts', 'correct', 'feedback', 'round_number')
     end
 
+    context 'with responses in the rounds' do
+      before do
+        verification_rounds([claim])
+        response_record = VerificationClaimResponse.find_by(user: student, course:)
+        response_record.update!(round: 'supported', completed_at: Time.zone.now,
+                                answers: { 'source_access' => 'accessed',
+                                           'verdict' => 'full_support' })
+        response_record.record_attempt('unsupported')
+        response_record.record_attempt('full_support')
+        response_record.save!
+        VerificationClaimAssignment.find_by(user: student, course:)
+                                   .update!(comments: 'Harder than it looks.')
+        login_as instructor
+        get "/courses/#{course.slug}/verify_claim/responses.json"
+      end
+
+      it 'says how each round went, with every verdict checked' do
+        listed = response.parsed_body['responses'].first
+        expect(listed).to include('legacy' => false, 'round_number' => 1, 'correct' => true)
+        expect(listed['attempts'].pluck('verdict')).to eq(%w[unsupported full_support])
+        expect(response.parsed_body['round_count']).to eq(1)
+      end
+
+      it 'lists the end-of-exercise comments of the students who left any' do
+        expect(response.parsed_body['comments']).to contain_exactly(
+          include('username' => 'Otterfan', 'comments' => 'Harder than it looks.')
+        )
+      end
+    end
+
     it 'resolves the question copy server-side' do
       login_as instructor
       get "/courses/#{course.slug}/verify_claim/responses.json"
@@ -299,6 +329,7 @@ describe 'Claim verification responses', type: :request do
       expect(response.parsed_body['responses'].pluck('username')).to eq(['Otterfan'])
       # Slowpoke's taken-but-unsubmitted claim is not theirs to see.
       expect(response.parsed_body['pending']).to be_empty
+      expect(response.parsed_body['comments']).to be_empty
     end
 
     it 'is forbidden for a signed-in user with no role in the course' do

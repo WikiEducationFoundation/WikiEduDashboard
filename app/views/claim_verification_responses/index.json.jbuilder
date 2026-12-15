@@ -11,6 +11,9 @@ rounds = ClaimVerification::Rounds.new
 # the questions the student answered.
 json.form { json.partial! 'form', form: @form }
 
+# How many rounds the exercise has, for "claim 2 of 3"-style labels.
+json.round_count rounds.rounds.length
+
 # Each response carries its claim in full, as the student saw it, so the
 # answers can be read against the citation and the source.
 json.responses @responses do |response|
@@ -32,4 +35,12 @@ json.pending @pending do |assignment|
     json.partial! 'claim_verification_exercises/claim', claim: assignment.verification_claim
   end
   json.taken_at assignment.updated_at
+end
+
+# The end-of-exercise comments, asked once per student rather than per claim.
+json.comments(@assignments.select { |assignment| assignment.comments.present? }) do |assignment|
+  json.username assignment.user.username
+  json.real_name real_names[assignment.user_id]
+  json.comments assignment.comments
+  json.completed_at assignment.completed_at
 end

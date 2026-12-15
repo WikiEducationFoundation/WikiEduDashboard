@@ -2116,6 +2116,13 @@ en:
       pending_heading: "In progress"
       taken_at: "Claim taken %{date}"
       none_yet: "No students have selected a claim yet."
+      # How a round ended up, beside the student's answers on its claim: the
+      # verdict was correct, or they disagreed with the feedback on a wrong
+      # one (still working on it reuses pending_heading); then every verdict
+      # they checked, in order.
+      outcome_correct: Correct
+      outcome_disagreed: Disagreed
+      attempts: Attempts
     # Internal staff harvest page.
     admin:
       loading: Loading…
