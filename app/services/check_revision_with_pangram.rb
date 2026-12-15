@@ -141,23 +141,32 @@ class CheckRevisionWithPangram
   # Don't generate an alert for old edits.
   MAX_DAYS_FOR_ALERT = 7
   def generate_alert
-    return if @rev_datetime < MAX_DAYS_FOR_ALERT.days.ago
-    return if alert_already_exists?
+    return if @rev_datetime < MAX_DAYS_FOR_ALERT.days.ago || alert_already_exists?
 
     attrs = { revision_id: @mw_rev_id, user_id: @user_id, course_id: @course_id,
               article_id: @article.id }
     details = @parser.pangram_details
-    prior = PangramAlert.earlier_page_alert(@course_id, @article.id, @mw_rev_id)
+    history = PangramAlert.earlier_page_alerts(@course_id, @article.id, @mw_rev_id)
+    prior = history.select(:id, :type).first
     evidence = classify_text(prior)
     details[:preexisting_text] = evidence if evidence
     if PreexistingAiTextAlert.applicable?(evidence, prior)
       details[:prior_alert_for_page] = prior.id if prior
       PreexistingAiTextAlert.create!(**attrs, details: details.merge(article_title: @article_title))
     else
-      details[:prior_alert_for_preexisting_text] = prior.id if prior.is_a?(PreexistingAiTextAlert)
+      add_silent_match_link(details, history, prior) if prior
       AiEditAlert.generate_alert_from_pangram(**attrs, article_title: @article_title,
                                               pangram_details: details)
     end
+  end
+
+  def add_silent_match_link(details, history, prior)
+    silent_id = if prior.is_a?(PreexistingAiTextAlert)
+                  prior.id
+                else
+                  history.where(type: 'PreexistingAiTextAlert').pick(:id)
+                end
+    details[:prior_alert_for_preexisting_text] = silent_id if silent_id
   end
 
   def alert_already_exists?

@@ -222,6 +222,21 @@ describe CheckRevisionWithPangram do
       expect(AiEditAlertMailer).to have_received(:send_emails).with(alert)
     end
 
+    it 'links the latest earlier silent match even after an ordinary page alert' do
+      evidence.merge!(source: nil, preexisting: false)
+      page = { course:, article: live_article }
+      silent = PreexistingAiTextAlert.create!(**page, revision_id: parent_id - 1)
+      PreexistingAiTextAlert.create!(**page, revision_id: parent_id - 2)
+      PreexistingAiTextAlert.create!(**page, revision_id: live_article_revision_id + 1)
+      ordinary = AiEditAlert.create!(**page, revision_id: parent_id)
+
+      check
+      alert = AiEditAlert.last
+      expect(alert.prior_alert_id_for_page).to eq(ordinary.id)
+      expect(alert.details[:prior_alert_for_preexisting_text]).to eq(silent.id)
+      expect(AiEditAlertMailer).to have_received(:send_emails).with(alert)
+    end
+
     it 'reports a failed classification and still generates the normal email' do
       error = Faraday::TimeoutError.new
       allow(ClassifyPreexistingAiText).to receive(:new).and_raise(error)
