@@ -105,6 +105,8 @@ class GetRevisionPlaintext
     doc.xpath('//cite').each(&:remove) # Exclude `cite` tags, which usually appear at the end
     # Exclude reference lists, including refs that aren't wrapped in `cite` tags.
     doc.css('ol.references').each(&:remove)
+    # Exclude the error messages the Cite extension shows for broken references
+    doc.css('.mw-ext-cite-error').each(&:remove)
 
     doc.xpath('//figure').each(&:remove) # Exclude figure elements (images + captions)
     doc.xpath('//img').each(&:remove) # Exclude any remaining image elements
