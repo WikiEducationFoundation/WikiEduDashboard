@@ -58,18 +58,31 @@ describe('ClaimVerificationAPI', () => {
     });
   });
 
-  describe('.submitResponse()', () => {
-    it('POSTs the form answers and resolves the saved response', async () => {
-      const answers = { source_access: 'accessed', verdict: 'full_support' };
-      const payload = { response: { ...answers } };
-      global.fetch = jest.fn(okResponse(payload));
-      const result = await api.submitResponse(answers);
-      const [url, options] = global.fetch.mock.calls[0];
-      expect(url).toContain('/courses/School/Claims_2024/verify_claim/response');
-      expect(options.method).toEqual('POST');
-      expect(JSON.parse(options.body)).toEqual(answers);
-      expect(result).toEqual(payload);
+  // Each POST sends its payload as JSON to its own path and resolves the JSON.
+  const posts = [
+    ['.check()', () => api.check({ verdict: 'full_support' }), 'check', { verdict: 'full_support' }],
+    ['.disagree()', () => api.disagree('Page 4 says so.'), 'disagree', { disagreement: 'Page 4 says so.' }],
+    ['.saveComments()', () => api.saveComments('Fun.'), 'comments', { comments: 'Fun.' }],
+  ];
+
+  posts.forEach(([name, call, path, body]) => {
+    describe(name, () => {
+      it(`POSTs to verify_claim/${path} and resolves the JSON`, async () => {
+        const payload = { response: { id: 1 }, exercise_complete: false };
+        global.fetch = jest.fn(okResponse(payload));
+        const result = await call();
+        const [url, options] = global.fetch.mock.calls[0];
+        expect(url).toContain(`/courses/School/Claims_2024/verify_claim/${path}`);
+        expect(options.method).toEqual('POST');
+        expect(JSON.parse(options.body)).toEqual(body);
+        expect(result).toEqual(payload);
+      });
     });
+  });
+
+  it('rejects a refused check with its status', async () => {
+    global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 422, json: () => Promise.resolve({}) }));
+    await expect(api.check({})).rejects.toMatchObject({ status: 422 });
   });
 
   describe('.fetchResponses()', () => {

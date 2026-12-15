@@ -19,7 +19,7 @@ describe ClaimVerification::ExerciseForm do
   describe 'the declared steps' do
     it 'numbers the steps that show a heading, continuing the exercise count' do
       numbered = form.steps.select(&:numbered?)
-      expect(numbered.map(&:number)).to eq((3..(2 + numbered.length)).to_a)
+      expect(numbered.map(&:number)).to eq((2..(1 + numbered.length)).to_a)
     end
 
     it 'gives an unnumbered step no heading' do

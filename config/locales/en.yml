@@ -2022,6 +2022,11 @@ en:
     step_select_claim: "Choose claim to verify"
     # What each of those two steps asks the student to do.
     select_article_instructions: "Choose from the list of articles below to begin this exercise."
+    # The three rounds: the line saying which round the student is on, what to
+    # do in the round's claim picker, and the message once all three are done.
+    round_progress: "[PLACEHOLDER - line saying which claim of the exercise this is, e.g. claim %{number} of %{total}]"
+    round_instructions: "[PLACEHOLDER - ask the student to choose one of the claims below to verify]"
+    complete_message: "[PLACEHOLDER - message shown when the student has finished all three claims]"
     select_claim_instructions: "The following claims need to be checked against the cited sources, because they may be AI-generated. (Note: the article may have changed since these claims were added.)"
     form:
       step_evaluate_source: Evaluate the source

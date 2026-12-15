@@ -2,15 +2,12 @@
 
 require 'rails_helper'
 
-# End-to-end of the claim-selection flow, folded into the course SPA: the student
-# goes picker -> article viewer -> take -> taken claim entirely client-side, with
-# no page reloads. Candidates come from the pre-harvested claim pool; the article
-# opens at the AiEditAlert-flagged revision and the harvested claims are
-# highlighted. The server-side annotation (annotated_article) is stubbed for
-# determinism, but the viewer still fetches the real parsed revision from
-# en.wikipedia.org to resolve the title (its content is then replaced by our
-# annotated HTML), so this spec needs network access, like the article_viewer_spec.
-# `flagged_rev` is a real, permanent Sea otter revision so that fetch resolves.
+# End-to-end of the exercise in the course SPA: three rounds, each a choice of
+# claims, then finding the source and checking verdicts with feedback until the
+# round is done, then the end of the exercise — all client-side, with no page
+# reloads. The rounds are declared per spec (see
+# spec/support/claim_verification_rounds.rb), so every claim's feedback reads
+# "Feedback on <claim id> for <verdict>".
 describe 'Claim verification exercise', type: :feature, js: true do
   let(:wiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
   let(:course) do
@@ -25,47 +22,63 @@ describe 'Claim verification exercise', type: :feature, js: true do
   let(:flagged_rev) { 2_998_441 } # the first revision of en:Sea otter
   let(:sentence) { 'Sea otters use rocks as tools to break open shellfish.' }
 
+  # Round 1 offers two claims, rounds 2 and 3 one each.
+  let(:other_first_claim) { round_claim('Sea otters hold hands while they sleep.') }
+  let(:second_claim) { round_claim('Sea otters are the largest members of the weasel family.') }
+  let(:third_claim) { round_claim('Sea otters live only in the Southern Ocean.') }
+
+  def round_claim(text)
+    VerificationClaim.create!(wiki:, article:, article_title: 'Sea_otter', mw_rev_id: flagged_rev,
+                              sentence: text, ref_id: 'cite_note-1',
+                              cite_text: 'Riedman & Estes 1990',
+                              source_url: 'https://example.com/otters')
+  end
+
   # The exercise's step headings, composed the way the app composes them, so
-  # these pin the numbers rather than restating the copy. The two pre-form steps
-  # name their copy directly; the form's steps keep theirs under `form`.
+  # these pin the numbers rather than restating the copy. The pre-form step
+  # names its copy directly; the form's steps keep theirs under `form`.
   def step_heading(number, name_key)
     I18n.t('claim_verification.step_heading',
            number:, name: I18n.t("claim_verification.#{name_key}"))
   end
 
-  let(:article_html) do
-    <<~HTML
-      <p>#{sentence}<sup class="reference"><a href="#cite_note-1">[1]</a></sup>
-      They are a keystone species of the kelp forest ecosystem.</p>
-      <ol class="references"><li id="cite_note-1"><span class="reference-text"><cite>
-        <a class="external" href="https://example.com/otters">Riedman &amp; Estes 1990</a>
-      </cite></span></li></ol>
-    HTML
+  def round_progress(number)
+    I18n.t('claim_verification.round_progress', number:, total: 3)
   end
+
+  def verdict(value)
+    I18n.t("claim_verification.form.verdict_options.#{value}")
+  end
+
+  def take_claim(text)
+    within('.claim-verification-exercise__choice', text:) do
+      click_button I18n.t('claim_verification.select_claim')
+    end
+    expect(page).to have_content(I18n.t('claim_verification.your_selected_claim'), wait: 10)
+  end
+
+  def check_verdict(value)
+    choose verdict(value)
+    click_button I18n.t('claim_verification.form.submit')
+  end
+
+  def feedback_for(claim, value)
+    "Feedback on #{claim.id} for #{value}"
+  end
+
+  let(:first_claim) { VerificationClaim.find_by(sentence:) }
 
   before do
     course.campaigns << Campaign.first
     create(:courses_user, course:, user: student, role: CoursesUsers::Roles::STUDENT_ROLE)
-
-    # A claim pre-harvested from a same-subject course's flagged revision.
-    source_course = create(:course, slug: 'Old/Eco_2019', subject: 'Ecology')
-    alert = create(:ai_edit_alert, course: source_course, article:, revision_id: flagged_rev,
-                                   details: { article_title: 'Sea otter' })
-    VerificationClaim.create!(wiki:, article:, article_title: 'Sea_otter', mw_rev_id: flagged_rev,
-                              sentence:, ref_id: 'cite_note-1', cite_text: 'Riedman & Estes 1990',
-                              source_url: 'https://example.com/otters', subject: 'Ecology',
-                              source_course:, alert:)
-
-    # Deterministic server-side annotation of the flagged revision.
-    allow(GetRevisionHtmlWithCitations).to receive(:new)
-      .and_return(instance_double(GetRevisionHtmlWithCitations, html: article_html))
-
+    round_claim(sentence)
+    verification_rounds([first_claim, other_first_claim], [second_claim], [third_claim])
     login_as student
   end
 
-  it 'goes picker -> viewer -> take -> taken claim -> submitted form, with no page reloads' do
-    # A timeline block assigning the exercise module, to verify that
-    # submitting marks it complete on the timeline without a reload.
+  it 'goes through the three rounds with feedback on each verdict, with no page reloads' do
+    # A timeline block assigning the exercise module, to verify that finishing
+    # the last round marks it complete on the timeline without a reload.
     TrainingModule.load_all
     exercise_module = TrainingModule.find_by(slug: 'fact-verification-exercise')
     week = create(:week, course:)
@@ -74,158 +87,122 @@ describe 'Claim verification exercise', type: :feature, js: true do
 
     visit "/courses/#{course.slug}/verify_claim"
 
-    # The article picker is the first sub-view (no claim taken yet). The exercise
-    # names itself before it says what to do, so the title is the page's h1 and
-    # step 1 an h2 — the level every other step of the exercise uses.
-    expect(page).to have_css('h2', text: step_heading(1, 'step_select_article'), wait: 20)
+    # Round 1 opens with the introduction. The exercise names itself before it
+    # says what to do, so the title is the page's h1 and the step an h2 — the
+    # level every other step of the exercise uses. Only this round's claims are
+    # offered.
+    expect(page).to have_css('h2', text: step_heading(1, 'step_select_claim'), wait: 20)
     expect(page).to have_css('h1', text: I18n.t('claim_verification.exercise_heading'))
-    expect(page).to have_content(I18n.t('claim_verification.select_article_instructions'))
+    expect(page).to have_content(I18n.t('claim_verification.intro_p1'))
+    expect(page).to have_content(round_progress(1))
+    expect(page).to have_content(other_first_claim.sentence)
+    expect(page).to have_no_content(second_claim.sentence)
     # Mark the window so we can prove the rest of the flow never triggers a reload.
     page.execute_script('window.cvSameDocument = true;')
-    # Each article tile is itself the opener for its in-place viewer (a button,
-    # not a link).
-    click_on 'Sea otter'
 
-    # Choosing a claim is step 2, and the viewer's banner says so: the numbering
-    # runs on from the picker into the server-numbered form steps below.
-    expect(page).to have_css('.cv-pick-banner__heading',
-                             text: step_heading(2, 'step_select_claim'), wait: 20)
-
-    # The viewer renders the flagged revision annotated with its harvested claims,
-    # and "View on wiki" goes to that revision, not the current version.
-    expect(page).to have_link(I18n.t('articles.view_on_wiki'),
-                              href: "https://en.wikipedia.org/w/index.php?oldid=#{flagged_rev}")
-    # Clicking the highlighted claim sentence opens the in-viewer panel.
-    find('.parsed-article .cv-claim', wait: 20).click
-    within '.cv-selection-panel' do
-      expect(page).to have_content(sentence)
-      click_button I18n.t('claim_verification.select_claim')
-    end
-
-    # Taking the claim transitions to the taken-claim view in place, where the
-    # verification form lives.
-    expect(page).to have_content(I18n.t('claim_verification.your_selected_claim'), wait: 10)
-    expect(page).to have_content(sentence)
-    expect(page.evaluate_script('window.cvSameDocument')).to be(true)
-
-    assignment = VerificationClaimAssignment.find_by(user: student, course:)
-    expect(assignment.verification_claim.sentence).to eq(sentence)
+    take_claim(sentence)
+    expect(VerificationClaimAssignment.find_by(user: student, course:).verification_claim)
+      .to eq(first_claim)
 
     # A student who can't get the source isn't left to end the exercise here:
     # saying so brings up a prompt with a second "choose a different claim"
-    # button (the header has the first), which goes back to the picker. Coming
-    # back keeps the claim; the form starts over.
+    # button (the header has the first), which goes back to the round's
+    # claims. Coming back keeps the claim; the form starts over.
+    expect(page).to have_content(step_heading(2, 'form.step_find_source'))
     choose I18n.t('claim_verification.form.source_access_options.nonexistent')
-    expect(page).to have_css('.cv-form__prompt')
     expect(page).to have_button(I18n.t('claim_verification.choose_different_claim'), count: 2)
     within('.cv-form__prompt') { click_button I18n.t('claim_verification.choose_different_claim') }
-    expect(page).to have_content(I18n.t('claim_verification.step_select_article'), wait: 10)
+    expect(page).to have_content(step_heading(1, 'step_select_claim'), wait: 10)
     click_button "← #{I18n.t('claim_verification.back_to_claim')}"
     expect(page).to have_content(I18n.t('claim_verification.your_selected_claim'), wait: 10)
     expect(page).to have_no_css('.cv-form__prompt')
-    expect(page).to have_button(I18n.t('claim_verification.choose_different_claim'), count: 1)
 
-    # Finding the source comes first. It is step 3: the form's numbering
-    # (config's `first_step_number`) picks up where the two pre-form steps left
-    # off, and the retired source-evaluation step takes no number.
-    expect(page).to have_content(step_heading(3, 'form.step_find_source'))
-    expect(page).to have_no_content(I18n.t('claim_verification.form.step_evaluate_source'))
+    # With the source in hand, the verify step follows, with its worked
+    # example; its screenshots link to the revisions pictured, and each case's
+    # conclusion links the source it names.
     choose I18n.t('claim_verification.form.source_access_options.accessed')
-    expect(page).to have_content(I18n.t('claim_verification.form.step_verify'))
-    expect(page).to have_no_field(I18n.t('claim_verification.form.claim_location_label'))
-    # The worked example's article screenshots link to the revision pictured
-    # (a permalink); each case's conclusion links the source it names inline.
+    expect(page).to have_content(step_heading(3, 'form.step_verify'))
     within '.cv-example' do
-      expect(page).to have_link(I18n.t('claim_verification.find_in_article'), count: 2)
       expect(page).to have_css('a[href*="oldid="]', count: 2)
       example = 'claim_verification.form.verification_example'
       expect(page).to have_link(I18n.t("#{example}.verified_source_link_text"),
                                 href: %r{ocweekly\.com/})
-      expect(page).to have_link(I18n.t("#{example}.failed_source_link_text"),
-                                href: %r{jstor\.org/stable/3518767})
     end
-    choose I18n.t('claim_verification.form.verdict_options.partial_support')
+
+    # A wrong verdict gets its own feedback, which takes focus so a screen
+    # reader reads it, and the chance to say why they disagree.
+    check_verdict('unsupported')
+    expect(page).to have_css('.cv-feedback', text: feedback_for(first_claim, 'unsupported'),
+                                             wait: 10)
+    expect(page.evaluate_script('document.activeElement.classList.contains("cv-feedback")'))
+      .to be(true)
+    expect(page).to have_field(I18n.t('claim_verification.form.disagreement_label'))
+    expect(page).to have_no_button(I18n.t('application.next'))
+
+    # Changing the verdict clears that feedback until the next check. "Unable
+    # to determine" can't be disagreed with; it offers another claim instead.
+    choose verdict('undetermined')
+    expect(page).to have_no_css('.cv-feedback')
     click_button I18n.t('claim_verification.form.submit')
+    expect(page).to have_css('.cv-feedback', text: 'Try another claim.', wait: 10)
+    expect(page).to have_no_field(I18n.t('claim_verification.form.disagreement_label'))
+    expect(page).to have_button(I18n.t('claim_verification.choose_different_claim'), count: 2)
 
-    # Submission swaps the form for the summary of their answers. Switching
-    # claims stays possible — responses are keyed per claim, so another claim
-    # would simply start a fresh form.
-    expect(page).to have_content(
-      I18n.t('claim_verification.form.verdict_options.partial_support'), wait: 10
-    )
-    expect(page).to have_no_button(I18n.t('claim_verification.form.submit'))
-    expect(page).to have_content(I18n.t('claim_verification.choose_different_claim'))
+    # The correct verdict finishes the round: the answers lock and "Next" moves on.
+    check_verdict('full_support')
+    expect(page).to have_css('.cv-feedback--correct',
+                             text: feedback_for(first_claim, 'full_support'), wait: 10)
+    expect(page).to have_field(verdict('full_support'), disabled: true)
+    expect(page).to have_no_button(I18n.t('claim_verification.choose_different_claim'))
+    click_button I18n.t('application.next')
 
-    # Browsing the other candidates must not cost them the claim they answered
-    # for: the picker offers a way back, and returning restores their answers
-    # rather than a blank form.
-    click_button I18n.t('claim_verification.choose_different_claim')
-    expect(page).to have_content(I18n.t('claim_verification.step_select_article'), wait: 10)
-    click_button "← #{I18n.t('claim_verification.back_to_claim')}"
-    expect(page).to have_content(I18n.t('claim_verification.your_selected_claim'), wait: 10)
-    expect(page).to have_content(
-      I18n.t('claim_verification.form.verdict_options.partial_support')
-    )
+    # Round 2 gets straight to its claims.
+    expect(page).to have_content(round_progress(2), wait: 10)
+    expect(page).to have_no_content(I18n.t('claim_verification.intro_p1'))
+    take_claim(second_claim.sentence)
+    choose I18n.t('claim_verification.form.source_access_options.accessed')
 
-    response = VerificationClaimResponse.find_by(user: student, course:)
-    expect(response.answer('source_access')).to eq('accessed')
-    expect(response.answer('verdict')).to eq('partial_support')
-    expect(response.verification_claim).to eq(assignment.verification_claim)
+    # Keeping a wrong verdict and saying why also finishes the round.
+    check_verdict('full_support')
+    expect(page).to have_css('.cv-feedback', text: feedback_for(second_claim, 'full_support'),
+                                             wait: 10)
+    fill_in I18n.t('claim_verification.form.disagreement_label'), with: 'Page 4 says exactly this.'
+    within('.cv-feedback__disagree') { click_button I18n.t('claim_verification.form.submit') }
+    expect(page).to have_button(I18n.t('application.next'), wait: 10)
+    expect(page).to have_content('Page 4 says exactly this.')
+    click_button I18n.t('application.next')
+
+    expect(page).to have_content(round_progress(3), wait: 10)
+    take_claim(third_claim.sentence)
+    choose I18n.t('claim_verification.form.source_access_options.accessed')
+    check_verdict('unsupported')
+    expect(page).to have_css('.cv-feedback--correct', wait: 10)
+    click_button I18n.t('application.next')
+
+    # The end: every round's claim and answers, then the comments box, asked
+    # once here.
+    expect(page).to have_content(I18n.t('claim_verification.complete_message'), wait: 10)
+    [sentence, second_claim.sentence, third_claim.sentence].each do |text|
+      expect(page).to have_content(text)
+    end
+    fill_in I18n.t('claim_verification.form.other_comments_label'), with: 'Harder than it looks.'
+    click_button I18n.t('claim_verification.form.submit')
+    expect(page).to have_button(I18n.t('claim_verification.form.edit_response'), wait: 10)
+    expect(page).to have_content('Harder than it looks.')
+
+    first_response = VerificationClaimResponse.find_by(user: student,
+                                                       verification_claim: first_claim)
+    expect(first_response.attempts.pluck('verdict'))
+      .to eq(%w[unsupported undetermined full_support])
+    assignment = VerificationClaimAssignment.find_by(user: student, course:)
+    expect(assignment).to be_complete
+    expect(assignment.comments).to eq('Harder than it looks.')
 
     # Navigating (client-side) back to the timeline shows the exercise as
-    # complete right away — submitting refreshed the timeline data.
+    # complete right away — finishing refreshed the timeline data.
     click_link 'Timeline'
     expect(page).to have_content('Status: Complete!', wait: 10)
     expect(page.evaluate_script('window.cvSameDocument')).to be(true)
-  end
-
-  it 'closes the claim panel before the viewer and ignores Escape while taking a claim' do
-    visit "/courses/#{course.slug}/verify_claim"
-    click_on 'Sea otter'
-    find('.parsed-article .cv-claim', wait: 20).click
-
-    find('.cv-selection-panel').send_keys(:escape)
-    expect(page).to have_no_css('.cv-selection-panel')
-    expect(page).to have_css('.article-viewer')
-
-    find('body').send_keys(:escape)
-    expect(page).to have_no_css('.article-viewer')
-    expect(page.current_url).not_to include('showArticle=')
-
-    click_on 'Sea otter'
-    find('.parsed-article .cv-claim', wait: 20).click
-    page.execute_script(<<~JS)
-      const realFetch = window.fetch.bind(window);
-      window.fetch = (input, options) => {
-        const url = typeof input === 'string' ? input : input.url;
-        if (url.includes('/verify_claim/take')) {
-          window.takeRequestStarted = true;
-          return new Promise((resolve) => {
-            window.finishTakeRequest = () => resolve(new Response('{}', { status: 403 }));
-          });
-        }
-        return realFetch(input, options);
-      };
-    JS
-
-    within '.cv-selection-panel' do
-      click_button I18n.t('claim_verification.select_claim')
-    end
-    expect(page).to have_button(I18n.t('claim_verification.select_claim'), disabled: true)
-    expect(page.evaluate_script('window.takeRequestStarted')).to be(true)
-
-    find('.cv-selection-panel').send_keys(:escape)
-    expect(page).to have_css('.cv-selection-panel')
-    expect(page).to have_css('.article-viewer')
-
-    page.execute_script('window.finishTakeRequest()')
-    expect(page).to have_content(I18n.t('claim_verification.take_not_enrolled'), wait: 10)
-    find('.cv-selection-panel').send_keys(:escape)
-    expect(page).to have_no_css('.cv-selection-panel')
-    expect(page).to have_css('.article-viewer')
-    find('body').send_keys(:escape)
-    expect(page).to have_no_css('.article-viewer')
-    expect(page.current_url).not_to include('showArticle=')
   end
 
   it 'shows a student their own submitted response in a popover on the students tab' do
@@ -306,7 +283,7 @@ describe 'Claim verification exercise', type: :feature, js: true do
 
     # /verify_claim is the exercise for instructors too.
     visit "/courses/#{course.slug}/verify_claim"
-    expect(page).to have_content(I18n.t('claim_verification.step_select_article'), wait: 20)
+    expect(page).to have_content(step_heading(1, 'step_select_claim'), wait: 20)
 
     # The submissions live on their own page (a full-page load must work too).
     # With the exercise not on the timeline, the Assignments tab doesn't track
@@ -390,44 +367,18 @@ describe 'Claim verification exercise', type: :feature, js: true do
     end
   end
 
-  # Arriving on a shared ?showArticle= link forces the picker into view even when
-  # the student already has a claim, so the way back has to work from there too —
-  # and the open article id lives in the URL, not in component state.
-  it 'lets a student with a claim return from a ?showArticle= deep link' do
-    claim = VerificationClaim.find_by(sentence:)
-    VerificationClaimAssignment.create!(user: student, course:, verification_claim: claim)
-
-    visit "/courses/#{course.slug}/verify_claim?showArticle=#{article.id}"
-    expect(page).to have_css('.article-viewer', wait: 20)
-    find('.article-viewer-button.icon-close', match: :first).click
-
-    click_button "← #{I18n.t('claim_verification.back_to_claim')}"
-    expect(page).to have_content(I18n.t('claim_verification.your_selected_claim'), wait: 10)
-    expect(page).to have_content(sentence)
-  end
-
-  it 'deep-links straight into an open article via ?showArticle=' do
-    visit "/courses/#{course.slug}/verify_claim?showArticle=#{article.id}"
-
-    # The viewer opens on load from the permalink, with no tile click.
-    expect(page).to have_css('.article-viewer', wait: 20)
-    expect(page).to have_css('.parsed-article .cv-claim')
-  end
-
   it 'tells a non-enrolled user they must enroll, and does not assign the claim' do
     outsider = create(:user, username: 'Interloper', onboarded: true)
     login_as outsider
 
     visit "/courses/#{course.slug}/verify_claim"
-    expect(page).to have_content(I18n.t('claim_verification.step_select_article'), wait: 20)
-    click_on 'Sea otter'
-    find('.parsed-article .cv-claim', wait: 20).click
-    within '.cv-selection-panel' do
+    expect(page).to have_content(step_heading(1, 'step_select_claim'), wait: 20)
+    within('.claim-verification-exercise__choice', text: sentence) do
       click_button I18n.t('claim_verification.select_claim')
     end
 
-    # The take is rejected (not enrolled): a notification banner explains why, and the
-    # view stays on the selection flow rather than transitioning to the taken claim.
+    # The take is rejected (not enrolled): the message explains why, and the
+    # view stays on the round's claims.
     expect(page).to have_content(I18n.t('claim_verification.take_not_enrolled'), wait: 10)
     expect(page).to have_no_content(I18n.t('claim_verification.your_selected_claim'))
     expect(VerificationClaimAssignment.find_by(user: outsider, course:)).to be_nil
@@ -446,10 +397,8 @@ describe 'Claim verification exercise', type: :feature, js: true do
     expect(page).to have_css('nav [role="switch"][aria-checked="true"]')
 
     visit "/courses/#{course.slug}/verify_claim"
-    expect(page).to have_content(I18n.t('claim_verification.step_select_article'), wait: 20)
-    click_on 'Sea otter'
-    find('.parsed-article .cv-claim', wait: 20).click
-    within '.cv-selection-panel' do
+    expect(page).to have_content(step_heading(1, 'step_select_claim'), wait: 20)
+    within('.claim-verification-exercise__choice', text: sentence) do
       click_button I18n.t('claim_verification.select_claim')
     end
 

@@ -163,6 +163,52 @@
   &__detail-source
     margin-bottom 22px
 
+  // Which of the three rounds this is, as a small line above the heading.
+  &__round
+    margin 0 0 6px 0
+    font-size .9em
+    font-weight 600
+    color $text_med
+
+  // A round's claims to choose from: one card each, the article as a small
+  // label over the claim, and the button to take it.
+  &__choices
+    list-style none
+    margin 20px 0 0 0
+    padding 0
+
+  &__choice
+    border 1px solid $border_lt
+    border-left 4px solid $brand_primary
+    border-radius 4px
+    background white
+    padding 20px 24px
+    margin-bottom 16px
+
+  &__choice-article
+    margin 0 0 6px 0
+    font-size .85em
+    font-weight 600
+    color $text_med
+
+  &__choice-text
+    margin 0 0 16px 0
+    padding 0
+    border 0
+    font-family $header-font
+    font-size 1.25em
+    line-height 1.45
+    color $text_dk
+
+  // The end of the exercise: each round's claim and answers.
+  &__round-summary
+    border-top 1px solid $border_lt
+    padding-top 18px
+    margin-bottom 24px
+    h2
+      font-size 1.1em
+      margin 0 0 10px 0
+
   &__empty
     color $text_med
 
@@ -325,9 +371,42 @@
     color $warning_text
     margin-bottom 14px
 
+  // The find-the-source step, held once the round is done. Only the
+  // `disabled` state is wanted from the fieldset, not its box.
+  &__locked
+    border 0
+    margin 0
+    padding 0
+    min-width 0
+
   &__actions
     display flex
     gap 10px
+
+// The feedback on a checked verdict: a band under the question, green when
+// the verdict is correct. It takes focus when it arrives, so a screen reader
+// reads it; the outline shows where focus went.
+.cv-feedback
+  max-width 44em
+  margin 18px 0
+  padding 14px 18px
+  background $bg_light_gray
+  border-left 3px solid $warning_text
+  border-radius 0 4px 4px 0
+  &--correct
+    border-left-color $success_text
+  &:focus-visible
+    outline 2px solid $brand_primary
+    outline-offset 2px
+
+  &__text
+    margin 0
+    color $text_dk
+    line-height 1.5
+
+  &__disagree,
+  &__disagreement
+    margin-top 18px
 
 // A worked example inside a form step (the verify step's screenshot pairs):
 // a lead-in, then one section per case, each with its figures stacked and a

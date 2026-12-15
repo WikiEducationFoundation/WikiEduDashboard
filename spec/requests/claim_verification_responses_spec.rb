@@ -277,7 +277,7 @@ describe 'Claim verification responses', type: :request do
       login_as instructor
       get "/courses/#{course.slug}/verify_claim/responses.json"
       first_step = response.parsed_body['form']['steps'].reject { |step| step['retired'] }.first
-      expect(first_step['heading']).to start_with('Step 3:')
+      expect(first_step['heading']).to start_with('Step 2:')
     end
 
     it 'counts a student as pending again once they take a new claim' do

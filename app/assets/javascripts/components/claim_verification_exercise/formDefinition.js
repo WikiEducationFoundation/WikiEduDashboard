@@ -77,7 +77,7 @@ const questionPropType = PropTypes.shape({
   // A prompt is a sentence in the flow of questions, not a question: no answer.
   type: PropTypes.oneOf(['choice', 'text', 'prompt']).isRequired,
   label: PropTypes.string,
-  // A prompt's button action, by name (see ACTIONS in VerificationForm.jsx).
+  // A prompt's button action, by name (see ACTIONS in FormSteps.jsx).
   action: PropTypes.string,
   required: PropTypes.bool,
   visible_when: PropTypes.object,

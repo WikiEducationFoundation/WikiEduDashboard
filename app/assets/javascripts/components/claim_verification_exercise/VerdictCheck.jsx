@@ -1,0 +1,151 @@
+import React, { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
+
+import { StepHeader, ChoiceQuestion, TextQuestion } from './FormSteps.jsx';
+import { isUndetermined } from './rounds';
+
+/*
+  The verify step, where the student's verdict is checked as they give it. It
+  is declared in config/claim_verification_exercise.yml like any step — its
+  heading, instructions, worked example and verdict options come from there —
+  but rather than being submitted with the rest of the form, each verdict is
+  checked on its own, and the feedback for it (operator copy, per claim, from
+  config/claim_verification_rounds.yml) is shown under the question.
+
+  What follows the feedback depends on it:
+  - correct: the round is done, and "Next" moves on;
+  - wrong: the student may change their verdict and check again, or say why
+    they disagree, which also finishes the round;
+  - "unable to determine": they may try again, or choose a different claim.
+
+  `response` is the student's response to this claim, if they have checked a
+  verdict on it. Its feedback is shown only while the verdict selected is the
+  one it was for, so changing the answer clears it until the next check.
+  Moving focus to new feedback is what tells a screen reader user it arrived.
+*/
+export const VerdictCheck = ({
+  step, answers, onAnswer, response, busy, onCheck, onDisagree, onNext, onChooseDifferent
+}) => {
+  const verdictQuestion = step.questions.find(question => question.id === 'verdict');
+  const disagreementQuestion = step.questions.find(question => question.id === 'disagreement');
+  const [disagreement, setDisagreement] = useState('');
+  const feedbackRef = useRef(null);
+
+  const done = Boolean(response?.completed_at);
+  const checked = response && response.answers.verdict === answers.verdict ? response : null;
+  const wrong = checked && !checked.correct && !isUndetermined(checked);
+
+  // A new check or a recorded disagreement changes the response; feedback that
+  // was already there when the page loaded is not news.
+  const responseVersion = response ? `${response.attempts?.length}-${response.completed_at}` : null;
+  const seenVersion = useRef(responseVersion);
+  useEffect(() => {
+    if (responseVersion === seenVersion.current) { return; }
+    seenVersion.current = responseVersion;
+    feedbackRef.current?.focus();
+  }, [responseVersion]);
+
+  const check = (event) => {
+    event.preventDefault();
+    onCheck();
+  };
+
+  const submitDisagreement = (event) => {
+    event.preventDefault();
+    onDisagree(disagreement);
+  };
+
+  return (
+    <section className="cv-form__step">
+      <StepHeader step={step} />
+      <form onSubmit={check}>
+        <ChoiceQuestion
+          question={verdictQuestion}
+          value={answers.verdict}
+          onChange={value => onAnswer('verdict', value)}
+          disabled={done || busy}
+        />
+        {!done && (
+          <div className="cv-form__actions">
+            <button
+              type="submit"
+              className="button dark"
+              disabled={busy || !answers.verdict || Boolean(checked)}
+            >
+              {I18n.t('claim_verification.form.submit')}
+            </button>
+          </div>
+        )}
+      </form>
+
+      {checked?.feedback && (
+        <div
+          ref={feedbackRef}
+          tabIndex={-1}
+          className={`cv-feedback ${checked.correct ? 'cv-feedback--correct' : ''}`}
+        >
+          <p className="cv-feedback__text">{checked.feedback}</p>
+        </div>
+      )}
+
+      {done && checked?.answers.disagreement && (
+        <div className="cv-feedback__disagreement">
+          <p className="cv-form__question-label">{disagreementQuestion?.label}</p>
+          <p>{checked.answers.disagreement}</p>
+        </div>
+      )}
+
+      {wrong && !done && disagreementQuestion && (
+        <form className="cv-feedback__disagree" onSubmit={submitDisagreement}>
+          <TextQuestion
+            question={disagreementQuestion}
+            value={disagreement}
+            onChange={setDisagreement}
+          />
+          <div className="cv-form__actions">
+            <button type="submit" className="button" disabled={busy || !disagreement.trim()}>
+              {I18n.t('claim_verification.form.submit')}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {isUndetermined(checked) && !done && (
+        <div className="cv-form__actions">
+          <button type="button" className="button" onClick={onChooseDifferent}>
+            {I18n.t('claim_verification.choose_different_claim')}
+          </button>
+        </div>
+      )}
+
+      {done && (
+        <div className="cv-form__actions">
+          <button type="button" className="button dark" onClick={onNext}>
+            {I18n.t('application.next')}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+};
+
+VerdictCheck.propTypes = {
+  // The verify step's definition, with its `verdict` and `disagreement` questions.
+  step: PropTypes.object.isRequired,
+  answers: PropTypes.object.isRequired,
+  onAnswer: PropTypes.func.isRequired,
+  response: PropTypes.shape({
+    answers: PropTypes.object.isRequired,
+    attempts: PropTypes.array,
+    correct: PropTypes.bool,
+    feedback: PropTypes.string,
+    completed_at: PropTypes.string,
+  }),
+  busy: PropTypes.bool,
+  onCheck: PropTypes.func.isRequired,
+  onDisagree: PropTypes.func.isRequired,
+  onNext: PropTypes.func.isRequired,
+  onChooseDifferent: PropTypes.func.isRequired,
+};
+
+export default VerdictCheck;
