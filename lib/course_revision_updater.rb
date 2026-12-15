@@ -52,7 +52,8 @@ class CourseRevisionUpdater
     create_articles_courses(revisions)
     return revisions unless wiki.project == 'wikidata'
     live_revisions = revisions.reject(&:deleted)
-    UpdateWikidataStatsTimeslice.new(@course).update_revisions_with_stats(live_revisions)
+    UpdateWikidataStatsTimeslice.new(@course, update_service: @update_service)
+                            .update_revisions_with_stats(live_revisions)
   end
 
   # Add scores to revisions, except if only_new argument is set to true and there are no new
