@@ -4,7 +4,10 @@ require 'rails_helper'
 require "#{Rails.root}/lib/course_cache_manager"
 
 describe UpdateWikiNamespaceStatsTimeslice do
-  let(:course) { create(:course, start: Date.new(2022, 8, 1), end: Date.new(2022, 8, 2)) }
+  let(:course) do
+    create(:course, start: Date.new(2022, 8, 1), end: Date.new(2022, 8, 2),
+                    flags: { use_acuwt: true })
+  end
   let(:wikibooks) { Wiki.get_or_create(language: 'en', project: 'wikibooks') }
   let(:enwiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
   let(:cookbook_ns) { 102 }

@@ -77,6 +77,23 @@ describe StudentProgress::Roster do
     expect(preload.timeslices_for(nil)).to eq([])
   end
 
+  context 'when the course uses ACUWT' do
+    let(:course) { create(:course, flags: { use_acuwt: true }) }
+
+    it 'loads the live-article ACUWT rows with counted revisions for editing assignments' do
+      article = create(:article, title: 'Ada_Lovelace', wiki: course.home_wiki)
+      Assignment.find_by(user: zoe, article_title: 'Ada_Lovelace').update!(article:)
+      with_edits = create(:article_course_user_wiki_timeslice, course:, article:, user: zoe,
+                          wiki: course.home_wiki, revision_count: 1,
+                          start: 2.days.ago, end: 1.day.ago)
+      # Only system revisions
+      create(:article_course_user_wiki_timeslice, course:, article:, user: adam,
+             wiki: course.home_wiki, revision_count: 0, start: 2.days.ago, end: 1.day.ago)
+
+      expect(preload.timeslices_for(article.id)).to eq([with_edits])
+    end
+  end
+
   it 'knows which students have taken a verification claim' do
     claim = VerificationClaim.create!(wiki: course.home_wiki, sentence: 'A claim.')
     VerificationClaimAssignment.create!(user: adam, course:, verification_claim: claim)

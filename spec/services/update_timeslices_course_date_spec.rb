@@ -6,7 +6,9 @@ require "#{Rails.root}/lib/timeslice_manager"
 describe UpdateTimeslicesCourseDate do
   # Use basic_course to not override the end datetime with end_of_day
   let(:start) { '2021-01-24'.to_datetime }
-  let(:course) { create(:basic_course, start:, end: '2021-01-30') }
+  let(:course) do
+    create(:basic_course, start:, end: '2021-01-30', flags: { use_acuwt: true })
+  end
   let(:enwiki) { Wiki.get_or_create(language: 'en', project: 'wikipedia') }
   let(:updater) { described_class.new(course).run }
   let(:user1) { create(:user, username: 'Ragesoss') }
@@ -38,11 +40,11 @@ describe UpdateTimeslicesCourseDate do
     create(:course_user_wiki_timeslice, course:, user: user1, wiki: enwiki,
            start: start + 6.days, end: start + 7.days)
     create(:article_course_user_wiki_timeslice, course:, article: article1, user: user1,
-           wiki: enwiki, start:, end: start + 1.day)
+           wiki: enwiki, start:, end: start + 1.day, revision_count: 1)
     create(:article_course_user_wiki_timeslice, course:, article: article1, user: user1,
-           wiki: enwiki, start: start + 3.days, end: start + 4.days)
+           wiki: enwiki, start: start + 3.days, end: start + 4.days, revision_count: 1)
     create(:article_course_user_wiki_timeslice, course:, article: article2, user: user1,
-           wiki: enwiki, start: start + 6.days, end: start + 7.days)
+           wiki: enwiki, start: start + 6.days, end: start + 7.days, revision_count: 1)
   end
 
   context 'when the start date changed to a previous date' do
@@ -68,7 +70,8 @@ describe UpdateTimeslicesCourseDate do
 
   context 'when the start date changed to a later date' do
     before do
-      course.update(start: '2021-01-26')
+      # After every edit to article 1
+      course.update(start: '2021-01-28')
     end
 
     it 'deletes timeslices and article courses' do
@@ -81,11 +84,11 @@ describe UpdateTimeslicesCourseDate do
       expect(course.articles_courses.count).to eq(2)
 
       described_class.new(course).run
-      # Timeslices from 2021-01-24 to 2021-01-26 were deleted
-      expect(course.course_wiki_timeslices.count).to eq(5)
+      # Timeslices from 2021-01-24 to 2021-01-28 were deleted
+      expect(course.course_wiki_timeslices.count).to eq(3)
       expect(course.course_wiki_timeslices.needs_update.count).to eq(1)
-      expect(course.course_user_wiki_timeslices.count).to eq(2)
-      expect(ArticleCourseUserWikiTimeslice.where(course:).count).to eq(2)
+      expect(course.course_user_wiki_timeslices.count).to eq(1)
+      expect(ArticleCourseUserWikiTimeslice.where(course:).count).to eq(1)
       # Article course for article 1 was deleted
       expect(course.articles_courses.count).to eq(1)
       expect(course.article_course_timeslices.count).to eq(1)

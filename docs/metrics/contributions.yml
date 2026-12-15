@@ -63,9 +63,8 @@ metrics:
         formula: true
       - ruby: CourseCacheManager#update_new_article_count
         path: lib/course_cache_manager.rb
-      - ruby: ArticleCourseTimeslice#update_cache_from_revisions
-        note: An article is new if any student edit in the period created the page.
       - ruby: ArticleCourseUserWikiTimeslice.acuwt_revision_stats
+        note: An article is new if any student edit in the period created the page.
     surfaces:
       - i18n: metrics.articles_created
       - i18n: metrics.articles_created_wikidata
@@ -94,13 +93,11 @@ metrics:
         template to their sandbox, don't count.
       - Article Scoped Programs count only edits to their assigned articles.
     implementations:
-      - ruby: CourseWikiTimeslice#update_revision_count
-        formula: true
       - ruby: CourseWikiTimeslice#update_revision_count_from_acuwt
         formula: true
       - ruby: CourseCacheManager#update_cache_from_timeslices
         path: lib/course_cache_manager.rb
-      - ruby: CourseUserWikiTimeslice#update_cache_from_revisions
+      - ruby: CourseUserWikiTimeslice#update_cache_from_acuwt
         note: Each student's edit count, shown in the student CSV as revisions_during_project.
       - ruby: CoursesUsers#update_values_from_timeslices
     surfaces:
@@ -171,16 +168,11 @@ metrics:
       - ruby: CourseCacheManager#update_character_sum_from_timeslices
         path: lib/course_cache_manager.rb
         formula: true
-      - ruby: CourseUserWikiTimeslice#character_sum
-        formula: true
-        note: Older courses; counts only edits that increased page size.
       - ruby: ArticleCourseUserWikiTimeslice.acuwt_revision_stats
         formula: true
-        note: Newer courses; counts only edits that increased page size.
       - ruby: CourseWikiTimeslice#acuwt_mainspace_tracked_student_records
       - ruby: CourseUserWikiTimeslice#update_character_sum_from_acuwt
       - ruby: CoursesUsers#update_values_from_timeslices
-      - ruby: ArticleCourseTimeslice#update_cache_from_revisions
       - ruby: WordCount::EXCLUDED_PROJECTS
         path: lib/word_count.rb
     surfaces:
@@ -261,8 +253,6 @@ metrics:
       - ruby: RevisionOnMemory#references_added
         formula: true
       - ruby: RevisionOnMemory#references_count
-      - ruby: CourseUserWikiTimeslice#references_sum
-      - ruby: CourseWikiTimeslice#update_references_count
       - ruby: CourseWikiTimeslice#update_references_count_from_acuwt
       - ruby: CourseCacheManager#update_cache_from_timeslices
         path: lib/course_cache_manager.rb
@@ -325,8 +315,9 @@ divergences:
       total.
     code:
       - ruby: CourseWikiTimeslice#acuwt_mainspace_tracked_student_records
-      - ruby: CourseUserWikiTimeslice#update_character_sum
-      - ruby: ArticleCourseTimeslice#update_cache_from_revisions
+      - ruby: CourseUserWikiTimeslice#update_character_sum_from_acuwt
+      - ruby: ArticlesCoursesCacheManager#aggregated_stats
+        path: lib/articles_courses_cache_manager.rb
       - ruby: UpdateWikiNamespaceStatsTimeslice#articles_courses_stats
     status: intentional
 

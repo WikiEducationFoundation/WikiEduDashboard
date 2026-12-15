@@ -1443,7 +1443,7 @@ shared partial, not new plumbing.** What's there today:
 | Richer than a boolean | `SandboxStatuses` distinguishes DOES_NOT_EXIST / EXISTS_IN_USERSPACE / EXISTS_IN_DRAFT_SPACE / EXISTS_IN_MAINSPACE / EXISTS_ELSEWHERE — so "moved to mainspace" is already expressible |
 | Who refreshes those | `CheckAssignmentStatus` |
 | Live article | `Assignment#article_url`, and `article_id` is nil until the article exists |
-| Per-student live-article stats | `ArticleCourseTimeslice.search_by_course_and_user(course, user_id)` → `character_sum`, `references_count`, `revision_count`, `new_article`, `first_revision` |
+| Per-student live-article stats | the course's article timeslices for the article (ACUWT rows for the user in ACUWT courses), as `StudentProgress::Roster#timeslices_by_article` and `ArticleFacts#stats_for` read them → `character_sum`, `references_count`, `revision_count` |
 | Editing vs reviewing | `Assignment#editing?` / `#reviewing?` |
 | Does this course use sandboxes | `Course#no_sandboxes?` and `Course#stay_in_sandbox?` (both `FEATURE_FLAG_KEYS`) — so "if the course is working in sandboxes" has a real answer to key the draft card off, rather than needing a new setting |
 

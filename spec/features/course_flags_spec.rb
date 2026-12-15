@@ -40,6 +40,15 @@ describe 'Manage course flags admin page', type: :feature, js: true do
       expect(course.needs_update).to eq(true)
     end
 
+    it 'sets use_acuwt along with needs_update' do
+      visit "/course_flags/show?course_id=#{course.id}"
+      select 'false', from: 'use_acuwt'
+      select 'true', from: 'needs_update'
+      click_button 'Update flags'
+      expect(page).to have_content "Flags updated for course #{course.slug}"
+      expect(course.reload.use_acuwt?).to eq(true)
+    end
+
     it 'redirects to index with an error when course is not found' do
       visit '/course_flags/show?course_id=0'
       expect(page).to have_content 'Manage course flags'

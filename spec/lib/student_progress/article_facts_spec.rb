@@ -134,6 +134,26 @@ describe StudentProgress::ArticleFacts do
       expect(work_for.first.stats.characters).to eq(300)
       expect(work_for.first.stats.revisions).to eq(2)
     end
+
+    context 'when the course uses ACUWT' do
+      let(:course) { create(:course, flags: { use_acuwt: true }) }
+
+      it 'counts only this student\'s edits in a timeslice shared with a classmate' do
+        article = create(:article, title: 'Chromatic_aberration', wiki:)
+        other = create(:user, username: 'classmate')
+        assign(article:)
+        [[student, 400, 3, 2], [other, 900, 9, 5]].each do |user, chars, refs, revs|
+          create(:article_course_user_wiki_timeslice, course:, article:, user:, wiki:,
+                 character_sum: chars, references_count: refs, revision_count: revs,
+                 start: 2.days.ago, end: 1.day.ago)
+        end
+
+        stats = work_for.first.stats
+        expect(stats.characters).to eq(400)
+        expect(stats.references).to eq(3)
+        expect(stats.revisions).to eq(2)
+      end
+    end
   end
 
   # The roster path: one instance covers every student, so the drill-down doesn't
