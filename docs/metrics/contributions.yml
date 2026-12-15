@@ -369,7 +369,8 @@ divergences:
         per-article records, leaving out pages known to be deleted.
       - **Site-wide statistics by wiki:** each edit counts toward the wiki
         where it was made, from the course's per-wiki records, leaving out
-        pages known to be deleted.
+        pages known to be deleted. Older courses without per-wiki records
+        count all their edits toward the home wiki.
 
       The namespace tabs' narrower count is intentional, and labelled Edits.
     code:

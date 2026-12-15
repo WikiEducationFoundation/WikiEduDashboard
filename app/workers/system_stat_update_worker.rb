@@ -103,17 +103,24 @@ class SystemStatUpdateWorker
 
   # Edits on each wiki, from CourseWikiTimeslice records. Courses whose
   # timeslices were purged use the per-wiki edits stored before the purge
-  # (see StoreTimesliceEditCounts).
+  # (see StoreTimesliceEditCounts). Older courses that have neither still
+  # count their revision_count toward the home wiki.
   def compute_edits_by_wiki(courses)
     stored = stored_edits_by_wiki(courses)
-    edits = CourseWikiTimeslice.where(course_id: courses.select(:id))
-                               .where.not(course_id: stored.keys)
-                               .group(:wiki_id)
-                               .sum(:revision_count)
-    stored.each_value do |edits_by_wiki|
-      edits_by_wiki.each { |wiki_id, count| edits[wiki_id.to_i] = edits[wiki_id.to_i].to_i + count }
-    end
+    timeslices = CourseWikiTimeslice.where(course_id: courses.select(:id))
+                                    .where.not(course_id: stored.keys)
+    edits = timeslices.group(:wiki_id).sum(:revision_count)
+    add_edits(edits, home_wiki_edits(courses, stored.keys + timeslices.distinct.pluck(:course_id)))
+    stored.each_value { |edits_by_wiki| add_edits(edits, edits_by_wiki) }
     edits
+  end
+
+  def home_wiki_edits(courses, excluded_course_ids)
+    courses.where.not(id: excluded_course_ids).group(:home_wiki_id).sum(:revision_count)
+  end
+
+  def add_edits(edits, edits_by_wiki)
+    edits_by_wiki.each { |wiki_id, count| edits[wiki_id.to_i] = edits[wiki_id.to_i].to_i + count }
   end
 
   # Returns { course_id => { wiki_id => edits } }. The SQL filter keeps from

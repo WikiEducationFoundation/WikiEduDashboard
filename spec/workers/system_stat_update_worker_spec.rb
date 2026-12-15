@@ -165,6 +165,7 @@ describe SystemStatUpdateWorker do
       expect(stat.wiki_stats).to be_a(Hash)
       expect(stat.wiki_stats.keys).to include(wiki.domain)
       wiki_entry = stat.wiki_stats[wiki.domain]
+      expect(wiki_entry['edits']).to eq(800)
       expect(wiki_entry['programs']).to eq(2)
       expect(wiki_entry['tracked_programs']).to eq(2)
       expect(wiki_entry['new_editors_with_preregistration']).to eq(2)
@@ -197,7 +198,9 @@ describe SystemStatUpdateWorker do
         described_class.new.perform
         stats = SystemStat.find_by(snapshot_date: Time.zone.today).wiki_stats
 
-        expect(stats[wiki.domain]['edits']).to eq(7)
+        # 7 from active_course's timeslices, plus archived_course's 300, which
+        # has no timeslices and still counts toward its home wiki
+        expect(stats[wiki.domain]['edits']).to eq(307)
         expect(stats[wiki.domain]['articles_created']).to eq(1)
         expect(stats[wikidata.domain]['edits']).to eq(4)
         expect(stats[wikidata.domain]['articles_created']).to eq(1)
