@@ -128,6 +128,30 @@ describe ClassifyPreexistingAiText do
       expect(result[:course_start_revisions]).to include('River' => 200)
     end
 
+    %i[parent nested].each do |first|
+      context "when the #{first} sandbox assignment was created first" do
+        before do
+          paths = { 'River' => 'River', 'Other river' => 'River/Other' }
+          assignments = first == :parent ? paths.to_a : paths.to_a.reverse
+          assignments.each do |title, path|
+            create(:assignment, user:, course:, article_title: title,
+                                sandbox_url: "https://en.wikipedia.org/wiki/User:Student/#{path}")
+          end
+          revision_texts[200] = old_text
+          revision_texts[300] = new_text
+        end
+
+        %w[River/Other River/Other/Outline].each do |path|
+          it "uses the nested assignment for #{path}" do
+            result = classify([old_text], page_title: "User:Student/#{path}",
+                                          course_start: course.start)
+            expect(result[:course_start_revisions]).to include('Other river' => 300)
+            expect(result[:before_course]).to be(false)
+          end
+        end
+      end
+    end
+
     it 'never checks a baseline at or after the edit' do
       expect(wiki_api).not_to receive(:query)
       expect(classify([old_text], course_start: rev_time)).not_to have_key(:before_course)

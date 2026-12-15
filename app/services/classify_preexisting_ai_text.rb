@@ -146,12 +146,17 @@ class ClassifyPreexistingAiText
   def assigned_article_title
     return unless @page_title.start_with?('User:', 'Draft:') && @user_id && @course_id
 
-    Assignment.where(user_id: @user_id, course_id: @course_id).find do |assignment|
+    assignments = Assignment.where(user_id: @user_id, course_id: @course_id).includes(:wiki)
+    matches = assignments.filter_map do |assignment|
       next if assignment.sandbox_url.blank?
 
       sandbox = assignment.sandbox_pagename.tr('_', ' ')
-      @page_title == sandbox || @page_title.start_with?("#{sandbox}/")
-    end&.article_title&.tr('_', ' ')
+      next unless @page_title == sandbox || @page_title.start_with?("#{sandbox}/")
+
+      [sandbox, assignment.article_title]
+    end
+    # A nested sandbox and its subpages belong to the most specific assignment.
+    matches.max_by { |sandbox, _| sandbox.length }&.last&.tr('_', ' ')
   end
 
   def search_other_articles
