@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 
 import { StepHeader, ChoiceQuestion, TextQuestion } from './FormSteps.jsx';
@@ -22,6 +22,11 @@ import { isUndetermined } from './rounds';
   verdict on it. Its feedback is shown only while the verdict selected is the
   one it was for, so changing the answer clears it until the next check.
   Moving focus to new feedback is what tells a screen reader user it arrived.
+  It is a note named by its own text, because a focused element is announced
+  by its name and a plain div has none: Orca said only "clickable". A live
+  region would instead risk it being read twice, once for the live region and
+  once for the focus. spec/features/claim_verification_screen_reader_spec.rb
+  checks what Orca says.
 */
 export const VerdictCheck = ({
   step, answers, onAnswer, response, busy, onCheck, onDisagree, onNext, onChooseDifferent
@@ -30,6 +35,7 @@ export const VerdictCheck = ({
   const disagreementQuestion = step.questions.find(question => question.id === 'disagreement');
   const [disagreement, setDisagreement] = useState('');
   const feedbackRef = useRef(null);
+  const feedbackTextId = useId();
 
   const done = Boolean(response?.completed_at);
   const checked = response && response.answers.verdict === answers.verdict ? response : null;
@@ -82,9 +88,11 @@ export const VerdictCheck = ({
         <div
           ref={feedbackRef}
           tabIndex={-1}
+          role="note"
+          aria-labelledby={feedbackTextId}
           className={`cv-feedback ${checked.correct ? 'cv-feedback--correct' : ''}`}
         >
-          <p className="cv-feedback__text">{checked.feedback}</p>
+          <p id={feedbackTextId} className="cv-feedback__text">{checked.feedback}</p>
         </div>
       )}
 
