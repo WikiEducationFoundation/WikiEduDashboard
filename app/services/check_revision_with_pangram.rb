@@ -143,21 +143,25 @@ class CheckRevisionWithPangram
   def generate_alert
     return if @rev_datetime < MAX_DAYS_FOR_ALERT.days.ago || alert_already_exists?
 
-    attrs = { revision_id: @mw_rev_id, user_id: @user_id, course_id: @course_id,
-              article_id: @article.id }
     details = @parser.pangram_details
     history = PangramAlert.earlier_page_alerts(@course_id, @article.id, @mw_rev_id)
     prior = history.select(:id, :type).first
-    evidence = classify_text(prior)
+    emailed_prior = history.exists?(type: 'AiEditAlert')
+    evidence = classify_text(emailed_prior)
     details[:preexisting_text] = evidence if evidence
-    if PreexistingAiTextAlert.applicable?(evidence, prior)
+    if PreexistingAiTextAlert.applicable?(evidence, emailed_prior)
       details[:prior_alert_for_page] = prior.id if prior
-      PreexistingAiTextAlert.create!(**attrs, details: details.merge(article_title: @article_title))
+      PreexistingAiTextAlert.create!(**alert_attrs,
+                                     details: details.merge(article_title: @article_title))
     else
       add_silent_match_link(details, history, prior) if prior
-      AiEditAlert.generate_alert_from_pangram(**attrs, article_title: @article_title,
+      AiEditAlert.generate_alert_from_pangram(**alert_attrs, article_title: @article_title,
                                               pangram_details: details)
     end
+  end
+
+  def alert_attrs
+    { revision_id: @mw_rev_id, user_id: @user_id, course_id: @course_id, article_id: @article.id }
   end
 
   def add_silent_match_link(details, history, prior)
@@ -173,8 +177,10 @@ class CheckRevisionWithPangram
     Alert.pangram_alerts.exists?(revision_id: @mw_rev_id)
   end
 
-  def classify_text(prior)
-    course_start = Course.where(id: @course_id).pick(:start) unless prior
+  # An earlier ordinary alert on the page already qualifies, so the course-start
+  # lookups are only needed without one.
+  def classify_text(emailed_prior)
+    course_start = Course.where(id: @course_id).pick(:start) unless emailed_prior
     evidence = ClassifyPreexistingAiText.new(
       wiki: @wiki, flagged_texts:, page_title: @article_title, page_id: @article.mw_page_id,
       parent_rev_id: @parent_rev_id, rev_time: @rev_datetime, user_id: @user_id,

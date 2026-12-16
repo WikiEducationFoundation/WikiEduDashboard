@@ -175,16 +175,49 @@ describe CheckRevisionWithPangram do
       expect(AiEditAlertMailer).not_to have_received(:send_emails)
     end
 
-    [AiEditAlert, PreexistingAiTextAlert].each do |type|
-      it "silences a same-page match after an earlier #{type} in this course" do
-        prior = type.create!(course:, article: live_article, revision_id: parent_id)
-        check
-        expect(ClassifyPreexistingAiText).to have_received(:new)
-          .with(hash_including(course_start: nil))
-        expect(PreexistingAiTextAlert.last.prior_alert_id_for_page).to eq(prior.id)
-        expect(AiEditAlertMailer).not_to have_received(:send_emails)
+    it 'silences a same-page match after an earlier AiEditAlert in this course' do
+      prior = AiEditAlert.create!(course:, article: live_article, revision_id: parent_id)
+      check
+      expect(ClassifyPreexistingAiText).to have_received(:new)
+        .with(hash_including(course_start: nil))
+      expect(PreexistingAiTextAlert.last.prior_alert_id_for_page).to eq(prior.id)
+      expect(AiEditAlertMailer).not_to have_received(:send_emails)
+    end
+
+    context 'when the only earlier page alert is silent' do
+      let!(:silent) do
+        PreexistingAiTextAlert.create!(course:, article: live_article, revision_id: parent_id)
       end
 
+      it 'keeps the normal email for a match that postdates the course start' do
+        check
+        expect(ClassifyPreexistingAiText).to have_received(:new)
+          .with(hash_including(course_start: course.start))
+        alert = AiEditAlert.last
+        expect(alert.details[:prior_alert_for_preexisting_text]).to eq(silent.id)
+        expect(AiEditAlertMailer).to have_received(:send_emails).with(alert)
+      end
+
+      it 'silences a match that predates the course start' do
+        evidence[:before_course] = true
+        expect { check }.to change(PreexistingAiTextAlert, :count).by(1)
+        expect(PreexistingAiTextAlert.last.prior_alert_id_for_page).to eq(silent.id)
+        expect(AiEditAlertMailer).not_to have_received(:send_emails)
+      end
+    end
+
+    it 'silences a same-page match when an emailed alert precedes the latest silent one' do
+      AiEditAlert.create!(course:, article: live_article, revision_id: parent_id - 1)
+      silent = PreexistingAiTextAlert.create!(course:, article: live_article,
+                                              revision_id: parent_id)
+      check
+      expect(ClassifyPreexistingAiText).to have_received(:new)
+        .with(hash_including(course_start: nil))
+      expect(PreexistingAiTextAlert.last.prior_alert_id_for_page).to eq(silent.id)
+      expect(AiEditAlertMailer).not_to have_received(:send_emails)
+    end
+
+    [AiEditAlert, PreexistingAiTextAlert].each do |type|
       it "skips classification and alerting for a revision with an existing #{type}" do
         type.create!(revision_id: live_article_revision_id)
         expect { check }.not_to change(Alert, :count)
