@@ -36,8 +36,8 @@ class ArticlesCoursesCacheManager
     ArticlesCourses.upsert_all(rows, update_only: UPDATED_FIELDS)
   end
 
-  # Returns { article_id => cache values }: the same values ArticleCourseTimeslice
-  # would hold, read straight from the per-user rows it is reaggregated from.
+  # Returns { article_id => cache values }, read straight from the course's
+  # per-user ACUWT rows.
   def timeslice_stats(article_ids)
     timeslices = ArticleCourseUserWikiTimeslice.where(course_id: @course.id,
                                                       article_id: article_ids)
