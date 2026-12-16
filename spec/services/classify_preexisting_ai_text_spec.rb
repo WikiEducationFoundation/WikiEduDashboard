@@ -128,6 +128,19 @@ describe ClassifyPreexistingAiText do
       expect(result[:course_start_revisions]).to include('River' => 200)
     end
 
+    it 'ignores a more specific sandbox assignment on another wiki' do
+      french = Wiki.get_or_create(language: 'fr', project: 'wikipedia')
+      create(:assignment, user:, course:, wiki:, article_title: 'Other river')
+      create(:assignment, user:, course:, wiki: french, article_title: 'Other river/Outline')
+      revision_texts[200] = old_text
+      revision_texts[300] = new_text
+
+      result = classify([old_text], page_title: 'User:Student/Other_river/Outline',
+                                    course_start: course.start)
+      expect(result[:before_course]).to be(false)
+      expect(result[:course_start_revisions]).to include('Other river' => 300)
+    end
+
     %i[parent nested].each do |first|
       context "when the #{first} sandbox assignment was created first" do
         before do

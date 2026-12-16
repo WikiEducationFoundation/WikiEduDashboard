@@ -146,7 +146,8 @@ class ClassifyPreexistingAiText
   def assigned_article_title
     return unless @page_title.start_with?('User:', 'Draft:') && @user_id && @course_id
 
-    assignments = Assignment.where(user_id: @user_id, course_id: @course_id).includes(:wiki)
+    assignments = Assignment.where(user_id: @user_id, course_id: @course_id, wiki: @wiki)
+                            .includes(:wiki)
     matches = assignments.filter_map do |assignment|
       next if assignment.sandbox_url.blank?
 
