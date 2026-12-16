@@ -29,7 +29,7 @@ metrics:
         path: lib/wiki_pageviews.rb
       - ruby: AverageViewsImporter.update_outdated_average_views
         path: lib/importers/average_views_importer.rb
-      - ruby: AverageViewsImporter.update_average_views_for_article
+      - ruby: AverageViewsImporter#update_average_views_for_article
         path: lib/importers/average_views_importer.rb
       - ruby: ArticleHelper#calculate_view_count
         note: The per-page figure in articles lists, worked out when the list loads.
