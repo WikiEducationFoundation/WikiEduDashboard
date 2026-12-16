@@ -61,12 +61,15 @@ class WikiPageviews
     total_views.to_f / days
   end
 
+  # Raises the network error once out of retries, so callers see what failed
+  # instead of a nil response.
   def api_get(url)
     tries ||= 3
     Net::HTTP::get(URI.parse(url))
   rescue EOFError, Errno::ETIMEDOUT, Errno::ENETUNREACH, SocketError
     Rails.logger.info I18n.t('timeout', api: 'wikimedia.org/api/rest_v1', tries: (tries -= 1))
     retry unless tries.zero?
+    raise
   end
 
   def parse_results(response)
@@ -77,6 +80,7 @@ class WikiPageviews
     # Since the API experienced some changes in the response when handling requests for which no
     # data is available, we decided to rely only on the data status being 404 to return no results
     return no_results if data['status'] == 404
+    raise TooManyRequestsError, response if data['status'] == 429
     raise PageviewApiError, response
   end
 
@@ -90,4 +94,5 @@ class WikiPageviews
   end
 
   class PageviewApiError < StandardError; end
+  class TooManyRequestsError < PageviewApiError; end
 end

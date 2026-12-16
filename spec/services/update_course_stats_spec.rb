@@ -291,6 +291,24 @@ describe UpdateCourseStats do
       expect(course.flags['unfinished_update_logs'].values.last['start_time']).to eq(date)
     end
 
+    it 'tracks update errors in average views imports' do
+      allow(Sentry).to receive(:capture_exception)
+      allow_any_instance_of(WikiPageviews).to receive(:average_views_from_date)
+        .and_raise(WikiPageviews::PageviewApiError)
+
+      VCR.use_cassette 'course_update' do
+        # The first update sets first_revision, which average views need
+        described_class.new(course, sidekiq_status_logger:)
+        subject
+      end
+
+      expect(subject.error_count).to be_positive
+      expect(Sentry).to have_received(:capture_exception)
+        .with(WikiPageviews::PageviewApiError,
+              hash_including(tags: { update_service_id: subject.sentry_tag_uuid,
+                                     course: course.slug }))
+    end
+
     it 'tracks update errors properly in WikiApi' do
       allow(Sentry).to receive(:capture_exception)
       allow_any_instance_of(described_class).to receive(:update_article_status).and_return(nil)
