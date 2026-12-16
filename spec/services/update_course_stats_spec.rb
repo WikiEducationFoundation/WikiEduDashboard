@@ -475,4 +475,32 @@ describe UpdateCourseStats do
   end
 
 
+
+  context 'when pageviews API requests fail' do
+    let(:course) { create(:course, start: 1.year.ago, end: 1.year.from_now) }
+
+    it 'records the pageviews failure and does not update the timestamp' do
+      article = create(:article)
+      article_course = create(:articles_course, course:, article:,
+                                                average_views: 1,
+                                                average_views_updated_at: nil,
+                                                first_revision: 10.days.ago)
+
+      allow(Sentry).to receive(:capture_exception)
+      allow_any_instance_of(described_class).to receive(:import_uploads)
+      allow_any_instance_of(described_class).to receive(:update_categories)
+      allow_any_instance_of(described_class).to receive(:update_articles)
+      allow_any_instance_of(described_class).to receive(:update_caches)
+      allow_any_instance_of(described_class).to receive(:update_wiki_namespace_stats)
+      allow_any_instance_of(UpdateCourseWikiTimeslices).to receive(:run).and_return([0, 0, 0])
+      allow(Net::HTTP).to receive(:get).and_raise(Errno::ETIMEDOUT)
+
+      described_class.new(course)
+
+      expect(article_course.reload.average_views).to eq(1)
+      expect(article_course.reload.average_views_updated_at).to be_nil
+      expect(course.reload.flags['update_logs'][1]['error_count']).to be_positive
+    end
+  end
+
 end

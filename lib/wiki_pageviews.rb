@@ -1,12 +1,16 @@
 # frozen_string_literal: true
 
+require_dependency "#{Rails.root}/lib/errors/api_error_handling"
+
 # Fetches pageview data from the Wikimedia pageviews REST API
 # Documentation: https://wikimedia.org/api/rest_v1/?doc#!/Pageviews_data/get_metrics_pageviews_per_article_project_access_agent_article_granularity_start_end
 class WikiPageviews
-  def initialize(article)
+  include ApiErrorHandling
+  def initialize(article, update_service: nil)
     @article = article
     @title = article.title
     @wiki = article.wiki
+    @update_service = update_service
   end
   ################
   # Entry points #
@@ -24,6 +28,10 @@ class WikiPageviews
   def average_views_from_date(start_date)
     daily_view_data = views_from_date(start_date)
     calculate_average_views(daily_view_data)
+  rescue PageviewApiError, Oj::ParseError, EOFError, Errno::ETIMEDOUT, Errno::ENETUNREACH,
+SocketError => e
+    log_error(e, update_service: @update_service)
+    nil
   end
 
   ##################
@@ -64,15 +72,25 @@ class WikiPageviews
   def api_get(url)
     tries ||= 3
     Net::HTTP::get(URI.parse(url))
-  rescue EOFError, Errno::ETIMEDOUT, Errno::ENETUNREACH, SocketError
+  rescue EOFError, Errno::ETIMEDOUT, Errno::ENETUNREACH, SocketError => e
     Rails.logger.info I18n.t('timeout', api: 'wikimedia.org/api/rest_v1', tries: (tries -= 1))
     retry unless tries.zero?
+    raise e
   end
 
   def parse_results(response)
     return unless response
-    data = Utils.parse_json(response)
-    return data['items'] if data['items']
+    data = Oj.load(response)
+    raise PageviewApiError, response unless data.is_a?(Hash)
+    if data.key?('items')
+      items = data['items']
+      valid_items = items.is_a?(Array) && items.all? do |item|
+        item.is_a?(Hash) && item['views'].is_a?(Numeric)
+      end
+      raise PageviewApiError, response unless valid_items
+
+      return items
+    end
 
     # Since the API experienced some changes in the response when handling requests for which no
     # data is available, we decided to rely only on the data status being 404 to return no results
@@ -88,6 +106,9 @@ class WikiPageviews
     # Wikidata works with either "www.wikidata" or just "wikidata", but not ".wikidata"
     @wiki.language ? "#{@wiki.language}.#{@wiki.project}" : @wiki.project
   end
+
+  TYPICAL_ERRORS = [EOFError, Errno::ETIMEDOUT, Errno::ENETUNREACH,
+                    SocketError, Oj::ParseError].freeze
 
   class PageviewApiError < StandardError; end
 end

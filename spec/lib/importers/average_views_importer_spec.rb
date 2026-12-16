@@ -42,7 +42,18 @@ describe AverageViewsImporter do
       end
       expect(article_course_with_insufficient_rev_time.reload.average_views).to eq(nil)
     end
+    it 'does not update the timestamp when pageviews retrieval fails' do
+      pageviews = instance_double(WikiPageviews, average_views_from_date: nil)
+      allow(WikiPageviews).to receive(:new).and_return(pageviews)
+
+      original_updated_at = articles_course.average_views_updated_at
+      described_class.update_average_views([articles_course])
+
+      expect(articles_course.reload.average_views).to eq(1)
+      expect(articles_course.reload.average_views_updated_at).to eq(original_updated_at)
+    end
   end
+
 
   describe '.update_outdated_average_views' do
     let!(:article1) do

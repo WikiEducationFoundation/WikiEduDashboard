@@ -3,6 +3,16 @@
 require 'rails_helper'
 require "#{Rails.root}/lib/wiki_pageviews"
 
+require "#{Rails.root}/lib/errors/update_service_error_helper"
+
+class PageviewsTestUpdateService
+  include UpdateServiceErrorHelper
+
+  def initialize
+    @course = OpenStruct.new(slug: "test-course-slug")
+  end
+end
+
 describe WikiPageviews do
   describe '.average_views_from_date' do
     let(:start_date) { Date.new(2025, 8, 15) }
@@ -122,5 +132,75 @@ describe WikiPageviews do
         expect(subject).to eq(0)
       end
     end
+    context 'when the API returns malformed JSON' do
+      let(:title) { 'Facebook' }
+
+      it 'logs the parsing error and returns nil' do
+        update_service = PageviewsTestUpdateService.new
+        pageviews = described_class.new(article, update_service:)
+        allow(Net::HTTP).to receive(:get).and_return("{invalid json")
+
+        result = nil
+        expect do
+          result = pageviews.average_views_from_date(start_date)
+        end.to change(update_service, :error_count).by(1)
+
+        expect(result).to be_nil
+        expect(Net::HTTP).to have_received(:get).once
+      end
+    end
+
+    context 'when the API returns an unexpected response structure' do
+      let(:title) { 'Facebook' }
+
+      it 'logs the API error and returns nil' do
+        update_service = PageviewsTestUpdateService.new
+        pageviews = described_class.new(article, update_service:)
+        allow(Net::HTTP).to receive(:get).and_return('[]')
+
+        result = nil
+        expect do
+          result = pageviews.average_views_from_date(start_date)
+        end.to change(update_service, :error_count).by(1)
+
+        expect(result).to be_nil
+        expect(Net::HTTP).to have_received(:get).once
+      end
+    end
+
+    context 'when the API returns invalid items data' do
+      let(:title) { 'Facebook' }
+
+      it 'logs the API error and returns nil' do
+        update_service = PageviewsTestUpdateService.new
+        pageviews = described_class.new(article, update_service:)
+        allow(Net::HTTP).to receive(:get).and_return('{"items": {}}')
+
+        expect do
+          expect(pageviews.average_views_from_date(start_date)).to be_nil
+        end.to change(update_service, :error_count).by(1)
+
+        expect(Net::HTTP).to have_received(:get).once
+      end
+    end
+
+    context "when the API request times out" do
+      let(:title) { "Facebook" }
+
+      it "logs the error after retrying and returns nil" do
+        update_service = PageviewsTestUpdateService.new
+        pageviews = described_class.new(article, update_service:)
+        allow(Net::HTTP).to receive(:get).and_raise(Errno::ETIMEDOUT)
+
+        result = nil
+        expect do
+          result = pageviews.average_views_from_date(start_date)
+        end.to change(update_service, :error_count).by(1)
+
+        expect(result).to be_nil
+        expect(Net::HTTP).to have_received(:get).exactly(3).times
+      end
+    end
   end
+
 end
