@@ -26,6 +26,17 @@ RSpec.describe UpdateServiceErrorHelper do
       subject.update_error_stats(2)
       expect(subject.error_count).to eq(5)
     end
+
+    it 'counts simultaneous increments correctly' do
+      threads = 10.times.map do
+        Thread.new do
+          100.times { subject.update_error_stats }
+        end
+      end
+
+      threads.each(&:join)
+      expect(subject.error_count).to eq(1000)
+    end
   end
 
   describe '#record_too_many_requests' do

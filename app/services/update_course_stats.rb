@@ -100,7 +100,7 @@ class UpdateCourseStats
   end
 
   def update_average_pageviews
-    AverageViewsImporter.update_outdated_average_views(@course)
+    AverageViewsImporter.update_outdated_average_views(@course, update_service: self)
     @debugger.log_update_progress :average_pageviews_updated
   end
 
