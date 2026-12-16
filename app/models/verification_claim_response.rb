@@ -61,7 +61,7 @@ class VerificationClaimResponse < ApplicationRecord
 
   # Whether the latest verdict is the right one for this claim's round.
   def correct?
-    ClaimVerification::Rounds.new.correct?(verification_claim_id, answer('verdict'))
+    ClaimVerification::Rounds.new.correct?(verification_claim, answer('verdict'))
   end
 
   def done?

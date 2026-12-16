@@ -86,15 +86,7 @@ describe VerificationClaimResponse do
   end
 
   describe 'rounds' do
-    let(:declaration) do
-      { 'undetermined_feedback' => 'Try another.',
-        'rounds' => [{ 'key' => 'partial', 'correct_verdict' => 'partial_support',
-                       'claims' => [{ 'id' => claim.id, 'feedback' => {} }] }] }
-    end
-
-    before do
-      allow(ClaimVerification::Rounds).to receive(:definition).and_return(declaration)
-    end
+    before { verification_rounds([], [claim]) }
 
     it 'is correct when the latest verdict is its round\'s' do
       answers = complete_answers.merge('verdict' => 'partial_support')

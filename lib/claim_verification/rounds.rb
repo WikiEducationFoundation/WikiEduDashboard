@@ -1,12 +1,18 @@
 # frozen_string_literal: true
 
 require_dependency "#{Rails.root}/lib/claim_verification/exercise_form"
+require_dependency "#{Rails.root}/lib/claim_verification/declared_claim"
 
 module ClaimVerification
   # The rounds of the Fact Verification exercise, as declared in
   # config/claim_verification_rounds.yml: which claims each round offers, the
   # verdict that is correct for them, and the feedback a student gets for each
   # verdict on each claim.
+  #
+  # The file writes each claim out in full (DeclaredClaim) rather than naming
+  # a database id, so it means the same in every environment. A claim is
+  # matched to its VerificationClaim by wiki, revision and sentence, and
+  # `verification_claims` creates any the database doesn't have yet.
   #
   # The feedback is English-only and lives in that file rather than the locales
   # (see the file's header), so it is returned as written.
@@ -15,8 +21,8 @@ module ClaimVerification
     UNDETERMINED = 'undetermined'
 
     # One round: its 1-based position, its internal key (never shown to
-    # students), the verdict its claims call for, and its claims' ids in order.
-    Round = Data.define(:number, :key, :correct_verdict, :claim_ids)
+    # students), the verdict its claims call for, and its claims in order.
+    Round = Data.define(:number, :key, :correct_verdict, :claims)
 
     # The round with this key, or nil (e.g. a key since removed from the file).
     def round_keyed(key)
@@ -39,36 +45,40 @@ module ClaimVerification
       @rounds ||= definition['rounds'].each_with_index.map do |config, index|
         Round.new(number: index + 1, key: config.fetch('key'),
                   correct_verdict: config.fetch('correct_verdict'),
-                  claim_ids: config.fetch('claims').map { |claim| claim.fetch('id') })
+                  claims: config.fetch('claims').map { |claim| DeclaredClaim.from_config(claim) })
       end
     end
 
-    # Every claim id offered in any round.
-    def claim_ids
-      rounds.flat_map(&:claim_ids)
+    # The VerificationClaim for each declared claim, by DeclaredClaim. One the
+    # database doesn't have yet is created from the file. If a claim matches
+    # more than one record, the oldest is used, so the choice is stable.
+    def verification_claims
+      @verification_claims ||= find_or_create_verification_claims
     end
 
-    # The round a claim is offered in, or nil for a claim that isn't part of the
-    # exercise (e.g. one taken before the rounds existed).
-    def round_for(claim_id)
-      rounds.find { |round| round.claim_ids.include?(claim_id) }
+    # The round a VerificationClaim is offered in, or nil for a claim that
+    # isn't part of the exercise (e.g. one taken before the rounds existed).
+    def round_for(claim)
+      declared = declared_claim_for(claim)
+      declared && rounds.find { |round| round.claims.include?(declared) }
     end
 
-    # Whether this verdict is the right one for this claim. "Undetermined" is
-    # never right, and a claim outside the rounds has no right answer.
-    def correct?(claim_id, verdict)
-      round = round_for(claim_id)
+    # Whether this verdict is the right one for this VerificationClaim.
+    # "Undetermined" is never right, and a claim outside the rounds has no
+    # right answer.
+    def correct?(claim, verdict)
+      round = round_for(claim)
       return false if round.nil? || verdict == UNDETERMINED
       verdict == round.correct_verdict
     end
 
-    # What the student is told after giving this verdict on this claim, or nil
-    # when there is nothing to say (a claim outside the rounds, or a verdict
-    # without feedback).
-    def feedback(claim_id, verdict)
-      return unless round_for(claim_id)
-      return definition['undetermined_feedback'] if verdict == UNDETERMINED
-      claim_config(claim_id).dig('feedback', verdict)
+    # What the student is told after giving this verdict on this
+    # VerificationClaim, or nil when there is nothing to say (a claim outside
+    # the rounds, or a verdict without feedback).
+    def feedback(claim, verdict)
+      declared = declared_claim_for(claim)
+      return if declared.nil?
+      feedback_on(declared, verdict)
     end
 
     # What is wrong with the declaration, as developer-facing messages: a claim
@@ -86,14 +96,43 @@ module ClaimVerification
       @definition ||= self.class.definition
     end
 
-    def claim_config(claim_id)
-      definition['rounds'].flat_map { |round| round['claims'] }
-                          .find { |claim| claim['id'] == claim_id }
+    def declared_claims
+      rounds.flat_map(&:claims)
+    end
+
+    # The wiki every claim in the file is on, as Wiki attributes.
+    def wiki_attributes
+      definition.fetch('wiki').slice('language', 'project').symbolize_keys
+    end
+
+    def declared_claim_for(claim)
+      return if claim.nil? || declared_claims.empty? || !on_rounds_wiki?(claim)
+      declared_claims.find { |declared| declared.matches?(claim) }
+    end
+
+    def on_rounds_wiki?(claim)
+      wiki_attributes.all? { |attribute, value| claim.wiki&.public_send(attribute) == value }
+    end
+
+    def feedback_on(declared, verdict)
+      return definition['undetermined_feedback'] if verdict == UNDETERMINED
+      declared.feedback[verdict]
+    end
+
+    def find_or_create_verification_claims
+      return {} if declared_claims.empty?
+      wiki = Wiki.get_or_create(**wiki_attributes)
+      existing = VerificationClaim.where(wiki:, mw_rev_id: declared_claims.map(&:mw_rev_id).uniq)
+                                  .order(:id).to_a
+      declared_claims.to_h do |declared|
+        claim = existing.find { |candidate| declared.matches?(candidate) }
+        [declared, claim || VerificationClaim.create!(declared.attributes.merge(wiki:))]
+      end
     end
 
     def duplicate_claim_errors
-      claim_ids.tally.select { |_id, count| count > 1 }
-               .map { |id, _count| "claim #{id} is in more than one round" }
+      declared_claims.group_by(&:identity).values.select { |same| same.length > 1 }
+                     .map { |same| "#{same.first.label} is in more than one round" }
     end
 
     def correct_verdict_errors
@@ -104,10 +143,10 @@ module ClaimVerification
     def feedback_errors
       missing = []
       missing << 'undetermined_feedback is missing' if definition['undetermined_feedback'].blank?
-      claim_ids.each do |claim_id|
+      declared_claims.each do |declared|
         (verdicts - [UNDETERMINED]).each do |verdict|
-          next if feedback(claim_id, verdict).present?
-          missing << "claim #{claim_id} has no feedback for #{verdict}"
+          next if feedback_on(declared, verdict).present?
+          missing << "#{declared.label} has no feedback for #{verdict}"
         end
       end
       missing

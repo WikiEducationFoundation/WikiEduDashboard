@@ -13,8 +13,9 @@ require_dependency "#{Rails.root}/lib/claim_verification/rounds"
 # on which claims the file lists today.
 class SummarizeVerificationRounds
   # A round as the student sees it: the round, its claims (VerificationClaim
-  # records, in the file's order, leaving out any not in this database), and
-  # the response that finished it.
+  # records, in the file's order; see ClaimVerification::Rounds#verification_claims,
+  # which creates any this database doesn't have yet), and the response that
+  # finished it.
   RoundStatus = Struct.new(:round, :claims, :response, keyword_init: true) do
     def done?
       response.present?
@@ -45,16 +46,17 @@ class SummarizeVerificationRounds
   # before the exercise had rounds — doesn't count.
   def current_claim
     claim = assignment&.verification_claim
-    claim if claim && current_round&.round&.claim_ids&.include?(claim.id)
+    round = current_round&.round
+    claim if round && @declared.round_for(claim) == round
   end
 
   private
 
   def build_rounds
-    claims = VerificationClaim.where(id: @declared.claim_ids).index_by(&:id)
+    claims = @declared.verification_claims
     finished = finished_responses
     @declared.rounds.map do |round|
-      RoundStatus.new(round:, claims: claims.values_at(*round.claim_ids).compact,
+      RoundStatus.new(round:, claims: claims.values_at(*round.claims),
                       response: finished[round.key])
     end
   end

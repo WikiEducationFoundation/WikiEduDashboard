@@ -15,10 +15,10 @@ rounds = local_assigns[:rounds] || ClaimVerification::Rounds.new
 json.call(response, :id, :answers, :created_at, :updated_at, :completed_at)
 json.legacy response.legacy?
 unless response.legacy?
-  claim_id = response.verification_claim_id
+  claim = response.verification_claim
   verdict = response.answer('verdict')
   json.attempts response.attempts
   json.round_number rounds.round_keyed(response.round)&.number
-  json.correct rounds.correct?(claim_id, verdict)
-  json.feedback rounds.feedback(claim_id, verdict)
+  json.correct rounds.correct?(claim, verdict)
+  json.feedback rounds.feedback(claim, verdict)
 end

@@ -43,14 +43,16 @@ describe 'Claim verification exercise', type: :request do
   end
 
   # The exercise's rounds: two claims to choose from in the first, one in each
-  # of the others.
+  # of the others. They come from a different revision than the pool claim, so
+  # none of them is the pool claim (claims are matched by revision and
+  # sentence).
   let(:claim_one) { round_claim('Sea otters use rocks as tools.') }
   let(:claim_two) { round_claim('Sea otters hold hands while sleeping.') }
   let(:claim_three) { round_claim('Sea otters are the largest weasels.') }
   let(:claim_four) { round_claim('Sea otters live only in Antarctica.') }
 
   def round_claim(sentence)
-    VerificationClaim.create!(wiki:, article_title: 'Sea_otter', mw_rev_id: flagged_rev,
+    VerificationClaim.create!(wiki:, article_title: 'Sea_otter', mw_rev_id: flagged_rev + 1,
                               sentence:, ref_id: 'cite_note-1', cite_text: 'Riedman 1990',
                               source_url: 'https://example.com/otters')
   end

@@ -11,11 +11,9 @@ require 'rails_helper'
 # Output lands in tmp/screenshots/$SCREENSHOT/, which is where bin/pr-screenshots
 # and bin/open-pr look for the images referenced by tmp/pr_description.md.
 #
-# The rounds are the real ones from config/claim_verification_rounds.yml: its
-# nine claims are seeded here from the article and sentence in the comment
-# above each, and its feedback is pointed at the seeded rows, so the pages
-# show the claims and feedback students will see. The citations are not in
-# that file, so each claim's cited source is a bracketed stand-in. Nothing
+# The rounds are the real ones from config/claim_verification_rounds.yml,
+# which writes its nine claims out in full: they are created from it, so the
+# pages show the claims, citations and feedback students will see. Nothing
 # here fetches from the network.
 describe 'Fact verification exercise screenshots', type: :feature, js: true,
          if: ENV['SCREENSHOT'] do
@@ -32,38 +30,13 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
                     end: 3.months.from_now)
   end
   let(:student) { create(:user, username: 'Jordan Reyes', onboarded: true) }
-  let(:rounds_file) { Rails.root.join('config', 'claim_verification_rounds.yml') }
-
-  # Production claim id => the seeded VerificationClaim standing in for it.
+  # The real rounds' claims, created from the file, by article title.
   let(:claims) do
-    File.read(rounds_file)
-        .scan(/^\s*# (.+?): “(.+)”\n\s*- id: (\d+)$/)
-        .each_with_index.to_h do |(title, sentence, id), index|
-      [id.to_i, seed_claim(title.tr(' ', '_'), sentence, id, index)]
-    end
-  end
-
-  def seed_claim(title, sentence, production_id, index)
-    article = create(:article, wiki:, title:, mw_page_id: 90_000 + index,
-                               namespace: Article::Namespaces::MAINSPACE)
-    VerificationClaim.create!(wiki:, article:, article_title: title,
-                              mw_rev_id: 1_290_000_000 + index, sentence:,
-                              ref_id: 'cite_note-1',
-                              cite_text: "[citation of the source for claim #{production_id}]",
-                              source_url: 'https://example.org/source')
-  end
-
-  # The real rounds, with each claim id swapped for its seeded row's.
-  def use_real_rounds
-    definition = YAML.load_file(rounds_file)
-    definition['rounds'].each do |round|
-      round['claims'].each { |claim| claim['id'] = claims.fetch(claim['id']).id }
-    end
-    allow(ClaimVerification::Rounds).to receive(:definition).and_return(definition)
+    ClaimVerification::Rounds.new.verification_claims.values.index_by(&:article_title)
   end
 
   before do
-    use_real_rounds
+    real_verification_rounds
     course.campaigns << Campaign.first
     create(:courses_user, course:, user: student, role: CoursesUsers::Roles::STUDENT_ROLE)
     FileUtils.mkdir_p(screenshot_dir)
@@ -122,8 +95,8 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
     I18n.t("claim_verification.form.verdict_options.#{value}")
   end
 
-  def take_claim(production_id)
-    within('.claim-verification-exercise__choice', text: claims[production_id].sentence) do
+  def take_claim(article_title)
+    within('.claim-verification-exercise__choice', text: claims.fetch(article_title).sentence) do
       click_button I18n.t('claim_verification.select_claim')
     end
     expect(page).to have_content(I18n.t('claim_verification.your_selected_claim'), wait: 10)
@@ -146,7 +119,7 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
     expect(page).to have_css('.claim-verification-exercise__choice', count: 3, wait: 20)
     shoot_element(exercise, '01_round_1_picker')
 
-    take_claim(578)
+    take_claim('Psychology_of_art')
     shoot_element(exercise, '02_taken_claim')
 
     # Saying they couldn't get the source brings up the prompt to choose
@@ -172,7 +145,7 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
     next_round
     shoot_element(exercise, '08_round_2_picker')
 
-    take_claim(1062)
+    take_claim('Surrogacy_in_India')
     choose I18n.t('claim_verification.form.source_access_options.accessed')
     check_verdict('full_support')
     fill_in I18n.t('claim_verification.form.disagreement_label'),
@@ -182,7 +155,7 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
     shoot_element(verify_step, '09_disagreed')
 
     next_round
-    take_claim(791)
+    take_claim('American_pika')
     choose I18n.t('claim_verification.form.source_access_options.accessed')
     check_verdict('unsupported')
     click_button I18n.t('application.next')
@@ -201,19 +174,20 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
   # A student who finished: round 1 correct on the second try, round 2 kept
   # a wrong verdict and disagreed, round 3 correct first time; plus comments.
   def seed_finished_student
-    finished = [[578, 'supported', %w[partial_support full_support], nil],
-                [1062, 'partial', %w[full_support],
+    finished = [['Psychology_of_art', 'supported', %w[partial_support full_support], nil],
+                ['Surrogacy_in_India', 'partial', %w[full_support],
                  'The source calls India a hub for clients from many countries.'],
-                [791, 'unsupported', %w[unsupported], nil]]
+                ['American_pika', 'unsupported', %w[unsupported], nil]]
     finished.each { |args| seed_response(*args) }
-    VerificationClaimAssignment.create!(user: student, course:, verification_claim: claims[791],
+    VerificationClaimAssignment.create!(user: student, course:,
+                                        verification_claim: claims.fetch('American_pika'),
                                         comments: 'Checking the partial claim took the longest.',
                                         completed_at: Time.zone.now)
   end
 
-  def seed_response(production_id, round, verdicts, disagreement)
+  def seed_response(article_title, round, verdicts, disagreement)
     response = VerificationClaimResponse.new(
-      user: student, course:, verification_claim: claims[production_id], round:,
+      user: student, course:, verification_claim: claims.fetch(article_title), round:,
       answers: { 'source_access' => 'accessed', 'verdict' => verdicts.last,
                  'disagreement' => disagreement }.compact,
       completed_at: Time.zone.now
