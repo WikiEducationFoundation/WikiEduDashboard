@@ -332,7 +332,8 @@ describe CopyCourse do
           end: '2022-04-30T23:59:59.000Z',
           type: 'ClassroomProgramCourse',
           home_wiki: { id: 1, language: 'en', project: 'wikipedia' },
-          flags: { 'peer_review_count' => 2, 'online_volunteers_enabled' => true },
+          flags: { 'peer_review_count' => 2, 'online_volunteers_enabled' => true,
+                   'purgeable' => true, 'finalized' => true },
           training_library_slug: 'students',
           wikis: [{ language: 'en', project: 'wikipedia' }]
         }
@@ -401,6 +402,10 @@ describe CopyCourse do
 
       it 'uses the ACUWT update path' do
         expect(copied_course.use_acuwt?).to eq(true)
+      end
+
+      it "does not copy the source course's purge state" do
+        expect(copied_course.flags.keys.map(&:to_s)).not_to include('purgeable', 'finalized')
       end
     end
 

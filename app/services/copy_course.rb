@@ -59,6 +59,7 @@ class CopyCourse # rubocop:disable Metrics/ClassLength
     # readers (e.g. peer_review_count) look for symbol keys.
     symbolize_feature_flags(flags_hash)
     force_use_acuwt(flags_hash)
+    drop_purge_state(flags_hash)
   end
 
   def change_type(copied_data)
@@ -103,6 +104,12 @@ class CopyCourse # rubocop:disable Metrics/ClassLength
   def force_use_acuwt(flags_hash)
     flags_hash.delete('use_acuwt')
     flags_hash[:use_acuwt] = true
+  end
+
+  # The copy has none of the source course's timeslices, so the source's purge
+  # state doesn't apply to it.
+  def drop_purge_state(flags_hash)
+    flags_hash.except!('purgeable', 'finalized')
   end
 
   def add_tracked_wikis
