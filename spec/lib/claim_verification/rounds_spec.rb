@@ -34,6 +34,19 @@ describe ClaimVerification::Rounds do
       expect(claims).to all(be_persisted)
       expect(claims.map(&:wiki)).to all(eq(wiki))
     end
+
+    # The harvester numbers footnotes in the diff, so production's records of
+    # these claims mostly carry a different ref_id from the file's (eg
+    # Psychology of art: cite_note-:8-1 harvested, cite_note-:8-24 declared).
+    it 'uses a harvested record whose footnote id differs from the file' do
+      declared = rounds.rounds.first.claims.first
+      harvested = VerificationClaim.create!(declared.attributes.merge(wiki:,
+                                                                      ref_id: 'cite_note-:8-1'))
+      expect { described_class.new.verification_claims }
+        .to change(VerificationClaim, :count).by(8)
+      expect(described_class.new.verification_claims[declared]).to eq(harvested)
+      expect(described_class.new.round_for(harvested).number).to eq(1)
+    end
   end
 
   # The mechanics, against a stand-in declaration so that changing the claims
@@ -99,14 +112,17 @@ describe ClaimVerification::Rounds do
         expect(rounds.verification_claims.values[1]).not_to eq(other)
       end
 
-      it 'ignores another footnote on the same sentence for selection and grading' do
-        fields = claim_fields('B', 101).merge(wiki:, ref_id: 'cite_note-2')
-        other = VerificationClaim.create!(fields)
+      it 'uses a record of the sentence with another footnote id when it is the only one' do
+        other = VerificationClaim.create!(claim_fields('B', 101).merge(wiki:,
+                                                                      ref_id: 'cite_note-2'))
+        expect(rounds.verification_claims.values[1]).to eq(other)
+        expect(rounds.correct?(other, 'full_support')).to be(true)
+      end
+
+      it 'prefers the record with the declared footnote id over an older one' do
+        VerificationClaim.create!(claim_fields('B', 101).merge(wiki:, ref_id: 'cite_note-2'))
         expected = claim_b
         expect(rounds.verification_claims.values[1]).to eq(expected)
-        expect(rounds.round_for(other)).to be_nil
-        expect(rounds.feedback(other, 'full_support')).to be_nil
-        expect(rounds.correct?(other, 'full_support')).to be(false)
       end
     end
 

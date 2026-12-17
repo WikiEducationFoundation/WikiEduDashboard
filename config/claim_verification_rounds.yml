@@ -14,10 +14,12 @@
 # translatewiki.net. The rest of the exercise's copy is in the locales as usual.
 #
 # Each claim is written out in full, so the exercise doesn't depend on any
-# database's ids. The wiki, revision, sentence and footnote identify a
-# claim and source together. The exercise reuses or creates a matching
-# VerificationClaim to track work. Students see the citation and links
-# declared here even if a later harvest changes the stored copy.
+# database's ids. The wiki, revision and sentence identify a claim. The
+# exercise reuses a matching VerificationClaim to track work, preferring one
+# with the declared footnote (`ref_id`), or creates one. Harvested records
+# usually have a different footnote id: the harvester numbers footnotes in
+# the diff, not the full revision. Students see the citation and links
+# declared here even if the stored copy differs.
 # The fields are as the claims were harvested for Fall 2026, with `ref_id` and
 # `context` taken from the full revision; `context` is left out where it is
 # just the sentence.
