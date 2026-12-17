@@ -44,12 +44,11 @@ describe ReprocessArticleCourseUserWikiTimeslices do
         create(:article_course_user_wiki_timeslice,
                course:, article: article1, user: user1, wiki: enwiki,
                start: ts_start, end: ts_end, needs_update: true)
-        create(:article_course_timeslice, course:, article: article1, start: ts_start)
         create(:course_user_wiki_timeslice, course:, user: user1, wiki: enwiki,
                start: ts_start, end: ts_end)
       end
 
-      it 'marks CWT for reaggregation and leaves the ACT/CUWT rows to be rewritten' do
+      it 'marks CWT for reaggregation and leaves the CUWT rows to be rewritten' do
         revision = build(:revision_on_memory,
                          article_id: article1.id, user_id: user1.id, wiki_id: enwiki.id,
                          mw_rev_id: 12345, date: ts_start + 1.hour, error: false)
@@ -64,8 +63,6 @@ describe ReprocessArticleCourseUserWikiTimeslices do
           .to eq(true)
         # The re-scored ACUWT rows are kept, so the reaggregation pass rewrites these rows
         # from them rather than needing them deleted here
-        expect(course.article_course_timeslices.where(article: article1, start: ts_start).count)
-          .to eq(1)
         expect(CourseUserWikiTimeslice.where(course:, start: ts_start).count).to eq(1)
       end
 
@@ -97,7 +94,6 @@ describe ReprocessArticleCourseUserWikiTimeslices do
         create(:article_course_user_wiki_timeslice,
                course:, article: article1, user: user1, wiki: enwiki,
                start: ts_start, end: ts_end, needs_update: true)
-        create(:article_course_timeslice, course:, article: article1, start: ts_start)
       end
 
       it 'still marks CWT for reaggregation' do
@@ -108,8 +104,6 @@ describe ReprocessArticleCourseUserWikiTimeslices do
 
         expect(course.course_wiki_timeslices.where(start: ts_start).first.needs_reaggregation)
           .to eq(true)
-        expect(course.article_course_timeslices.where(article: article1, start: ts_start).count)
-          .to eq(1)
       end
     end
 
@@ -124,8 +118,6 @@ describe ReprocessArticleCourseUserWikiTimeslices do
         create(:article_course_user_wiki_timeslice,
                course:, article: article2, user: user2, wiki: enwiki,
                start: ts_start2, end: ts_end2, needs_update: true)
-        create(:article_course_timeslice, course:, article: article1, start: ts_start)
-        create(:article_course_timeslice, course:, article: article2, start: ts_start2)
       end
 
       it 'processes each period independently' do
@@ -145,7 +137,6 @@ describe ReprocessArticleCourseUserWikiTimeslices do
         described_class.new(course, enwiki).run
 
         expect(course.course_wiki_timeslices.where(needs_reaggregation: true).count).to eq(2)
-        expect(course.article_course_timeslices.count).to eq(2)
       end
     end
   end

@@ -25,8 +25,6 @@ describe UpdateTimeslicesCourseWiki do
       # Add articles courses and timeslices manually
       create(:articles_course, course:, article: wikidata_article)
       create(:articles_course, course:, article:)
-      create(:article_course_timeslice, course:, article: wikidata_article)
-      create(:article_course_timeslice, course:, article:)
 
       # Add course user wiki timeslices manually
       create(:course_user_wiki_timeslice, course:, user:, wiki: enwiki)
@@ -42,7 +40,6 @@ describe UpdateTimeslicesCourseWiki do
       # There is one user, two articles and two wikis
       expect(course.course_wiki_timeslices.count).to eq(14)
       expect(course.course_user_wiki_timeslices.count).to eq(2)
-      expect(course.article_course_timeslices.count).to eq(2)
       expect(course.articles.count).to eq(2)
       expect(course.articles_courses.count).to eq(2)
 
@@ -50,7 +47,6 @@ describe UpdateTimeslicesCourseWiki do
       # There is one user, one article and one wiki
       expect(course.course_wiki_timeslices.count).to eq(7)
       expect(course.course_user_wiki_timeslices.count).to eq(1)
-      expect(course.article_course_timeslices.count).to eq(1)
       expect(course.articles.count).to eq(1)
       expect(course.articles_courses.count).to eq(1)
     end
