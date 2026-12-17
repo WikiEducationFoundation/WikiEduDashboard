@@ -12,6 +12,13 @@ describe AiDetectionSample do
     expect(unit.word_count).to eq(140)
   end
 
+  it 'counts non-breaking spaces as spaces, not as parts of words' do
+    unit = described_class.create!(sample_name: 'test',
+                                   plain_text: "A river crossing of 60 year age.  ")
+
+    expect(unit.word_count).to eq(7)
+  end
+
   it 'requires a sample name and text' do
     expect(described_class.new(plain_text: text)).not_to be_valid
     expect(described_class.new(sample_name: 'test')).not_to be_valid

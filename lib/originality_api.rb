@@ -80,7 +80,7 @@ class OriginalityApi
   # when the text is too short, the API refuses the request, or it ran a
   # different model than requested.
   def inference(text)
-    words = text.to_s.split.size
+    words = text.to_s.scan(/[^[:space:]]+/).size # Unicode spaces count as spaces
     raise TextTooShort, "#{words} words; Originality requires #{MIN_WORDS}" if words < MIN_WORDS
 
     response = connection.post('') { |req| req.body = request_body(text).to_json }

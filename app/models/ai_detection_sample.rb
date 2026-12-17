@@ -97,7 +97,9 @@ class AiDetectionSample < ApplicationRecord
     return if plain_text.blank?
 
     self.text_sha256 = Digest::SHA256.hexdigest(plain_text)
-    self.word_count = plain_text.split.size
+    # [[:space:]] also matches Unicode spaces such as the non-breaking space,
+    # which String#split leaves inside words.
+    self.word_count = plain_text.scan(/[^[:space:]]+/).size
   end
 
   # Factors are simple name → value pairs so they can be flattened into export columns.
