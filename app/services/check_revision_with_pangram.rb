@@ -35,6 +35,7 @@ class CheckRevisionWithPangram
 
   def fetch_title_and_plaintext
     plaintext_service = GetRevisionPlaintext.new(@mw_rev_id, @wiki)
+    @parent_rev_id = plaintext_service.from_rev
     @article_title = plaintext_service.article_title
     @plain_text = plaintext_service.plain_text
   end
@@ -132,29 +133,70 @@ class CheckRevisionWithPangram
     @parser = detector.parse(@pangram_result)
   end
 
+  AI_THRESHOLD = 0.9
   def ai_likely?
-    # As a start, we'll just look at the most-likely window.
-    # In many cases, the max is 1.0, but we'll be a little
-    # more conservative.
-    @parser.max_ai_likelihood > 0.9
+    @parser.max_ai_likelihood > AI_THRESHOLD
   end
 
   # Don't generate an alert for old edits.
   MAX_DAYS_FOR_ALERT = 7
   def generate_alert
-    return if @rev_datetime < MAX_DAYS_FOR_ALERT.days.ago
-    return if alert_already_exists?
+    return if @rev_datetime < MAX_DAYS_FOR_ALERT.days.ago || alert_already_exists?
 
-    AiEditAlert.generate_alert_from_pangram(revision_id: @mw_rev_id,
-                                            user_id: @user_id,
-                                            course_id: @course_id,
-                                            article_id: @article.id,
-                                            article_title: @article_title,
-                                            pangram_details: @parser.pangram_details)
+    details = @parser.pangram_details
+    history = PangramAlert.earlier_page_alerts(@course_id, @article.id, @mw_rev_id)
+    prior = history.select(:id, :type).first
+    emailed_prior = history.exists?(type: 'AiEditAlert')
+    evidence = classify_text(emailed_prior)
+    details[:preexisting_text] = evidence if evidence
+    if PreexistingAiTextAlert.applicable?(evidence, emailed_prior)
+      details[:prior_alert_for_page] = prior.id if prior
+      PreexistingAiTextAlert.create!(**alert_attrs,
+                                     details: details.merge(article_title: @article_title))
+    else
+      add_silent_match_link(details, history, prior) if prior
+      AiEditAlert.generate_alert_from_pangram(**alert_attrs, article_title: @article_title,
+                                              pangram_details: details)
+    end
+  end
+
+  def alert_attrs
+    { revision_id: @mw_rev_id, user_id: @user_id, course_id: @course_id, article_id: @article.id }
+  end
+
+  def add_silent_match_link(details, history, prior)
+    silent_id = if prior.is_a?(PreexistingAiTextAlert)
+                  prior.id
+                else
+                  history.where(type: 'PreexistingAiTextAlert').pick(:id)
+                end
+    details[:prior_alert_for_preexisting_text] = silent_id if silent_id
   end
 
   def alert_already_exists?
-    AiEditAlert.exists?(revision_id: @mw_rev_id)
+    Alert.pangram_alerts.exists?(revision_id: @mw_rev_id)
+  end
+
+  # An earlier ordinary alert on the page already qualifies, so the course-start
+  # lookups are only needed without one.
+  def classify_text(emailed_prior)
+    course_start = Course.where(id: @course_id).pick(:start) unless emailed_prior
+    evidence = ClassifyPreexistingAiText.new(
+      wiki: @wiki, flagged_texts:, page_title: @article_title, page_id: @article.mw_page_id,
+      parent_rev_id: @parent_rev_id, rev_time: @rev_datetime, user_id: @user_id,
+      course_id: @course_id, course_start:
+    ).result
+    # Keep the report compact in alerts.details. Character ranges and per-reference
+    # maps are only needed for the offline evaluation.
+    evidence.merge(windows: evidence[:windows].map { |window| window.slice(:coverage) })
+  rescue StandardError => e
+    Sentry.capture_exception(e, extra: { revision_id: @mw_rev_id, course_id: @course_id })
+    nil
+  end
+
+  # clean_result removes the text from the stored score, leaving the raw windows intact.
+  def flagged_texts
+    @parser.windows.select { |window| window['ai_assistance_score'] > AI_THRESHOLD }.pluck('text')
   end
 
   # Imports the scored result into the RevisionAiScores table, over any failure row
