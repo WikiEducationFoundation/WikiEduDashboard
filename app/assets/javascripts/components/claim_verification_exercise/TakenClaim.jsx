@@ -22,7 +22,7 @@ import { claimsVerified } from './rounds';
   claim and source values are data.
 */
 export const TakenClaim = ({
-  assignment, form, response, courseSlug, round, totalRounds,
+  headingRef, assignment, form, response, courseSlug, round, totalRounds,
   onChooseDifferent, onChecked, onReload
 }) => {
   const claimId = assignment.claim.id;
@@ -73,7 +73,7 @@ export const TakenClaim = ({
         {claimsVerified(done ? round : round - 1, totalRounds)}
       </p>
       <div className="claim-verification-exercise__intro claim-verification-exercise__taken-header">
-        <h1>{I18n.t('claim_verification.your_selected_claim')}</h1>
+        <h1 ref={headingRef} tabIndex={-1}>{I18n.t('claim_verification.your_selected_claim')}</h1>
         {/*
           Switching claims sits up here with the heading, not below the form:
           a student decides their claim isn't the one they want while reading
@@ -100,6 +100,8 @@ export const TakenClaim = ({
         {verifyStep && visibleQuestions(verifyStep, answers).length > 0 && (
           <VerdictCheck
             step={verifyStep}
+            claim={assignment.claim}
+            showExamples={round === 1}
             answers={answers}
             onAnswer={answer}
             response={response}
@@ -121,6 +123,7 @@ export const TakenClaim = ({
 };
 
 TakenClaim.propTypes = {
+  headingRef: PropTypes.object.isRequired,
   assignment: PropTypes.shape({
     claim: PropTypes.object.isRequired,
   }).isRequired,

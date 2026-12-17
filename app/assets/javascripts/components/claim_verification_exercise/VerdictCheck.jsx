@@ -29,11 +29,14 @@ import { isUndetermined } from './rounds';
   checks what Orca says.
 */
 export const VerdictCheck = ({
-  step, answers, onAnswer, response, busy, onCheck, onDisagree, onNext, onChooseDifferent
+  step, claim, showExamples, answers, onAnswer, response, busy, onCheck, onDisagree,
+  onNext, onChooseDifferent
 }) => {
   const verdictQuestion = step.questions.find(question => question.id === 'verdict');
   const disagreementQuestion = step.questions.find(question => question.id === 'disagreement');
-  const [disagreement, setDisagreement] = useState('');
+  const [drafts, setDrafts] = useState({});
+  const disagreement = drafts[answers.verdict] || '';
+  const setDisagreement = text => setDrafts(prev => ({ ...prev, [answers.verdict]: text }));
   const feedbackRef = useRef(null);
   const feedbackTextId = useId();
 
@@ -42,6 +45,11 @@ export const VerdictCheck = ({
   const checked = answers.verdict && response?.attempts?.length
     && response.answers.verdict === answers.verdict ? response : null;
   const wrong = checked && !checked.correct && !isUndetermined(checked);
+
+  const disagreed = done && checked?.answers.disagreement;
+  const feedback = disagreed
+    ? `${I18n.t('claim_verification.responses.outcome_disagreed')} · ${I18n.t('training_status.completed')}`
+    : checked?.feedback;
 
   // A new check or a recorded disagreement changes the response; feedback that
   // was already there when the page loaded is not news.
@@ -65,7 +73,13 @@ export const VerdictCheck = ({
 
   return (
     <section className="cv-form__step">
-      <StepHeader step={step} />
+      <StepHeader step={step} showExamples={showExamples} />
+      <blockquote className="cv-form__claim">{claim.sentence}</blockquote>
+      {claim.source_url && (
+        <a className="cv-form__source" href={claim.source_url} target="_blank" rel="noopener noreferrer">
+          {I18n.t('claim_verification.source_url')}
+        </a>
+      )}
       <form onSubmit={check}>
         <ChoiceQuestion
           question={verdictQuestion}
@@ -80,27 +94,26 @@ export const VerdictCheck = ({
               className="button dark"
               disabled={busy || !answers.verdict || Boolean(checked)}
             >
-              {I18n.t('claim_verification.form.submit')}
+              {I18n.t('claim_verification.form.check_answer')}
             </button>
           </div>
         )}
       </form>
 
-      {checked?.feedback && (
+      {feedback && (
         <div
           ref={feedbackRef}
           tabIndex={-1}
           role="note"
           aria-labelledby={feedbackTextId}
-          className={`cv-feedback ${checked.correct ? 'cv-feedback--correct' : ''}`}
+          className={`cv-feedback ${done ? 'cv-feedback--complete' : ''}`}
         >
-          <p id={feedbackTextId} className="cv-feedback__text">{checked.feedback}</p>
+          <p id={feedbackTextId} className="cv-feedback__text">{feedback}</p>
         </div>
       )}
 
-      {done && checked?.answers.disagreement && (
+      {disagreed && (
         <div className="cv-feedback__disagreement">
-          <p className="cv-form__question-label">{disagreementQuestion?.label}</p>
           <p>{checked.answers.disagreement}</p>
         </div>
       )}
@@ -114,7 +127,7 @@ export const VerdictCheck = ({
           />
           <div className="cv-form__actions">
             <button type="submit" className="button" disabled={busy || !disagreement.trim()}>
-              {I18n.t('claim_verification.form.submit')}
+              {I18n.t('claim_verification.form.submit_disagreement')}
             </button>
           </div>
         </form>
@@ -142,6 +155,11 @@ export const VerdictCheck = ({
 VerdictCheck.propTypes = {
   // The verify step's definition, with its `verdict` and `disagreement` questions.
   step: PropTypes.object.isRequired,
+  claim: PropTypes.shape({
+    sentence: PropTypes.string.isRequired,
+    source_url: PropTypes.string,
+  }).isRequired,
+  showExamples: PropTypes.bool.isRequired,
   answers: PropTypes.object.isRequired,
   onAnswer: PropTypes.func.isRequired,
   response: PropTypes.shape({

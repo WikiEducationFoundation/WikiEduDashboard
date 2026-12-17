@@ -59,7 +59,7 @@ describe 'Claim verification exercise', type: :feature, js: true do
 
   def check_verdict(value)
     choose verdict(value)
-    click_button I18n.t('claim_verification.form.submit')
+    click_button I18n.t('claim_verification.form.check_answer')
   end
 
   def feedback_for(claim, value)
@@ -74,6 +74,53 @@ describe 'Claim verification exercise', type: :feature, js: true do
     round_claim(sentence)
     verification_rounds([first_claim, other_first_claim], [second_claim], [third_claim])
     login_as student
+  end
+
+  it 'moves focus and the viewport to the new screen on a narrow display' do
+    browser = page.driver.browser
+    browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 390, height: 740,
+                                                             deviceScaleFactor: 1, mobile: false)
+    visit "/courses/#{course.slug}/verify_claim"
+    take_claim(other_first_claim.sentence)
+    expect(page).to have_css('.claim-verification-exercise h1:focus')
+    expect(page.evaluate_script('document.activeElement.getBoundingClientRect().top'))
+      .to be_between(0, 739)
+    click_button I18n.t('claim_verification.choose_different_claim')
+    expect(page).to have_css('h1:focus', text: I18n.t('claim_verification.exercise_heading'))
+    click_button I18n.t('claim_verification.back_to_claim')
+    expect(page).to have_css('h1:focus', text: I18n.t('claim_verification.your_selected_claim'))
+  ensure
+    browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
+  end
+
+  it 'keeps each disagreement draft with its verdict' do
+    visit "/courses/#{course.slug}/verify_claim"
+    take_claim(sentence)
+    choose I18n.t('claim_verification.form.source_access_options.accessed')
+    check_verdict('unsupported')
+    field = I18n.t('claim_verification.form.disagreement_label')
+    fill_in field, with: 'The paper never mentions tools.'
+    check_verdict('partial_support')
+    expect(page).to have_field(field, with: '')
+    expect(page).to have_button(I18n.t('claim_verification.form.submit_disagreement'),
+                                disabled: true)
+    check_verdict('unsupported')
+    expect(page).to have_field(field, with: 'The paper never mentions tools.')
+  end
+
+  it 'opens the configured source when a sentence has two footnotes' do
+    real_verification_rounds
+    fields = ClaimVerification::Rounds.new.rounds.first.claims.first.attributes
+    VerificationClaim.create!(fields.merge(wiki:, ref_id: 'cite_note-23',
+                                           cite_text: 'Another study of art',
+                                           source_url: 'https://example.org/other-study'))
+    VerificationClaim.create!(fields.merge(wiki:))
+    visit "/courses/#{course.slug}/verify_claim"
+    take_claim(fields.fetch('sentence'))
+    expect(page).to have_link(I18n.t('claim_verification.source_url'),
+                              href: fields.fetch('source_url'))
+    expect(page).to have_link(I18n.t('claim_verification.find_in_article'),
+                              href: /##{Regexp.escape(fields.fetch('ref_id'))}\z/)
   end
 
   it 'goes through the three rounds with feedback on each verdict, with no page reloads' do
@@ -148,14 +195,14 @@ describe 'Claim verification exercise', type: :feature, js: true do
     # to determine" can't be disagreed with; it offers another claim instead.
     choose verdict('undetermined')
     expect(page).to have_no_css('.cv-feedback')
-    click_button I18n.t('claim_verification.form.submit')
+    click_button I18n.t('claim_verification.form.check_answer')
     expect(page).to have_css('.cv-feedback', text: 'Try another claim.', wait: 10)
     expect(page).to have_no_field(I18n.t('claim_verification.form.disagreement_label'))
     expect(page).to have_button(I18n.t('claim_verification.choose_different_claim'), count: 2)
 
     # The correct verdict finishes the round: the answers lock and "Next" moves on.
     check_verdict('full_support')
-    expect(page).to have_css('.cv-feedback--correct',
+    expect(page).to have_css('.cv-feedback--complete',
                              text: feedback_for(first_claim, 'full_support'), wait: 10)
     expect(page).to have_field(verdict('full_support'), disabled: true)
     expect(page).to have_no_button(I18n.t('claim_verification.choose_different_claim'))
@@ -169,31 +216,42 @@ describe 'Claim verification exercise', type: :feature, js: true do
     take_claim(second_claim.sentence)
     choose I18n.t('claim_verification.form.source_access_options.accessed')
 
+    expect(page).to have_css('.cv-form__claim', text: second_claim.sentence)
+    expect(page).to have_css('details.cv-example:not([open])')
+    find('.cv-example summary').click
+    expect(page).to have_css('.cv-example__case', count: 2)
+
     # Keeping a wrong verdict and saying why also finishes the round.
     check_verdict('full_support')
     expect(page).to have_css('.cv-feedback', text: feedback_for(second_claim, 'full_support'),
                                              wait: 10)
     fill_in I18n.t('claim_verification.form.disagreement_label'), with: 'Page 4 says exactly this.'
-    within('.cv-feedback__disagree') { click_button I18n.t('claim_verification.form.submit') }
+    click_button I18n.t('claim_verification.form.submit_disagreement')
     expect(page).to have_button(I18n.t('application.next'), wait: 10)
     expect(page).to have_content('Page 4 says exactly this.')
+    expect(page).to have_css('.cv-feedback--complete:focus',
+                             text: I18n.t('training_status.completed'))
+    expect(page).to have_no_content(feedback_for(second_claim, 'full_support'))
     click_button I18n.t('application.next')
 
     expect(page).to have_content(claims_verified(2), wait: 10)
     take_claim(third_claim.sentence)
     choose I18n.t('claim_verification.form.source_access_options.accessed')
     check_verdict('unsupported')
-    expect(page).to have_css('.cv-feedback--correct', wait: 10)
+    expect(page).to have_css('.cv-feedback--complete', wait: 10)
     click_button I18n.t('application.next')
 
     # The end: every round's claim and answers, then the comments box, asked
     # once here.
     expect(page).to have_content(claims_verified(3), wait: 10)
+    expect(page).to have_css('.claim-verification-exercise__round',
+                             text: I18n.t('training_status.completed'))
+    expect(page).to have_css('label', text: I18n.t('course_applications.optional'))
     [sentence, second_claim.sentence, third_claim.sentence].each do |text|
       expect(page).to have_content(text)
     end
     fill_in I18n.t('claim_verification.form.other_comments_label'), with: 'Harder than it looks.'
-    click_button I18n.t('claim_verification.form.submit')
+    click_button I18n.t('claim_verification.form.save_comments')
     expect(page).to have_button(I18n.t('claim_verification.form.edit_response'), wait: 10)
     expect(page).to have_content('Harder than it looks.')
 
@@ -258,8 +316,8 @@ describe 'Claim verification exercise', type: :feature, js: true do
 
     it 'lets the student check the same correct verdict' do
       resume_fall_response('full_support')
-      click_button I18n.t('claim_verification.form.submit')
-      expect(page).to have_css('.cv-feedback--correct')
+      click_button I18n.t('claim_verification.form.check_answer')
+      expect(page).to have_css('.cv-feedback--complete')
       click_button I18n.t('application.next')
       expect(page).to have_content(second_claim.sentence)
     end
@@ -268,9 +326,9 @@ describe 'Claim verification exercise', type: :feature, js: true do
       resume_fall_response('unsupported')
       label = I18n.t('claim_verification.form.disagreement_label')
       expect(page).to have_no_field(label)
-      click_button I18n.t('claim_verification.form.submit')
+      click_button I18n.t('claim_verification.form.check_answer')
       fill_in label, with: 'Page 4 only mentions clams.'
-      within('.cv-feedback__disagree') { click_button I18n.t('claim_verification.form.submit') }
+      click_button I18n.t('claim_verification.form.submit_disagreement')
       click_button I18n.t('application.next')
       expect(page).to have_content(second_claim.sentence)
     end
@@ -433,6 +491,8 @@ describe 'Claim verification exercise', type: :feature, js: true do
     end
     within cards[1] do
       expect(page).to have_content(I18n.t('claim_verification.responses.outcome_disagreed'))
+      expect(page).to have_css('.cv-round-outcome__feedback',
+                               text: feedback_for(second_claim, 'full_support'))
       expect(page).to have_content(I18n.t('claim_verification.form.disagreement_label'))
       expect(page).to have_content('Page 4 says exactly this.')
     end

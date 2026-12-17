@@ -104,7 +104,7 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
 
   def check_verdict(value)
     choose verdict(value)
-    click_button I18n.t('claim_verification.form.submit')
+    click_button I18n.t('claim_verification.form.check_answer')
     expect(page).to have_css('.cv-feedback', wait: 10)
   end
 
@@ -139,7 +139,7 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
     shoot_element(verify_step, '06_undetermined')
 
     check_verdict('full_support')
-    expect(page).to have_css('.cv-feedback--correct')
+    expect(page).to have_css('.cv-feedback--complete')
     shoot_element(exercise, '07_round_done')
 
     next_round
@@ -150,11 +150,12 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
     check_verdict('full_support')
     fill_in I18n.t('claim_verification.form.disagreement_label'),
             with: 'The source calls India a hub for clients from many countries.'
-    within('.cv-feedback__disagree') { click_button I18n.t('claim_verification.form.submit') }
+    click_button I18n.t('claim_verification.form.submit_disagreement')
     expect(page).to have_button(I18n.t('application.next'), wait: 10)
     shoot_element(verify_step, '09_disagreed')
 
     next_round
+    shoot_element(exercise, '09b_round_3_picker')
     take_claim('American_pika')
     choose I18n.t('claim_verification.form.source_access_options.accessed')
     check_verdict('unsupported')
@@ -165,7 +166,7 @@ describe 'Fact verification exercise screenshots', type: :feature, js: true,
 
     fill_in I18n.t('claim_verification.form.other_comments_label'),
             with: 'Checking the partial claim took the longest.'
-    click_button I18n.t('claim_verification.form.submit')
+    click_button I18n.t('claim_verification.form.save_comments')
     expect(page).to have_button(I18n.t('claim_verification.form.edit_response'), wait: 10)
     shoot_element("Array.from(document.querySelectorAll('.cv-form__step')).pop()",
                   '11_comments_saved')

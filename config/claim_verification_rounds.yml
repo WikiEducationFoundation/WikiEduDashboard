@@ -14,11 +14,10 @@
 # translatewiki.net. The rest of the exercise's copy is in the locales as usual.
 #
 # Each claim is written out in full, so the exercise doesn't depend on any
-# database's ids. A claim is the `sentence` added in revision `mw_rev_id` of
-# `wiki`, which is how the claim harvester tells claims apart too: where that
-# claim was already harvested (as in production), its VerificationClaim is
-# used as it is; anywhere else one is created from the fields here the first
-# time the exercise is loaded (ClaimVerification::Rounds#verification_claims).
+# database's ids. The wiki, revision, sentence and footnote identify a
+# claim and source together. The exercise reuses or creates a matching
+# VerificationClaim to track work. Students see the citation and links
+# declared here even if a later harvest changes the stored copy.
 # The fields are as the claims were harvested for Fall 2026, with `ref_id` and
 # `context` taken from the full revision; `context` is left out where it is
 # just the sentence.
@@ -127,7 +126,7 @@ rounds:
           full_support: "Check again! This journal article merely outlines one scientific study where researchers made bioscientific (not biological) cards and tested the ideation process of industrial designers. It does not generalize this across industrial designers in general, nor does it suggest that they rely on such tools."
           partial_support: "Check again! While this source mentions using cards with scientific summaries on them, it is a study of a single type of card, and makes no generalizations about whether industrial designers rely on tools like them."
           unsupported: "Correct! This journal article merely outlines one scientific study about a specific tool and does not generalize this across industrial designers in general."
-          contradicted: "Check again! While this source doesn’t confirm that instructional designers rely on these tools, it does discuss one use of them."
+          contradicted: "Check again! While this source doesn’t confirm that industrial designers rely on these tools, it does discuss one use of them."
       - article_title: "American_pika"
         mw_rev_id: 1319297342
         ref_id: "cite_note-16"

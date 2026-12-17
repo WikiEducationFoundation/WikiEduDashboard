@@ -12,12 +12,12 @@ json.rounds @summary.rounds do |status|
   json.number status.round.number
   json.done status.done?
   json.claims status.claims do |claim|
-    json.partial! 'claim', claim:
+    json.partial! 'claim', claim:, rounds:
   end
   if status.response
     json.response do
       json.partial!('claim_verification_responses/response', response: status.response, rounds:)
-      json.claim { json.partial! 'claim', claim: status.response.verification_claim }
+      json.claim { json.partial! 'claim', claim: status.response.verification_claim, rounds: }
     end
   else
     json.response nil
@@ -29,7 +29,7 @@ json.complete @summary.complete?
 json.comments @summary.assignment&.comments
 
 if @summary.current_claim
-  json.assignment { json.partial! 'assignment', assignment: @summary.assignment }
+  json.assignment { json.partial! 'assignment', assignment: @summary.assignment, rounds: }
 else
   json.assignment nil
 end

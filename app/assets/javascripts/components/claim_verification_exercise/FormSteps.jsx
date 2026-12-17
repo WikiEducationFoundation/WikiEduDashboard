@@ -157,16 +157,19 @@ const renderItem = (question, answers, answer, handlers) => {
 };
 
 // A step's heading, instructions and illustration, as declared.
-export const StepHeader = ({ step }) => (
+export const StepHeader = ({ step, showExamples = true }) => (
   <>
     {step.heading && <h2 className="cv-form__step-heading">{step.heading}</h2>}
     {step.instructions && <StepInstructions instructions={step.instructions} />}
-    {ILLUSTRATIONS[step.illustration] && React.createElement(ILLUSTRATIONS[step.illustration])}
+    {ILLUSTRATIONS[step.illustration] && React.createElement(
+      ILLUSTRATIONS[step.illustration], { expanded: showExamples }
+    )}
   </>
 );
 
 StepHeader.propTypes = {
   step: PropTypes.object.isRequired,
+  showExamples: PropTypes.bool,
 };
 
 /*

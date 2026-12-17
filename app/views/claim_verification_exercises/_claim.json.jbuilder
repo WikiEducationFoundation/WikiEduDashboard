@@ -6,10 +6,13 @@
 # same way, so an answer can be checked against what the student saw. URLs are
 # computed by ClaimVerificationHelper. `claim` is a VerificationClaim.
 
+# Legacy responses keep the citation from the original submission.
+json.id claim.id
+claim = rounds.claim_for_display(claim) if rounds
+
 # Only expose the surrounding paragraph when it adds something beyond the claim.
 surrounding = claim.context if claim.context.present? && claim.context != claim.sentence
 
-json.id claim.id
 json.sentence claim.sentence
 json.cite_text claim.cite_text
 json.context surrounding

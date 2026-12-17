@@ -35,6 +35,12 @@ export const RoundOutcome = ({ form, response, roundCount }) => {
           {outcomeLabel(response)}
         </span>
       </p>
+      {response.completed_at && response.answers?.disagreement && response.feedback && (
+        <p className="cv-round-outcome__feedback">
+          <strong>{I18n.t('courses.feedback')}</strong>
+          <q>{response.feedback}</q>
+        </p>
+      )}
       {attempts.length > 0 && (
         <div className="cv-round-outcome__attempts">
           <span className="cv-round-outcome__attempts-label">
@@ -57,6 +63,8 @@ RoundOutcome.propTypes = {
     correct: PropTypes.bool,
     completed_at: PropTypes.string,
     skipped: PropTypes.bool,
+    answers: PropTypes.shape({ disagreement: PropTypes.string }),
+    feedback: PropTypes.string,
     attempts: PropTypes.arrayOf(PropTypes.shape({ verdict: PropTypes.string })),
   }).isRequired,
   roundCount: PropTypes.number.isRequired,

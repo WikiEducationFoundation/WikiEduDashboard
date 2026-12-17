@@ -25,7 +25,9 @@ const takeErrorMessage = (error) => {
   `onReturnToClaim` is given only when the student already has a claim in this
   round, and is the way back to it without taking a different one.
 */
-export const RoundPicker = ({ round, totalRounds, courseSlug, onTaken, onReturnToClaim }) => {
+export const RoundPicker = ({
+  headingRef, round, totalRounds, courseSlug, onTaken, onReturnToClaim
+}) => {
   const [taking, setTaking] = useState(false);
   const [error, setError] = useState(null);
 
@@ -42,17 +44,10 @@ export const RoundPicker = ({ round, totalRounds, courseSlug, onTaken, onReturnT
 
   return (
     <div className="container narrow claim-verification-exercise">
-      {onReturnToClaim && (
-        <div className="cv-preview-return">
-          <button type="button" className="button" onClick={onReturnToClaim}>
-            ← {I18n.t('claim_verification.back_to_claim')}
-          </button>
-        </div>
-      )}
       <div className="claim-verification-exercise__intro">
-        <h1>{I18n.t('claim_verification.exercise_heading')}</h1>
+        <h1 ref={headingRef} tabIndex={-1}>{I18n.t('claim_verification.exercise_heading')}</h1>
         {/* The introduction belongs at the start; later rounds get straight to it. */}
-        {round.number === 1 && (
+        {round.number === 1 && !onReturnToClaim && (
           <>
             <p>{I18n.t('claim_verification.intro_p1')}</p>
             <p>{I18n.t('claim_verification.intro_p2')}</p>
@@ -64,6 +59,13 @@ export const RoundPicker = ({ round, totalRounds, courseSlug, onTaken, onReturnT
         </p>
         <h2>{stepHeading('select_claim')}</h2>
       </div>
+      {onReturnToClaim && (
+        <div className="cv-preview-return">
+          <button type="button" className="button" onClick={onReturnToClaim}>
+            ← {I18n.t('claim_verification.back_to_claim')}
+          </button>
+        </div>
+      )}
       {error && <p className="cv-form__error" role="alert">{error}</p>}
       <ul className="claim-verification-exercise__choices">
         {round.claims.map(claim => (
@@ -98,6 +100,7 @@ export const RoundPicker = ({ round, totalRounds, courseSlug, onTaken, onReturnT
 };
 
 RoundPicker.propTypes = {
+  headingRef: PropTypes.object.isRequired,
   round: PropTypes.shape({
     number: PropTypes.number.isRequired,
     claims: PropTypes.arrayOf(PropTypes.shape({

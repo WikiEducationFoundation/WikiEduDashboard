@@ -23,8 +23,8 @@ describe ClaimVerification::Rounds do
     it 'writes out every claim a student is shown, with no database ids' do
       rounds.rounds.flat_map(&:claims).each do |claim|
         expect(claim.fields.keys).not_to include('id')
-        expect(claim.fields.values_at('article_title', 'mw_rev_id', 'sentence', 'cite_text',
-                                      'source_url')).to all(be_present)
+        expect(claim.fields.values_at('article_title', 'mw_rev_id', 'ref_id', 'sentence',
+                                      'cite_text', 'source_url')).to all(be_present)
       end
     end
 
@@ -99,11 +99,14 @@ describe ClaimVerification::Rounds do
         expect(rounds.verification_claims.values[1]).not_to eq(other)
       end
 
-      it 'uses the oldest record when a claim has more than one' do
-        claim_b
-        VerificationClaim.create!(claim_fields('B', 101).merge('wiki' => wiki,
-                                                               'ref_id' => 'cite_note-2'))
-        expect(rounds.verification_claims.values[1]).to eq(claim_b)
+      it 'ignores another footnote on the same sentence for selection and grading' do
+        fields = claim_fields('B', 101).merge(wiki:, ref_id: 'cite_note-2')
+        other = VerificationClaim.create!(fields)
+        expected = claim_b
+        expect(rounds.verification_claims.values[1]).to eq(expected)
+        expect(rounds.round_for(other)).to be_nil
+        expect(rounds.feedback(other, 'full_support')).to be_nil
+        expect(rounds.correct?(other, 'full_support')).to be(false)
       end
     end
 

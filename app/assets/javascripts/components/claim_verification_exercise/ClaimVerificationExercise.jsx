@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useDispatch } from 'react-redux';
 import { useLocation } from 'react-router-dom';
@@ -52,6 +52,20 @@ const ClaimVerificationExercise = ({ course }) => {
     load();
   }, [course.slug, responsesPage]);
 
+  // Internal transitions replace the whole screen without changing the URL.
+  // Leave initial page focus alone, and move it only when the heading changes.
+  const headingRef = useRef(null);
+  const previousHeading = useRef(null);
+  useLayoutEffect(() => {
+    const heading = headingRef.current;
+    if (!heading || heading === previousHeading.current) { return; }
+    if (previousHeading.current) {
+      heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+      heading.focus({ preventScroll: true });
+    }
+    previousHeading.current = heading;
+  });
+
   if (responsesPage) { return <ResponsesPage course={course} />; }
   if (!state) { return <Loading />; }
 
@@ -80,7 +94,6 @@ const ClaimVerificationExercise = ({ course }) => {
 
   // Move on to the next round or catch up with a claim taken in another tab.
   const reload = () => {
-    window.scrollTo(0, 0);
     setState(null);
     load();
   };
@@ -88,6 +101,7 @@ const ClaimVerificationExercise = ({ course }) => {
   if (state.complete) {
     return (
       <ExerciseComplete
+        headingRef={headingRef}
         rounds={state.rounds}
         form={state.form}
         comments={state.comments}
@@ -100,6 +114,7 @@ const ClaimVerificationExercise = ({ course }) => {
   if (state.assignment && !choosing) {
     return (
       <TakenClaim
+        headingRef={headingRef}
         key={state.assignment.claim.id}
         assignment={state.assignment}
         form={state.form}
@@ -116,6 +131,7 @@ const ClaimVerificationExercise = ({ course }) => {
 
   return (
     <RoundPicker
+      headingRef={headingRef}
       round={round}
       totalRounds={state.rounds.length}
       courseSlug={course.slug}

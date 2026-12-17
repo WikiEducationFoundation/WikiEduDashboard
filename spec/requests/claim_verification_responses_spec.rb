@@ -385,6 +385,15 @@ describe 'Claim verification responses', type: :request do
       expect(questions.pluck('id')).to include(*VerificationClaimResponse.last.answers.keys)
     end
 
+    it 'keeps an older submission’s own citation when its claim is in the new rounds' do
+      verification_rounds([claim])
+      claim.update!(cite_text: 'Original submission citation')
+      login_as instructor
+      get "/courses/#{course.slug}/verify_claim/responses.json"
+      expect(response.parsed_body['responses'].first['claim']['cite_text'])
+        .to eq('Original submission citation')
+    end
+
     it 'marks a response from before the rounds as legacy, with nothing about rounds' do
       login_as instructor
       get "/courses/#{course.slug}/verify_claim/responses.json"
@@ -407,6 +416,13 @@ describe 'Claim verification responses', type: :request do
                                    .update!(comments: 'Harder than it looks.')
         login_as instructor
         get "/courses/#{course.slug}/verify_claim/responses.json"
+      end
+
+      it 'shows instructors the same configured source even if the harvest changes' do
+        claim.update!(source_url: 'https://example.org/new-source')
+        get "/courses/#{course.slug}/verify_claim/responses.json"
+        expect(response.parsed_body['responses'].first['claim']['source_url'])
+          .to eq('https://example.com/otters')
       end
 
       it 'says how each round went, with every verdict checked' do

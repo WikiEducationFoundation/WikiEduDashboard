@@ -40,7 +40,7 @@ describe 'Fact Verification feedback, used with a screen reader',
     I18n.t("claim_verification.form.verdict_options.#{value}")
   end
 
-  # Picks a verdict, puts focus on the verify step's Submit button (the first
+  # Picks a verdict, puts focus on the verify step's Check answer button (the first
   # form action on the page; the disagreement's comes after it) the way
   # tabbing to it would, and presses Return, returning what Orca said. Orca
   # follows a scripted focus change only after some real input, which the
@@ -68,6 +68,19 @@ describe 'Fact Verification feedback, used with a screen reader',
     check_with_return('unsupported')
     spoken = check_with_return('contradicted')
     expect(times_said(spoken, "Feedback on #{claim.id} for contradicted")).to eq(1)
+    expect(times_said(spoken, "Feedback on #{claim.id} for unsupported")).to eq(0)
+  end
+
+  it 'announces completion in place of the old feedback after a disagreement' do
+    check_with_return('unsupported')
+    fill_in I18n.t('claim_verification.form.disagreement_label'), with: 'The study mentions fish.'
+    move_screen_reader_to('.cv-feedback__disagree button')
+    page.execute_script("document.querySelector('.cv-feedback__disagree button').focus()")
+    screen_reader_settle
+    spoken = press('Return')
+    expect(page).to have_css('.cv-feedback--complete', wait: 10)
+    spoken += screen_reader_speech_during { sleep 1 }
+    expect(times_said(spoken, I18n.t('training_status.completed'))).to eq(1)
     expect(times_said(spoken, "Feedback on #{claim.id} for unsupported")).to eq(0)
   end
 

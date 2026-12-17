@@ -2060,7 +2060,7 @@ en:
       step_verify: "Verify the claim"
       # Markdown: the tips render as a bulleted list under the paragraph.
       verify_instructions: |
-        Once you’ve found the cited source, determine how well it supports the claim you’ve chosen. If you find exactly where the information came from, note where in the document you found it.
+        Once you’ve found the cited source, determine how well it supports the claim you’ve chosen.
 
         Tips for verification:
 
@@ -2105,6 +2105,9 @@ en:
         failed_source_alt: 'Screenshot of a PDF of the cited Burnell 2001 journal article. A search bar has no results for “Revolutionary Socialist Party".'
         failed_conclusion_html: "Because you can’t find key words from the claim anywhere in the %{source_link}, this fails verification, so you would select “No — the source does not cover what the claim says.”"
         failed_source_link_text: "source text"
+      check_answer: Check answer
+      submit_disagreement: Submit disagreement
+      save_comments: Save comments
       submit: Submit
       submitted_heading: "Submitted response"
       edit_response: Edit response

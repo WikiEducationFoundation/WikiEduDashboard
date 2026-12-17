@@ -11,7 +11,7 @@ module ClaimVerification
   #
   # The file writes each claim out in full (DeclaredClaim) rather than naming
   # a database id, so it means the same in every environment. A claim is
-  # matched to its VerificationClaim by wiki, revision and sentence, and
+  # matched to its VerificationClaim by wiki, revision, sentence and footnote, and
   # `verification_claims` creates any the database doesn't have yet.
   #
   # The feedback is English-only and lives in that file rather than the locales
@@ -54,6 +54,14 @@ module ClaimVerification
     # more than one record, the oldest is used, so the choice is stable.
     def verification_claims
       @verification_claims ||= find_or_create_verification_claims
+    end
+
+    # A harvest may refresh citation text or URLs. Keep the stored record
+    # for tracking work, but show the source the feedback was written for.
+    def claim_for_display(claim)
+      declared = declared_claim_for(claim)
+      return claim unless declared
+      VerificationClaim.new(declared.attributes.merge(wiki: claim.wiki))
     end
 
     # The round a VerificationClaim is offered in, or nil for a claim that

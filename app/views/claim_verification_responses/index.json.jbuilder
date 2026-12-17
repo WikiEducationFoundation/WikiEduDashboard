@@ -24,7 +24,8 @@ json.responses @responses do |response|
   json.username response.user.username
   json.real_name real_names[response.user_id]
   json.claim do
-    json.partial! 'claim_verification_exercises/claim', claim: response.verification_claim
+    json.partial! 'claim_verification_exercises/claim', claim: response.verification_claim,
+                                                        rounds: response.legacy? ? nil : rounds
   end
   json.partial!('response', response:, rounds:)
   # Left unfinished for another claim: one of the student's claims in the
@@ -40,7 +41,8 @@ json.pending @pending do |assignment|
   json.username assignment.user.username
   json.real_name real_names[assignment.user_id]
   json.claim do
-    json.partial! 'claim_verification_exercises/claim', claim: assignment.verification_claim
+    json.partial! 'claim_verification_exercises/claim', claim: assignment.verification_claim,
+                                                        rounds:
   end
   json.taken_at assignment.updated_at
 end

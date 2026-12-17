@@ -68,6 +68,19 @@ describe 'Claim verification exercise', type: :request do
   before { verification_rounds([claim_one, claim_two], [claim_three], [claim_four]) }
 
   describe 'GET state' do
+    it 'keeps the declared source on the picker and assignment after a harvest' do
+      url = claim_one.source_url
+      claim_one.update!(source_url: 'https://example.org/changed', cite_text: 'Changed citation')
+      VerificationClaimAssignment.create!(user: student, course:, verification_claim: claim_one)
+      get "/courses/#{course.slug}/verify_claim/state"
+      body = response.parsed_body
+      [body['assignment']['claim'], body['rounds'].first['claims'].first].each do |claim|
+        expect(claim).to include('id' => claim_one.id, 'source_url' => url,
+                                 'cite_text' => 'Riedman 1990')
+      end
+      expect(claim_one.reload.cite_text).to eq('Changed citation')
+    end
+
     it 'lists the rounds and their claims, starting on the first' do
       get "/courses/#{course.slug}/verify_claim/state"
       body = response.parsed_body
