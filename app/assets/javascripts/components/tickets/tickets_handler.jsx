@@ -12,10 +12,22 @@ import { isOpenNeedHelpTicket, isOpenPriorityTicket } from './util';
 import { fetchTickets, sortTickets, setInitialTicketFilters, showAllOpenTickets } from '../../actions/tickets_actions';
 import { getFilteredTickets, getOpenNeedHelpTickets, getOpenPriorityTickets } from '../../selectors';
 
+const EMPTY_SEARCH_QUERY = {
+  by_email_or_username: '',
+  in_subject: '',
+  in_content: '',
+  by_course: ''
+};
+
+const getCourseSearchParamInURL = () => {
+  const urlParams = new URLSearchParams(window.location.search);
+  return urlParams.get('search_by_course');
+};
+
 const TicketsHandler = () => {
   const [page, setPage] = useState(0);
   const [mode, setMode] = useState('filter');
-  const [searchQuery, setSearchQuery] = useState({ by_email_or_username: '', in_subject: '', in_content: '', by_course: '', });
+  const [searchQuery, setSearchQuery] = useState(EMPTY_SEARCH_QUERY);
 
   const dispatch = useDispatch();
   const tickets = useSelector(state => state.tickets);
@@ -23,35 +35,38 @@ const TicketsHandler = () => {
   const openNeedHelpTickets = useSelector(state => getOpenNeedHelpTickets(state));
   const openPriorityTickets = useSelector(state => getOpenPriorityTickets(state));
 
+  const runSearch = (query) => {
+    setPage(0);
+    setMode('search');
+    dispatch(fetchTickets(query));
+  };
+
   useEffect(() => {
     const searchByCourseParamInURL = getCourseSearchParamInURL();
 
     if (searchByCourseParamInURL) {
-      setSearchQuery(prevState => ({ ...prevState, by_course: searchByCourseParamInURL }));
-      dispatch(fetchTickets(searchQuery));
+      const initialSearchQuery = { ...EMPTY_SEARCH_QUERY, by_course: searchByCourseParamInURL };
+      setSearchQuery(initialSearchQuery);
+      dispatch(setInitialTicketFilters());
+      runSearch(initialSearchQuery);
     } else if (!tickets.all.length) {
       dispatch(fetchTickets());
       dispatch(setInitialTicketFilters());
     }
   }, []);
 
-  const getCourseSearchParamInURL = () => {
-    const urlParams = new URLSearchParams(window.location.search);
-    return urlParams.get('search_by_course');
-  };
-
   const updateSearchQuery = (e, queryKey) => {
     setSearchQuery(prevState => ({ ...prevState, [queryKey]: e.target.value }));
   };
 
   const doSearch = () => {
-    setMode('search');
-    dispatch(fetchTickets(searchQuery));
+    runSearch(searchQuery);
   };
 
   const clearSearch = () => {
+    setPage(0);
     setMode('filter');
-    setSearchQuery({ by_email_or_username: '', in_subject: '', in_content: '', by_course: '', });
+    setSearchQuery(EMPTY_SEARCH_QUERY);
     dispatch(fetchTickets());
   };
 
