@@ -20,13 +20,15 @@ module ClaimVerification
   # - required: submission is blocked until this is answered
   # - visible_when: { other question id => [answers] | true }; asked only when
   #   that earlier answer is one of those, or any answer at all (see AnswerGate)
+  # - retired: no longer asked or accepted, but kept so that responses recorded
+  #   with an answer to it still show that answer under its question
   FormQuestion = Data.define(:id, :type, :options, :retired_options, :required,
-                             :visible_when, :action) do
+                             :visible_when, :action, :retired) do
     def self.from_config(config)
       new(id: config.fetch('id'), type: config.fetch('type'),
           options: config['options'] || [], retired_options: config['retired_options'] || [],
           required: config['required'] || false, visible_when: config['visible_when'] || {},
-          action: config['action'])
+          action: config['action'], retired: config['retired'] || false)
     end
 
     def choice?
@@ -40,9 +42,9 @@ module ClaimVerification
     end
 
     # Whether this question is asked at all, given the answers so far. A
-    # question with no `visible_when` is always asked.
+    # question with no `visible_when` is always asked; a retired one never is.
     def applicable?(answers)
-      AnswerGate.open?(visible_when, answers)
+      !retired && AnswerGate.open?(visible_when, answers)
     end
 
     def label

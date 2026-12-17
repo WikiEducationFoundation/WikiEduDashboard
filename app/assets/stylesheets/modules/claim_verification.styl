@@ -15,6 +15,8 @@
     h1
       font-size 2em
       margin-bottom 14px
+      // Keep the progress line and heading below the sticky course navigation.
+      scroll-margin-top 9rem
     // The step heading. Keeps the size it had while it was this block's h1 — the
     // title above has taken that level, not its prominence in the layout. Sits
     // clear of the intro copy above and close to its own instruction line below.
@@ -163,6 +165,52 @@
   &__detail-source
     margin-bottom 22px
 
+  // Which of the three rounds this is, as a small line above the heading.
+  &__round
+    margin 0 0 6px 0
+    font-size .9em
+    font-weight 600
+    color $text_med
+
+  // A round's claims to choose from: one card each, the article as a small
+  // label over the claim, and the button to take it.
+  &__choices
+    list-style none
+    margin 20px 0 0 0
+    padding 0
+
+  &__choice
+    border 1px solid $border_lt
+    border-left 4px solid $brand_primary
+    border-radius 4px
+    background white
+    padding 20px 24px
+    margin-bottom 16px
+
+  &__choice-article
+    margin 0 0 6px 0
+    font-size .85em
+    font-weight 600
+    color $text_med
+
+  &__choice-text
+    margin 0 0 16px 0
+    padding 0
+    border 0
+    font-family $header-font
+    font-size 1.25em
+    line-height 1.45
+    color $text_dk
+
+  // The end of the exercise: each round's claim and answers.
+  &__round-summary
+    border-top 1px solid $border_lt
+    padding-top 18px
+    margin-bottom 24px
+    h2
+      font-size 1.1em
+      margin 0 0 10px 0
+
   &__empty
     color $text_med
 
@@ -247,7 +295,21 @@
     a
       overflow-wrap break-word
 
+  &__claim
+    border-left 3px solid $brand_primary
+    padding 12px 16px
+    margin 0 0 12px
+    background $bg_light_gray
+    font-size 1.1em
+    color $text_dk
+    line-height 1.5
+
+  &__source
+    display inline-block
+    margin-bottom 20px
+
   &__question
+    min-width 0
     border 0
     padding 0
     margin 0 0 22px 0
@@ -325,9 +387,46 @@
     color $warning_text
     margin-bottom 14px
 
+  // The find-the-source step, held once the round is done. Only the
+  // `disabled` state is wanted from the fieldset, not its box.
+  &__locked
+    border 0
+    margin 0
+    padding 0
+    min-width 0
+
   &__actions
     display flex
     gap 10px
+
+// The feedback on a checked verdict: a band under the question, green when
+// the round is complete. It takes focus when it arrives, so a screen reader
+// reads it; the outline shows where focus went.
+.cv-feedback
+  max-width 44em
+  margin 18px 0
+  padding 14px 18px
+  background $bg_light_gray
+  border-left 3px solid $warning_text
+  border-radius 0 4px 4px 0
+  &--complete
+    border-left-color $success_text
+  &:focus-visible
+    outline 2px solid $brand_primary
+    outline-offset 2px
+
+  &__text
+    margin 0
+    color $text_dk
+    line-height 1.5
+
+  &__disagree
+    margin-top 18px
+
+  &__disagreement
+    margin 18px 0
+    overflow-wrap anywhere
+    white-space pre-wrap
 
 // A worked example inside a form step (the verify step's screenshot pairs):
 // a lead-in, then one section per case, each with its figures stacked and a
@@ -348,6 +447,9 @@
     max-width 44em
 
   &__lead
+    cursor pointer
+    font-weight 600
+    color $brand_primary
     margin 0 0 12px 0
 
   &__case
@@ -455,6 +557,62 @@
     font-size 1em
 
 // A submitted response's answers, below the claim and source it answers.
+// How a round stands, for an instructor reading a response: which round, the
+// outcome, then the verdicts checked in order as a run of small tags.
+.cv-round-outcome
+  margin 0 0 16px 0
+
+  &__feedback
+    padding 10px 14px
+    background $bg_light_gray
+    border-left 3px solid $brand_primary
+    color $text_dk
+    line-height 1.5
+    strong
+      display block
+      margin-bottom 4px
+
+  &__round
+    margin 0 0 8px 0
+    font-size .9em
+    font-weight 600
+    color $text_med
+
+  &__status
+    color $text_dk
+    &--correct
+      color $success_text
+
+  &__attempts
+    display flex
+    flex-wrap wrap
+    align-items baseline
+    gap 6px 10px
+    font-size .9em
+    ol
+      display flex
+      flex-wrap wrap
+      gap 6px
+      list-style none
+      margin 0
+      padding 0
+    li
+      padding 2px 8px
+      color $text_dk
+      border 1px solid $border_lt
+      border-radius 10px
+      background $bg_light_gray
+
+  &__attempts-label
+    color $text_med
+
+.cv-exercise-comments
+  p
+    margin 0
+    color $text_dk
+    white-space pre-wrap
+    overflow-wrap anywhere
+
 .cv-claim-response__answers
   margin-top 22px
 
@@ -726,6 +884,7 @@
     font-size .9em
 
 @media (max-width: 600px)
+  .cv-form__step,
   .claim-verification-exercise__claim,
   .claim-verification-exercise__source
     padding 20px 22px

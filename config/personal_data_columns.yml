@@ -56,6 +56,8 @@ scrub:
     wiki_token: nullify
     wiki_secret: nullify
     chat_password: nullify
+  verification_claim_assignments:
+    comments: nullify
   verification_claim_responses:
     answers: nullify
 
@@ -127,6 +129,7 @@ keep:
                   email_preferences, image_file_link]
   users: [username, locale, chat_id]
   valid_grant_ids: [grant_id]
+  verification_claim_responses: [attempts, round]
   verification_claims: [archive_url, article_title, cite_text, context, ref_id, sentence,
                         source_url, subject]
   versions: [item_type, event, whodunnit, object]

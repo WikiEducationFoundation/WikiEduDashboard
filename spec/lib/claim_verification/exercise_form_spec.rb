@@ -13,14 +13,13 @@ describe ClaimVerification::ExerciseForm do
   # A path through the exercise where the student got the source, answering
   # every required question.
   let(:complete_answers) do
-    { 'source_appropriate' => 'appropriate', 'meets_rs_policy' => 'generally_reliable',
-      'source_access' => 'accessed', 'verdict' => 'full_support' }
+    { 'source_access' => 'accessed', 'verdict' => 'full_support' }
   end
 
   describe 'the declared steps' do
     it 'numbers the steps that show a heading, continuing the exercise count' do
       numbered = form.steps.select(&:numbered?)
-      expect(numbered.map(&:number)).to eq((3..(2 + numbered.length)).to_a)
+      expect(numbered.map(&:number)).to eq((2..(1 + numbered.length)).to_a)
     end
 
     it 'gives an unnumbered step no heading' do
@@ -33,14 +32,19 @@ describe ClaimVerification::ExerciseForm do
       expect(step.heading).to eq("Step #{step.number}: Find the source")
     end
 
-    it 'asks the source-evaluation step before the source is tracked down' do
-      expect(form.steps.map(&:id).first(2)).to eq(%w[evaluate_source find_source])
+    it 'asks the find-the-source step first, the source evaluation being retired' do
+      expect(form.steps.reject(&:retired).map(&:id).first).to eq('find_source')
     end
   end
 
   describe '#answer_keys' do
     it 'names every question, whatever the path through the exercise' do
-      expect(form.answer_keys).to include('source_appropriate', 'source_access', 'verdict')
+      expect(form.answer_keys).to include('source_access', 'source_access_notes', 'verdict')
+    end
+
+    it 'leaves out retired questions, which are no longer accepted' do
+      expect(form.answer_keys).not_to include('source_appropriate', 'claim_location',
+                                              'other_comments')
     end
 
     it 'has no duplicates, since each key stores one answer' do
@@ -65,22 +69,12 @@ describe ClaimVerification::ExerciseForm do
     end
 
     it 'asks the ungated questions whatever the answers' do
-      expect(form.applicable_questions({}).map(&:id)).to include('source_appropriate')
+      expect(form.applicable_questions({}).map(&:id)).to eq(['source_access'])
     end
 
-    it 'holds back the closing comments until the source-access answer is in' do
-      expect(form.applicable_questions({}).map(&:id)).not_to include('other_comments')
-    end
-
-    # Whichever way the student answers it — the point of gating on `true`
-    # rather than a list, so a new source_access option can't leave the comments
-    # behind. Derived from the declared options for the same reason.
-    it 'asks the closing comments on every source-access answer' do
-      source_access = form.questions.find { |question| question.id == 'source_access' }
-      asked = source_access.options.map do |option|
-        form.applicable_questions('source_access' => option).map(&:id)
-      end
-      expect(asked).to all(include('other_comments'))
+    it 'never asks a retired question, whatever the answers' do
+      asked = form.applicable_questions(complete_answers).map(&:id)
+      expect(asked).not_to include('source_appropriate', 'claim_location', 'other_comments')
     end
   end
 
@@ -100,8 +94,14 @@ describe ClaimVerification::ExerciseForm do
     end
 
     it 'drops blank answers rather than storing them' do
-      submitted = complete_answers.merge('claim_location' => '')
-      expect(form.applicable_answers(submitted).keys).not_to include('claim_location')
+      submitted = { 'source_access' => 'inaccessible', 'source_access_notes' => '' }
+      expect(form.applicable_answers(submitted).keys).not_to include('source_access_notes')
+    end
+
+    it 'drops answers to retired questions' do
+      submitted = complete_answers.merge('source_appropriate' => 'appropriate',
+                                         'claim_location' => 'Page 4')
+      expect(form.applicable_answers(submitted)).to eq(complete_answers)
     end
 
     it 'accepts string or symbol keys from the client' do
@@ -116,8 +116,8 @@ describe ClaimVerification::ExerciseForm do
     end
 
     it 'reports a required question left unanswered' do
-      expect(form.errors_in(complete_answers.except('source_appropriate')))
-        .to include(/source_appropriate is required/)
+      expect(form.errors_in(complete_answers.except('verdict')))
+        .to include(/verdict is required/)
     end
 
     it 'reports a choice answered with something it does not offer' do
@@ -159,7 +159,11 @@ describe ClaimVerification::ExerciseForm do
             'illustration' => 'colour_wheel',
             'questions' => [{ 'id' => 'shade', 'type' => 'text' }] },
           { 'id' => 'note', 'visible_when' => { 'colour' => true },
-            'questions' => [{ 'id' => 'why', 'type' => 'text' }] }
+            'questions' => [{ 'id' => 'why', 'type' => 'text' },
+                            { 'id' => 'why_before', 'type' => 'text', 'retired' => true }] },
+          { 'id' => 'old', 'retired' => true,
+            'questions' => [{ 'id' => 'size', 'type' => 'choice', 'required' => true,
+                              'options' => %w[big small] }] }
         ] }
     end
 
@@ -169,8 +173,8 @@ describe ClaimVerification::ExerciseForm do
       expect(form.answer_keys).to eq(%w[colour shade why])
     end
 
-    it 'numbers from the declared first step number' do
-      expect(form.steps.map(&:number)).to eq([1, 2, 3])
+    it 'numbers from the declared first step number, skipping a retired step' do
+      expect(form.steps.map(&:number)).to eq([1, 2, 3, nil])
     end
 
     it 'validates a choice against the options the declaration gives it' do
@@ -199,7 +203,7 @@ describe ClaimVerification::ExerciseForm do
     # The SPA knows which illustration components exist; the declaration just
     # names one, and most steps name none.
     it 'passes a step\'s illustration through as declared' do
-      expect(form.steps.map(&:illustration)).to eq([nil, 'colour_wheel', nil])
+      expect(form.steps.map(&:illustration)).to eq([nil, 'colour_wheel', nil, nil])
     end
 
     it 'gates a step on the answer the declaration names' do
@@ -227,6 +231,23 @@ describe ClaimVerification::ExerciseForm do
       expect(form.applicable_answers('colour' => 'blue', 'pick_another' => 'yes'))
         .to eq('colour' => 'blue')
       expect(form.errors_in('colour' => 'blue')).to be_empty
+    end
+
+    # Retired items stay declared, so recorded answers can still be labelled,
+    # but are never asked, required or accepted.
+    it 'keeps retired questions declared but never asks them' do
+      expect(form.questions.map(&:id)).to include('why_before', 'size')
+      expect(form.applicable_questions('colour' => 'red').map(&:id)).to eq(%w[colour shade why])
+    end
+
+    it 'does not require a question in a retired step' do
+      expect(form.errors_in('colour' => 'red')).to be_empty
+    end
+
+    it 'does not accept answers to retired questions' do
+      expect(form.answer_keys).not_to include('why_before', 'size')
+      expect(form.applicable_answers('colour' => 'red', 'why_before' => 'Because', 'size' => 'big'))
+        .to eq('colour' => 'red')
     end
 
     it 'names the action a prompt performs' do

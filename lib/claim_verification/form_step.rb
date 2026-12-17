@@ -16,21 +16,27 @@ module ClaimVerification
   # instructions and its questions (the verify step's worked example); nil for
   # steps that have none. The name is passed through as declared — the SPA
   # knows which components exist.
-  FormStep = Data.define(:id, :number, :questions, :visible_when, :illustration) do
+  #
+  # A `retired` step is no longer asked, but its questions are kept so that
+  # responses recorded while it was asked still read correctly. It has no
+  # number, so the steps still asked number on without a gap.
+  FormStep = Data.define(:id, :number, :questions, :visible_when, :illustration,
+                         :retired) do
     def self.from_config(config, number:)
       new(id: config.fetch('id'), number:,
           questions: (config['questions'] || []).map { |q| FormQuestion.from_config(q) },
           visible_when: config['visible_when'] || {},
-          illustration: config['illustration'])
+          illustration: config['illustration'], retired: config['retired'] || false)
     end
 
     def numbered?
       !number.nil?
     end
 
-    # Whether the step is shown at all, given the answers so far.
+    # Whether the step is shown at all, given the answers so far. A retired
+    # step never is.
     def applicable?(answers)
-      AnswerGate.open?(visible_when, answers)
+      !retired && AnswerGate.open?(visible_when, answers)
     end
 
     # "Step 4: Find the source" — the number is composed in, not part of the copy.
