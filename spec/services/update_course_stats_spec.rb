@@ -128,16 +128,41 @@ describe UpdateCourseStats do
       travel_back
     end
 
-    it 'does not import average views of edited articles after the first update' do
+    it 'imports average views in the first update, except for articles first edited recently' do
       VCR.use_cassette 'course_update' do
         subject
       end
 
+      # First edited a week before the update, so its views are imported right away
+      older_article = Article.find_by(mw_page_id: 6901525)
+      older_article_course = ArticlesCourses.find_by(article_id: older_article.id)
+      expect(older_article_course.average_views).not_to be_nil
+      expect(older_article_course.average_views_updated_at).to eq(Date.new(2018, 12, 1))
+
+      # First edited less than two days before the update, so it waits for a later one
       article = Article.find_by(mw_page_id: 1786948)
       article_course = ArticlesCourses.find_by(article_id: article.id)
       expect(article_course.average_views).to be_nil
       expect(article_course.average_views_updated_at).to be_nil
       expect(article_course.first_revision).to eq('2018-11-29 18:08:41'.to_datetime)
+    end
+
+    # A full update recreates the articles courses records, so their average views
+    # have to be fetched again in that same update: an ended course gets no later one.
+    it 'imports average views when an ended course gets a full update' do
+      VCR.use_cassette 'course_update' do
+        subject
+      end
+
+      travel_to Date.new(2019, 3, 1)
+      course.update(needs_update: true)
+      VCR.use_cassette 'course_update' do
+        described_class.new(course, sidekiq_status_logger:)
+      end
+
+      article = Article.find_by(mw_page_id: 6901525)
+      expect(ArticlesCourses.find_by(article_id: article.id).average_views).not_to be_nil
+      expect(course.reload.view_sum).to be_positive
     end
 
     it 'updates article course caches' do
@@ -192,8 +217,8 @@ describe UpdateCourseStats do
       expect(course.references_count).to eq(-2)
       expect(course.revision_count).to eq(29)
       # TODO: view_sum is miscalculated due to a DISTINCT. See issue #5911
-      # FIX ME: view_sum is not updated after the first update
-      expect(course.view_sum).to eq(0)
+      # The exact value depends on the date the spec runs: views are counted up to now.
+      expect(course.view_sum).to be_positive
       expect(course.user_count).to eq(1)
       expect(course.trained_count).to eq(1)
       expect(course.recent_revision_count).to eq(29)
