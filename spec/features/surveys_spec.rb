@@ -320,4 +320,27 @@ describe 'Surveys', type: :feature, js: true do
       expect(page).to have_current_path(root_path)
     end
   end
+
+  describe 'Survey nav on small screens' do
+    let(:course) { create(:course) }
+    let(:survey) { create(:survey, name: 'Small screen survey', open: true) }
+
+    # Below the desktop width, the main nav is a hamburger menu with a fixed
+    # position, so it covers whatever sits at the top of the page.
+    [375, 768].each do |width|
+      it "is not hidden behind the hamburger menu at #{width}px wide" do
+        page.current_window.resize_to(width, 900)
+        visit survey_path(survey, preview: true, course_slug: course.slug)
+        expect(page).to have_css('.survey-nav strong')
+        expect(page).to have_css('nav.ham-nav')
+        menu_bottom = page.evaluate_script(
+          "document.querySelector('nav.ham-nav').getBoundingClientRect().bottom"
+        )
+        title_top = page.evaluate_script(
+          "document.querySelector('.survey-nav strong').getBoundingClientRect().top"
+        )
+        expect(title_top).to be >= menu_bottom
+      end
+    end
+  end
 end
