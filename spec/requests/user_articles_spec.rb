@@ -5,7 +5,7 @@ require 'rails_helper'
 describe 'User articles and language statistics', type: :request do
   let(:student) { create(:user, username: 'StudentA') }
   let(:partner) { create(:user, username: 'StudentB') }
-  let(:course) { create(:course, slug: 'Uni/Group_course_(Spring_2026)') }
+  let(:course) { create(:course, slug: 'Uni/Group_course_(Spring_2026)', submitted: true) }
   let(:article) { create(:article, title: 'Shared_article') }
 
   def json_for(path)
@@ -132,7 +132,7 @@ describe 'User articles and language statistics', type: :request do
     end
 
     context 'when user is only an instructor in a course' do
-      let(:taught_course) { create(:course, slug: 'Uni/Taught_course') }
+      let(:taught_course) { create(:course, slug: 'Uni/Taught_course', submitted: true) }
       let(:taught_article) { create(:article, title: 'Instructor_edit') }
 
       before do
@@ -232,7 +232,9 @@ describe 'User articles and language statistics', type: :request do
 
   describe 'GET /users/:username/stats.json (get_articles_by_language)' do
     let(:es_wiki) { create(:wiki, language: 'es', project: 'wikipedia') }
-    let(:es_course) { create(:course, slug: 'Uni/Spanish_course', home_wiki: es_wiki) }
+    let(:es_course) do
+      create(:course, slug: 'Uni/Spanish_course', home_wiki: es_wiki, submitted: true)
+    end
     let(:es_article) { create(:article, title: 'Articulo_es', wiki: es_wiki) }
 
     before do
@@ -256,6 +258,32 @@ describe 'User articles and language statistics', type: :request do
       expect(es_stat['word_count']).to eq('386')
       expect(es_stat['references_count']).to eq('5')
       expect(es_stat['article_count']).to eq(1)
+    end
+  end
+
+  describe 'unsubmitted course privacy on user_articles.json' do
+    let(:draft_course) { create(:course, slug: 'Uni/Draft_course', submitted: false) }
+    let(:draft_article) { create(:article, title: 'Draft_article') }
+
+    before do
+      create(:courses_user, user: student, course: draft_course,
+                            role: CoursesUsers::Roles::STUDENT_ROLE, character_sum_ms: 400)
+      create(:articles_course, course: draft_course, article: draft_article,
+                               character_sum: 400, user_ids: [student.id])
+    end
+
+    it 'hides unsubmitted courses from outsiders while showing them to the user and admins' do
+      expect(json_for('/users/StudentA/user_articles.json')['articles_by_course']).to be_empty
+
+      allow_any_instance_of(ApplicationController).to receive(:current_user).and_return(partner)
+      expect(json_for('/users/StudentA/user_articles.json')['articles_by_course']).to be_empty
+
+      [student, create(:admin)].each do |viewer|
+        allow_any_instance_of(ApplicationController).to receive(:current_user).and_return(viewer)
+        slugs = json_for('/users/StudentA/user_articles.json')['articles_by_course']
+                .pluck('course_slug')
+        expect(slugs).to eq(['Uni/Draft_course'])
+      end
     end
   end
 end

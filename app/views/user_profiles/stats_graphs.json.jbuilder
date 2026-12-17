@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-if @user.course_instructor?
+if @courses_list.any?
   json.instructor_stats do
     i = 0
     json.array! @courses_presenter.courses.order(:start).each do |course|
