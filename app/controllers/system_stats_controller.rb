@@ -163,6 +163,7 @@ class SystemStatsController < ApplicationController
 
     (latest_snapshot.wiki_stats || {}).map do |domain, stats|
       { name: domain, edits: stats['edits'] || 0, programs: stats['programs'] || 0,
+        tracked_programs: stats['tracked_programs'] || 0,
         articles_created: stats['articles_created'] || 0,
         new_editors: stats['new_editors_with_preregistration'] || 0,
         retained_editors: stats['retained_editors'] || 0 }
