@@ -48,6 +48,34 @@ describe 'Details of a course with locked metadata', type: :feature, js: true do
     expect(course.reload.private).to be(false)
   end
 
+  it 'lets an instructor be added' do
+    new_instructor = create(:user, username: 'NewInstructor')
+    click_button 'Edit Details'
+    click_button 'Enroll Button'
+    within find_button('Enroll Button').ancestor('.pop__container') do
+      find('input', match: :first).set('NewInstructor')
+      find('form button[type="submit"]').click
+    end
+    click_button 'OK'
+
+    expect(page).to have_content 'NewInstructor was added successfully!'
+    expect(CoursesUsers.exists?(course:, user: new_instructor,
+                                role: CoursesUsers::Roles::INSTRUCTOR_ROLE)).to be(true)
+  end
+
+  it 'does not let an instructor be removed' do
+    # A second instructor, since the last one can't be removed anyway.
+    other_instructor = create(:user, username: 'OtherInstructor')
+    JoinCourse.new(course:, user: other_instructor, role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
+    visit "/courses/#{course.slug}"
+    click_button 'Edit Details'
+    click_button 'Enroll Button'
+    within find_button('Enroll Button').ancestor('.pop__container') do
+      expect(page).to have_content 'OtherInstructor'
+      expect(page).not_to have_button 'Remove user'
+    end
+  end
+
   it 'shows the Edit Description button' do
     expect(page).to have_button 'Edit Description'
   end
