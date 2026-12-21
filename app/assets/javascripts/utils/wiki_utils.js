@@ -24,13 +24,25 @@ const trackedWikisMaker = (course) => {
   return trackedWikis;
 };
 
+// Splits a wiki-namespace key into its wiki domain and namespace id.
+// The domain is everything before the trailing '-namespace-<id>', so it can
+// contain hyphens, eg.: 'cbk-zam.wikipedia.org-namespace-0'
+// => { wiki: 'cbk-zam.wikipedia.org', namespace: '0' }
+const parseWikiNamespaceKey = (key) => {
+  const match = key.match(/^(.+)-namespace-(-?\d+)$/);
+  if (!match) return { wiki: key, namespace: undefined };
+  return { wiki: match[1], namespace: match[2] };
+};
+
 // Gives label for wiki-namespace stats
 // eg.: 'en.wikibooks.org-namespace-102' => 'en.wikibooks.org - Cookbook'
 const wikiNamespaceLabel = (wiki_domain, namespace) => {
   if (namespace === undefined) return wiki_domain;
-  const project = wiki_domain.split('.')[1];
+  // The project is the part before '.org', eg. 'en.wikibooks.org' or 'wikisource.org'
+  const project = wiki_domain.split('.').at(-2);
   let ns_label = ArticleUtils.NamespaceIdMapping[namespace];
-  if (typeof (ns_label) !== 'string') ns_label = ns_label[project];
+  if (ns_label && typeof (ns_label) !== 'string') ns_label = ns_label[project];
+  if (!ns_label) return `${wiki_domain} - ${namespace}`;
   return `${wiki_domain} - ${I18n.t(`namespace.${ns_label}`)}`;
 };
 
@@ -45,4 +57,4 @@ const getDiffUrl = (revision) => {
   return `https://${toWikiDomain(revision.wiki)}/w/index.php?diff=${revision.revid}`;
 };
 
-export { trackedWikisMaker, formatOption, toWikiDomain, wikiNamespaceLabel, getArticleUrl, getDiffUrl };
+export { trackedWikisMaker, formatOption, toWikiDomain, parseWikiNamespaceKey, wikiNamespaceLabel, getArticleUrl, getDiffUrl };
