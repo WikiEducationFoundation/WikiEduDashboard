@@ -8,7 +8,7 @@
 
     #profile_details
       - if @last_courses_user
-        #react_root{"data-isstudent" =>  @user.course_student? ? '{ "student": true }' : '{ "student": false }' , "data-isinstructor" =>  @user.course_instructor? ? '{ "instructor": true }' : '{ "instructor": false }'}
+        #react_root{"data-isstudent" =>  @is_student ? '{ "student": true }' : '{ "student": false }' , "data-isinstructor" =>  @is_instructor ? '{ "instructor": true }' : '{ "instructor": false }'}
 
       - unless @last_courses_user
         %br/

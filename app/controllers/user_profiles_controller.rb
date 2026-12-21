@@ -32,8 +32,9 @@ class UserProfilesController < ApplicationController
 
   def show
     if @user
-      @last_courses_user = @user.courses_users.includes(:course)
-                                .where(courses: { private: false }).last
+      @last_courses_user = visible_courses_users.last
+      @is_student = visible_courses_users.exists?(role: CoursesUsers::Roles::STUDENT_ROLE)
+      @is_instructor = visible_courses_users.exists?(role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
       @user_profile = @user.user_profile || UserProfile.new(user_id: @user.id)
     else
       flash[:notice] = 'User not found'
@@ -65,12 +66,12 @@ class UserProfilesController < ApplicationController
 
   def stats
     return render json: { error: 'User not found' }, status: :not_found unless @user
-    @courses_users = @user.courses_users.includes(:course).where(courses: { private: false })
-    @individual_stats_presenter = IndividualStatisticsTimeslicePresenter.new(user: @user)
-    @courses_list = public_courses
-                    .where(courses_users: { role: CoursesUsers::Roles::INSTRUCTOR_ROLE })
-    @courses_presenter = CoursesPresenter.new(current_user:,
-                                              courses_list: @courses_list)
+    @courses_users = visible_courses_users
+    @individual_stats_presenter = IndividualStatisticsTimeslicePresenter.new(
+      user: @user,
+      courses: visible_courses
+    )
+    set_instructor_presenter
     @user_uploads = CommonsUpload.where(user_id: @user.id).order(uploaded_at: :desc).first(20)
     @max_project = max_project
 
@@ -79,10 +80,8 @@ class UserProfilesController < ApplicationController
   end
 
   def stats_graphs
-    @courses_list = public_courses
-                    .where(courses_users: { role: CoursesUsers::Roles::INSTRUCTOR_ROLE })
-    @courses_presenter = CoursesPresenter.new(current_user:,
-                                              courses_list: @courses_list)
+    return render json: { error: 'User not found' }, status: :not_found unless @user
+    set_instructor_presenter
   end
 
   def update_email_preferences
@@ -100,4 +99,20 @@ class UserProfilesController < ApplicationController
   end
 
   private
+
+  def visible_courses
+    @user.courses.merge(Course.visible_on_profile(user: @user, viewer: current_user))
+  end
+
+  def visible_courses_users
+    @user.courses_users.joins(:course).includes(:course)
+         .merge(Course.visible_on_profile(user: @user, viewer: current_user))
+  end
+
+  def set_instructor_presenter
+    @courses_list = visible_courses
+                    .where(courses_users: { role: CoursesUsers::Roles::INSTRUCTOR_ROLE })
+    @courses_presenter = CoursesPresenter.new(current_user:,
+                                              courses_list: @courses_list)
+  end
 end
