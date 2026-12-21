@@ -450,6 +450,20 @@ describe CoursesController, type: :request do
       expect(course.course_wiki_namespaces.count).to eq(2)
     end
 
+    it 'adds namespaces for wikis whose language code contains a hyphen' do
+      course_params[:wikis] = [
+        { language: 'en', project: 'wikipedia' },
+        { language: 'cbk-zam', project: 'wikipedia' }
+      ]
+      course_params[:namespaces] =
+        ['en.wikipedia.org-namespace-0', 'cbk-zam.wikipedia.org-namespace-2']
+      params = { id: course.slug, course: course_params }
+      put "/courses/#{course.slug}", params: params, as: :json
+      saved = course.course_wiki_namespaces.includes(courses_wikis: :wiki)
+                    .map { |cwn| [cwn.courses_wikis.wiki.domain, cwn.namespace] }
+      expect(saved).to contain_exactly(['en.wikipedia.org', 0], ['cbk-zam.wikipedia.org', 2])
+    end
+
     it 'deletes namespaces if corresponding wiki is deleted' do
       course_params[:wikis] = [
         { language: 'en', project: 'wikipedia' },
