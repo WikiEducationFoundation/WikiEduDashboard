@@ -20,11 +20,6 @@ describe ArticleNamespacesManager do
              created_at: moved_to_mainspace)
       create(:course_wiki_timeslice, course:, wiki:, start: first_revision.beginning_of_day)
       create(:course_wiki_timeslice, course:, wiki:, start: moved_to_mainspace.beginning_of_day)
-      create(:article_course_timeslice, course:, article_id: mainspace_article.id,
-              start: first_revision.beginning_of_day, created_at: first_revision.beginning_of_day)
-      create(:article_course_timeslice, course:, article_id: mainspace_article.id,
-              start: moved_to_mainspace.beginning_of_day,
-              created_at: moved_to_mainspace.beginning_of_day)
     end
 
     # This case is detected when the articles_courses record is created instead
@@ -33,7 +28,6 @@ describe ArticleNamespacesManager do
       subject
       expect(course.course_wiki_timeslices.where(needs_update: true).count).to eq(0)
       expect(ArticlesCourses.where(article_id: mainspace_article.id).count).to eq(1)
-      expect(ArticleCourseTimeslice.where(article_id: mainspace_article.id).count).to eq(2)
     end
   end
 
@@ -56,15 +50,6 @@ describe ArticleNamespacesManager do
       create(:articles_course, course:, article: article2)
       create(:articles_course, course:, article: article3)
 
-      create(:article_course_timeslice, course:, article: article1, start: '2024-04-11',
-             end: '2024-04-12')
-
-      create(:article_course_timeslice, course:, article: article2, start:, end: start + 1.day)
-      create(:article_course_timeslice, course:, article: article3, start: '2024-01-11',
-             end: '2024-01-12')
-      create(:article_course_timeslice, course:, article: article4, start: '2024-03-15',
-             end: '2024-03-16')
-
       create(:article_course_user_wiki_timeslice, course:, article: article1, user:,
              wiki: enwiki, start: '2024-04-11', end: '2024-04-12')
       create(:article_course_user_wiki_timeslice, course:, article: article3, user:,
@@ -81,9 +66,6 @@ describe ArticleNamespacesManager do
       described_class.new(course)
 
       expect(course.articles_courses.where(article: article3)).to be_empty
-      # The article course timeslice is left for the reaggregation pass to rewrite from the
-      # kept ACUWT rows, which is what applies the exclusion
-      expect(course.article_course_timeslices.where(article: article3).count).to eq(1)
       course_wiki_timeslice = course.course_wiki_timeslices.find_by(wiki: wikidata,
                                                                     start: '2024-01-11')
       expect(course_wiki_timeslice.needs_reaggregation).to eq(true)
@@ -95,9 +77,6 @@ describe ArticleNamespacesManager do
       described_class.new(course, statuses_synced: true)
 
       expect(course.articles_courses.where(article: article1)).to be_empty
-      # The article course timeslice is left for the reaggregation pass to rewrite from the
-      # kept ACUWT rows, which is what applies the exclusion
-      expect(course.article_course_timeslices.where(article: article1).count).to eq(1)
       course_wiki_timeslice = course.course_wiki_timeslices.find_by(wiki: enwiki,
                                                                     start: '2024-04-11')
       expect(course_wiki_timeslice.needs_reaggregation).to eq(true)

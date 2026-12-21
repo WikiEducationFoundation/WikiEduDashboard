@@ -59,8 +59,6 @@ describe UpdateTimeslicesScopedArticle do
              course:, article: random_article, user:, wiki: enwiki,
              start: course.start + 1.day, end: course.start + 2.days,
              revision_count: 2, references_count: 0)
-      create(:article_course_timeslice, course:, article: random_article,
-             start: course.start + 1.day)
 
       described_class.new(course).run
 
@@ -68,9 +66,6 @@ describe UpdateTimeslicesScopedArticle do
       expect(course.course_wiki_timeslices.where(needs_update: true).count).to eq(0)
       expect(course.course_wiki_timeslices.find_by(needs_reaggregation: true).start)
         .to eq(course.start + 1.day)
-      # Left for the reaggregation pass to rewrite from the kept ACUWT rows, which is what
-      # applies the exclusion
-      expect(course.article_course_timeslices.where(article_id: random_article.id).count).to eq(1)
       expect(course.articles_courses.count).to eq(1)
       expect(course.articles_courses.where(article_id: random_article).count).to eq(0)
       expect(ArticleCourseUserWikiTimeslice

@@ -77,9 +77,6 @@ describe TimesliceCleaner do
       create(:course_user_wiki_timeslice, course:, user_id: 1, wiki: wikibooks)
       create(:course_user_wiki_timeslice, course:, user_id: 1, wiki: wikidata)
       create(:course_user_wiki_timeslice, course:, user_id: 1, wiki: enwiki)
-      create(:article_course_timeslice, course:, article: article1)
-      create(:article_course_timeslice, course:, article: article2)
-      create(:article_course_timeslice, course:, article: article3)
       create(:article_course_user_wiki_timeslice, course:, wiki: wikidata,
              article: article2, user_id: 1)
       create(:article_course_user_wiki_timeslice, course:, wiki: enwiki,
@@ -90,7 +87,6 @@ describe TimesliceCleaner do
     it 'deletes wiki timeslices for the entire course properly' do
       expect(course.course_wiki_timeslices.size).to eq(333)
       expect(course.course_user_wiki_timeslices.size).to eq(3)
-      expect(course.article_course_timeslices.size).to eq(3)
       expect(ArticleCourseUserWikiTimeslice.where(course:).count).to eq(2)
 
       timeslice_cleaner.delete_timeslices_for_deleted_course_wikis([wikibooks.id,
@@ -103,8 +99,6 @@ describe TimesliceCleaner do
       # Course user wiki timeslices for wikibooks and wikidata were deleted
       expect(course.course_user_wiki_timeslices.where(wiki_id: wikibooks.id).size).to eq(0)
       expect(course.course_user_wiki_timeslices.where(wiki_id: wikidata.id).size).to eq(0)
-      # Article course timeslices for wikibooks and wikidata were deleted
-      expect(course.article_course_timeslices.size).to eq(1)
       # Article course user wiki timeslices for wikidata were deleted; enwiki remains
       expect(ArticleCourseUserWikiTimeslice.where(course:, wiki: wikidata).count).to eq(0)
       expect(ArticleCourseUserWikiTimeslice.where(course:, wiki: enwiki).count).to eq(1)
@@ -199,12 +193,6 @@ describe TimesliceCleaner do
       start: start_date, end: end_date)
       create(:course_user_wiki_timeslice, course:, user_id: 1, wiki: wikidata,
       start: end_date, end: end_date + 1.day)
-      create(:article_course_timeslice, course:, article: article1, start: start_date,
-      end: end_date)
-      create(:article_course_timeslice, course:, article: article2, start: start_date,
-      end: end_date)
-      create(:article_course_timeslice, course:, article: article3, start: end_date,
-      end: end_date + 1.day)
       create(:article_course_user_wiki_timeslice, course:, wiki: wikidata, article: article2,
       user_id: 1, start: start_date, end: end_date)
       create(:article_course_user_wiki_timeslice, course:, wiki: wikidata, article: article3,
@@ -217,14 +205,12 @@ describe TimesliceCleaner do
     it 'deletes course timeslices for the given period' do
       expect(course.course_wiki_timeslices.size).to eq(222)
       expect(course.course_user_wiki_timeslices.size).to eq(4)
-      expect(course.article_course_timeslices.size).to eq(3)
 
       timeslice_cleaner.delete_timeslices_for_period([wikidata], start_date, end_date)
       course.reload
 
       expect(course.course_wiki_timeslices.size).to eq(221)
       expect(course.course_user_wiki_timeslices.size).to eq(2)
-      expect(course.article_course_timeslices.size).to eq(2)
     end
 
     it 'deletes article course user wiki timeslices for the given period and wikis only' do
@@ -519,12 +505,6 @@ describe TimesliceCleaner do
              start: covered_start, end: covered_end)
       create(:course_user_wiki_timeslice, course:, user_id: 1, wiki: enwiki,
              start: other_start, end: other_end)
-
-      # ACT for the passed article -> deleted; for another article -> kept (article-scoped)
-      create(:article_course_timeslice, course:, article: article1,
-             start: covered_start, end: covered_end)
-      create(:article_course_timeslice, course:, article: other_article,
-             start: covered_start, end: covered_end)
     end
 
     it 'marks only the covering CWTs as needs_update (not needs_reaggregation)' do
@@ -550,13 +530,6 @@ describe TimesliceCleaner do
 
       expect(course.course_user_wiki_timeslices.where(start: covered_start).count).to eq(0)
       expect(course.course_user_wiki_timeslices.where(start: other_start).count).to eq(1)
-    end
-
-    it 'deletes ACT only for the passed articles, leaving other articles in the period' do
-      timeslice_cleaner.reset_timeslices_for_update_from_acuwt(acuwt)
-
-      expect(course.article_course_timeslices.where(article: article1)).to be_empty
-      expect(course.article_course_timeslices.where(article: other_article)).not_to be_empty
     end
 
     it 'does nothing when there are no ACUWT records' do

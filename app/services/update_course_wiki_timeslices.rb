@@ -67,7 +67,7 @@ class UpdateCourseWikiTimeslices
       fetch_data_and_reprocess_acuwt_timeslices(wiki)
 
       fetch_data_and_process_timeslices(wiki, first_start, latest_start)
-      # Re-aggregate CWT/ACT/CUWT rows from existing ACUWT for timeslices
+      # Re-aggregate CWT/CUWT rows from existing ACUWT for timeslices
       # that were not fully reprocessed in this cycle.
       reaggregate_timeslices_from_acuwt(wiki)
     end
@@ -226,7 +226,6 @@ class UpdateCourseWikiTimeslices
   def update_timeslices(wiki)
     revisions = @revisions[wiki]
     update_article_course_user_wiki_timeslices_for_wiki(wiki, revisions)
-    update_article_course_timeslices_from_acuwt_for_wiki(wiki, revisions)
     update_course_user_wiki_timeslices_from_acuwt_for_wiki(wiki, revisions)
     update_course_wiki_timeslices_from_acuwt_for_wiki(wiki, revisions)
     revs_to_scan = revisions[:revisions]
@@ -238,11 +237,6 @@ class UpdateCourseWikiTimeslices
     ArticleCourseUserWikiTimeslice.bulk_upsert_from_revisions(
       @course, wiki, timeslice.start, timeslice.end, revisions[:revisions]
     )
-  end
-
-  def update_article_course_timeslices_from_acuwt_for_wiki(wiki, revisions)
-    timeslice = course_wiki_timeslice_for(wiki, revisions)
-    ArticleCourseTimeslice.bulk_update_from_acuwt(@course, wiki, timeslice.start, timeslice.end)
   end
 
   def update_course_user_wiki_timeslices_from_acuwt_for_wiki(wiki, revisions)
@@ -270,7 +264,6 @@ class UpdateCourseWikiTimeslices
 
   def reaggregate_timeslice_from_acuwt(cwt)
     wiki = cwt.wiki
-    ArticleCourseTimeslice.bulk_update_from_acuwt(@course, wiki, cwt.start, cwt.end)
     user_ids = ArticleCourseUserWikiTimeslice.where(course: @course, wiki:, start: cwt.start)
                                              .pluck(:user_id).uniq
     CourseUserWikiTimeslice.update_from_acuwt(@course, user_ids, wiki, cwt.start, cwt.end)

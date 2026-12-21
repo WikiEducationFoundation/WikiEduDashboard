@@ -2,8 +2,9 @@
 
 require_dependency "#{Rails.root}/lib/cleaner_helper"
 
-#= Removes/resets ArticleCourseTimeslice, CourseUserWikiTimeslice, CourseWikiTimeslice
-#= and ArticleCourseUserWikiTimeslice records.
+#= Removes/resets ArticleCourseUserWikiTimeslice, CourseUserWikiTimeslice and
+#= CourseWikiTimeslice records. Legacy/stale ArticleCourseTimeslice rows are only
+#= deleted when a course is deleted or purged.
 class TimesliceCleaner
   include CleanerHelper
 
@@ -53,14 +54,12 @@ class TimesliceCleaner
 
   # Deletes course wiki timeslices records for removed course wikis
   # Deletes course user timeslices records for removed course wiki
-  # Deletes article course timeslices records for removed course wiki
   # Deletes article course user wiki timeslices records for removed course wiki
   # Takes a collection of wiki ids
   def delete_timeslices_for_deleted_course_wikis(wiki_ids)
     return if wiki_ids.empty?
     delete_existing_course_wiki_timeslices(wiki_ids)
     delete_existing_course_user_wiki_timeslices(wiki_ids)
-    delete_existing_article_course_timeslices(wiki_ids)
     delete_existing_article_course_user_wiki_timeslices(wiki_ids)
   end
 
@@ -68,7 +67,6 @@ class TimesliceCleaner
   def delete_timeslices_for_period(wikis, start_date, end_date)
     delete_course_wiki_timeslices_for_period(wikis, start_date, end_date)
     delete_course_user_wiki_timeslices_for_period(wikis, start_date, end_date)
-    delete_article_course_timeslices_for_period(wikis, start_date, end_date)
     delete_article_course_user_wiki_timeslices_for_period(wikis, start_date, end_date)
   end
 
@@ -133,8 +131,8 @@ class TimesliceCleaner
   end
 
   # Marks CWT rows as needs_reaggregation for every (wiki, start) period covered by the given
-  # ACUWT records, without touching the ACT and CUWT rows for those periods. The reaggregation
-  # pass rebuilds one ACT row per article and one CUWT row per user holding an ACUWT row in the
+  # ACUWT records, without touching the CUWT rows for those periods. The reaggregation
+  # pass rebuilds one CUWT row per user holding an ACUWT row in the
   # period, so as long as the caller keeps its ACUWT rows, every row that could be stale is
   # rewritten in place and deleting it first would only turn an update into a delete plus an
   # insert. Whatever changed (namespace, scope, tracked flag, re-scored values) is recomputed
@@ -152,7 +150,7 @@ class TimesliceCleaner
   end
 
   # Marks CWT rows as needs_reaggregation for every (wiki, start) period covered
-  # by the given ACUWT records, and deletes the ACT and CUWT rows for those
+  # by the given ACUWT records, and deletes the CUWT rows for those
   # periods so they are cleanly re-derived during the next reaggregation pass.
   # Only for callers that delete the ACUWT records afterwards: the reaggregation pass derives
   # the rows it rebuilds from the surviving ACUWT rows, so it would leave these ones behind.
@@ -164,17 +162,16 @@ class TimesliceCleaner
     wikis_and_starts = acuwt_records.pluck(:wiki_id, :start).uniq
 
     mark_timeslices_for_reaggregation(wikis_and_starts)
-    delete_article_course_timeslices_for_acuwt_pairs(acuwt_records)
     delete_course_user_wiki_timeslices_for_acuwt_pairs(wikis_and_starts)
   end
 
   # Marks CWT rows as needs_update for every (wiki, start) period covered by the
-  # given ACUWT records, and deletes the ACT, CUWT and ACUWT rows for those
+  # given ACUWT records, and deletes the CUWT and ACUWT rows for those
   # periods. Unlike reset_timeslices_for_reaggregation_from_acuwt, this triggers a
   # real re-fetch (needed for history merges / undeleted duplicates, where
   # revisions must be re-ingested and re-attributed): the full re-fetch
   # regenerates the whole period from scratch, so the existing ACUWT rows (and the
-  # ACT/CUWT rows derived from them) are deleted up front to avoid stale rows for
+  # CUWT rows derived from them) are deleted up front to avoid stale rows for
   # articles/users that no longer have revisions in the period. This is the
   # opposite of the reaggregation primitive, which keeps ACUWT because it re-derives
   # from those rows without re-fetching.
@@ -185,13 +182,6 @@ class TimesliceCleaner
     wikis_and_starts = acuwt_records.pluck(:wiki_id, :start).uniq
 
     mark_timeslices_for_update(wikis_and_starts)
-    # ACT is only deleted for the passed articles (it has no wiki_id, so it can't
-    # be targeted by whole (wiki, start) period like ACUWT/CUWT below). This can
-    # leave stale ACT rows for other articles in the period that drop to zero
-    # revisions on re-fetch, mirroring how the legacy reset scoped ACT deletion.
-    # We accept it rather than widening the delete, since the ACT table is slated
-    # for removal soon.
-    delete_article_course_timeslices_for_acuwt_pairs(acuwt_records)
     delete_course_user_wiki_timeslices_for_acuwt_pairs(wikis_and_starts)
     delete_article_course_user_wiki_timeslices_for_pairs(wikis_and_starts)
   end
@@ -254,13 +244,6 @@ class TimesliceCleaner
       .update_all(needs_update: true) # rubocop:disable Rails/SkipsModelValidations
   end
 
-  def delete_article_course_timeslices_for_acuwt_pairs(acuwt_records)
-    article_starts = acuwt_records.pluck(:article_id, :start).uniq
-    return if article_starts.empty?
-
-    delete_in_batches(timeslices_for_pairs(ArticleCourseTimeslice, :article_id, article_starts))
-  end
-
   def delete_course_user_wiki_timeslices_for_acuwt_pairs(wikis_and_starts)
     delete_in_batches(timeslices_for_pairs(CourseUserWikiTimeslice, :wiki_id, wikis_and_starts))
   end
@@ -284,14 +267,6 @@ class TimesliceCleaner
   def delete_article_course_user_wiki_timeslices_for_pairs(wikis_and_starts)
     delete_in_batches(timeslices_for_pairs(ArticleCourseUserWikiTimeslice, :wiki_id,
                                            wikis_and_starts))
-  end
-
-  # Deletes existing article course timeslices for a collection of wiki ids
-  def delete_existing_article_course_timeslices(wiki_ids)
-    # Collect the ids of articles to be deleted
-    article_ids = @course.articles_from_timeslices_legacy(wiki_ids).pluck(:id)
-
-    delete_in_batches(ArticleCourseTimeslice.where(course_id: @course.id, article_id: article_ids))
   end
 
   # Deletes course wiki timeslices records in the period [start_date, end_date]
@@ -318,17 +293,6 @@ class TimesliceCleaner
     timeslices = ArticleCourseUserWikiTimeslice.where(course: @course).where(wiki: wikis)
                                                .where('start >= ?', start_date)
                                                .where('end <= ?', end_date)
-    delete_in_batches(timeslices)
-  end
-
-  # Deletes article course timeslices records in the period [start_date, end_date]
-  def delete_article_course_timeslices_for_period(wikis, start_date, end_date)
-    # Collect the ids of articles to be deleted
-    article_ids = @course.articles_from_timeslices_legacy(wikis).pluck(:id)
-
-    timeslices = ArticleCourseTimeslice.where(course: @course).where(article_id: article_ids)
-                                       .where('start >= ?', start_date)
-                                       .where('end <= ?', end_date)
     delete_in_batches(timeslices)
   end
 end

@@ -25,8 +25,6 @@ describe ArticlesCoursesCleaner do
       stub_wiki_validation
       manager.create_timeslices_for_new_course_wiki_records([enwiki])
       create(:articles_course, course:, article: article1)
-      create(:article_course_timeslice, course:, article: article1,
-             start: '2024-01-10', end: '2024-01-11')
       create(:article_course_user_wiki_timeslice, course:, article: article1, user:,
              wiki: enwiki, start: '2024-01-10', end: '2024-01-11')
     end
@@ -40,9 +38,6 @@ describe ArticlesCoursesCleaner do
         described_class.new(course).reset_excluded(articles)
 
         expect(course.articles_courses.where(article: article1)).to be_empty
-        # The article course timeslice is left for the reaggregation pass to rewrite from the
-        # kept ACUWT rows, which is what applies the exclusion
-        expect(course.article_course_timeslices.where(article: article1).count).to eq(1)
         timeslice = course.course_wiki_timeslices.find_by(wiki: enwiki, start: '2024-01-10')
         expect(timeslice.needs_reaggregation).to eq(true)
         expect(timeslice.needs_update).to eq(false)
@@ -60,8 +55,6 @@ describe ArticlesCoursesCleaner do
     before do
       stub_wiki_validation
       manager.create_timeslices_for_new_course_wiki_records([enwiki])
-      create(:article_course_timeslice, course:, article: article1,
-             start: '2024-01-10', end: '2024-01-11')
       create(:article_course_user_wiki_timeslice, course:, article: article1, user:,
              wiki: enwiki, start: '2024-01-10', end: '2024-01-11')
     end
@@ -91,8 +84,6 @@ describe ArticlesCoursesCleaner do
       stub_wiki_validation
       manager.create_timeslices_for_new_course_wiki_records([enwiki])
       create(:articles_course, course:, article: article1)
-      create(:article_course_timeslice, course:, article: article1,
-             start: '2024-01-10', end: '2024-01-11')
       create(:article_course_user_wiki_timeslice, course:, article: article1, user:,
              wiki: enwiki, start: '2024-01-10', end: '2024-01-11')
     end
@@ -102,14 +93,13 @@ describe ArticlesCoursesCleaner do
         course.add_flag(key: :use_acuwt)
       end
 
-      it 'marks the covering CWT for re-fetch and deletes the period ACUWT and ACT rows' do
+      it 'marks the covering CWT for re-fetch and deletes the period ACUWT rows' do
         described_class.reset_specific_articles(course, articles)
 
         timeslice = course.course_wiki_timeslices.find_by(wiki: enwiki, start: '2024-01-10')
         expect(timeslice.needs_update).to eq(true)
         expect(timeslice.needs_reaggregation).to eq(false)
         expect(ArticleCourseUserWikiTimeslice.where(course:, article: article1)).to be_empty
-        expect(course.article_course_timeslices.where(article: article1)).to be_empty
       end
 
       it 'removes articles courses records' do
@@ -142,17 +132,12 @@ describe ArticlesCoursesCleaner do
       create(:articles_course, course:, article: article1, user_ids: [1, 45])
       create(:articles_course, course:, article: article3, user_ids: [47, 45, 5])
       create(:articles_course, course:, article: article2, user_ids: [455])
-      create(:article_course_timeslice, course:, article: article1)
-      create(:article_course_timeslice, course:, article: article2)
-      create(:article_course_timeslice, course:, article: article3)
     end
 
-    it 'removes ArticlesCourses and their timeslices that were edited only by removed users' do
-      expect(course.article_course_timeslices.size).to eq(3)
+    it 'removes ArticlesCourses that were edited only by removed users' do
       expect(course.articles_courses.size).to eq(3)
       # User ids 5, 45 and 47 were deleted
       described_class.clean_articles_courses_for_user_ids(course, [5, 45, 47])
-      expect(course.article_course_timeslices.size).to eq(2)
       expect(course.articles_courses.size).to eq(2)
       expect(course.articles_courses.first.user_ids).to eq([1, 45])
       expect(course.articles_courses.second.user_ids).to eq([455])
@@ -176,15 +161,6 @@ describe ArticlesCoursesCleaner do
       create(:article_course_user_wiki_timeslice, course:, article: article3, user:,
              wiki: wikidata, start: start + 10.days, end: start + 11.days, revision_count: 0)
 
-      create(:article_course_timeslice, course:, article: article1, start:,
-             end: start + 1.day, user_ids: [user.id])
-      create(:article_course_timeslice, course:, article: article2, start:,
-             end: start + 1.day, user_ids: [user.id])
-      create(:article_course_timeslice, course:, article: article2, start: start + 10.days,
-             end: start + 11.days, user_ids: [user.id])
-      create(:article_course_timeslice, course:, article: article3, start: start + 10.days,
-             end: start + 11.days)
-
       course.update(start: '2024-01-10')
       # Article 4 had no ACUWT rows deleted, so it is not passed
       article_ids = [article1.id, article2.id, article3.id]
@@ -194,11 +170,6 @@ describe ArticlesCoursesCleaner do
     it 'removes articles courses of given articles without live revisions left' do
       expect(course.articles_courses.pluck(:article_id))
         .to contain_exactly(article2.id, article4.id)
-    end
-
-    it 'removes article course timeslices of removed articles and prior to the start date' do
-      expect(course.article_course_timeslices.pluck(:article_id, :start))
-        .to contain_exactly([article2.id, start + 10.days])
     end
   end
 
@@ -219,15 +190,6 @@ describe ArticlesCoursesCleaner do
       create(:article_course_user_wiki_timeslice, course:, article: article3, user:,
              wiki: wikidata, start:, end: start + 1.day, revision_count: 0)
 
-      create(:article_course_timeslice, course:, article: article1, start: '2024-04-11',
-             end: '2024-04-12', user_ids: [user.id])
-      create(:article_course_timeslice, course:, article: article2, start:,
-             end: start + 1.day, user_ids: [user.id])
-      create(:article_course_timeslice, course:, article: article2, start: '2024-04-11',
-             end: '2024-04-12', user_ids: [user.id])
-      create(:article_course_timeslice, course:, article: article3, start:,
-             end: start + 1.day)
-
       course.update(end: '2024-04-10')
       # Article 4 had no ACUWT rows deleted, so it is not passed
       article_ids = [article1.id, article2.id, article3.id]
@@ -237,11 +199,6 @@ describe ArticlesCoursesCleaner do
     it 'removes articles courses of given articles without live revisions left' do
       expect(course.articles_courses.pluck(:article_id))
         .to contain_exactly(article2.id, article4.id)
-    end
-
-    it 'removes article course timeslices of removed articles and after the end date' do
-      expect(course.article_course_timeslices.pluck(:article_id, :start))
-        .to contain_exactly([article2.id, start])
     end
   end
 
