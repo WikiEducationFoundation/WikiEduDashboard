@@ -22,6 +22,9 @@ mk:
   application:
     back: Назад
     cancel: Откажи
+    close: Затвори
+    next: Следно
+    skip_to_main_content: Прејди на главната содржина
     cookie_consent_acknowledge: Разбирам
     cookie_consent_see_more: Погледај уште.
     dashboard: Управувачница на Образовниот програм
