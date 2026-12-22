@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 module UpdateServiceErrorHelper
-  ERROR_STATS_MUTEX = Mutex.new
   def sentry_tag_uuid
     @sentry_tag_uuid ||= SecureRandom.uuid
   end
@@ -11,9 +10,7 @@ module UpdateServiceErrorHelper
   end
 
   def update_error_stats(new_errors_count = 1)
-    ERROR_STATS_MUTEX.synchronize do
-      @error_count = error_count + new_errors_count
-    end
+    @error_count = error_count + new_errors_count
   end
 
   def reference_counter_403_count

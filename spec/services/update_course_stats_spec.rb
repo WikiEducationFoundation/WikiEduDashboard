@@ -505,18 +505,8 @@ describe UpdateCourseStats do
     end
   end
 
-
-
   context 'when pageviews API requests fail' do
-    let(:course) { create(:course, start: 1.year.ago, end: 1.year.from_now) }
-
-    it 'records the pageviews failure and does not update the timestamp' do
-      article = create(:article)
-      article_course = create(:articles_course, course:, article:,
-                                                average_views: 1,
-                                                average_views_updated_at: nil,
-                                                first_revision: 10.days.ago)
-
+    before do
       allow(Sentry).to receive(:capture_exception)
       allow_any_instance_of(described_class).to receive(:import_uploads)
       allow_any_instance_of(described_class).to receive(:update_categories)
@@ -524,14 +514,28 @@ describe UpdateCourseStats do
       allow_any_instance_of(described_class).to receive(:update_caches)
       allow_any_instance_of(described_class).to receive(:update_wiki_namespace_stats)
       allow_any_instance_of(UpdateCourseWikiTimeslices).to receive(:run).and_return([0, 0, 0])
-      allow(Net::HTTP).to receive(:get).and_raise(Errno::ETIMEDOUT)
+      %w[First Second Third Fourth].each do |title|
+        create(:articles_course, course:, article: create(:article, title:),
+                                 average_views_updated_at: nil, first_revision: 10.days.ago)
+      end
+    end
 
-      described_class.new(course)
+    it 'counts every failure but sends only one warning for repeated timeouts' do
+      allow(Net::HTTP).to receive(:get) do |uri|
+        raise Net::OpenTimeout if uri.path.match?(%r{/(First|Second)/})
+        '{"status": 429}'
+      end
 
-      expect(article_course.reload.average_views).to eq(1)
-      expect(article_course.reload.average_views_updated_at).to be_nil
-      expect(course.reload.flags['update_logs'][1]['error_count']).to be_positive
+      subject
+
+      log = course.reload.flags['update_logs'].values.last
+      expect(log).to include('error_count' => 2, 'too_many_requests_count' => 2)
+      expect(Sentry).to have_received(:capture_exception).once
+      expect(Sentry).to have_received(:capture_exception).with(
+        an_instance_of(Net::OpenTimeout), level: 'warning', extra: { new_errors_count: 2 },
+        tags: hash_including(course: course.slug)
+      )
+      expect(course.articles_courses.pluck(:average_views_updated_at)).to all(be_nil)
     end
   end
-
 end
