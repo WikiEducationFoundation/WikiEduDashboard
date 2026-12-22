@@ -113,6 +113,27 @@ describe CourseArticlesCsvBuilder do
     end
   end
 
+  context 'for a course that uses ACUWT' do
+    let(:rows) { CSV.parse(subject, headers: true) }
+
+    before do
+      course.update(flags: { use_acuwt: true })
+      [user, another_user].each do |some_user|
+        create(:article_course_user_wiki_timeslice, course:, article:, user: some_user,
+               wiki: article.wiki, start: course.start, end: course.start + 1.day,
+               revision_count: 3, character_sum: 7)
+      end
+    end
+
+    it 'builds the rows from ACUWT records, ignoring ACT' do
+      expect(rows.map { |r| r['title'] }).to eq(['First_Article'])
+      row = rows.first
+      expect(row['edit_count']).to eq('6')
+      expect(row['characters_added']).to eq('14')
+      expect(row['usernames']).to include('Ragesock', 'Absa')
+    end
+  end
+
   it 'handles missing Article records gracefully' do
     article.destroy
     expect(subject).not_to include('First_Article')

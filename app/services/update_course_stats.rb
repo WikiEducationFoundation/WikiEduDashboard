@@ -8,6 +8,7 @@ require_dependency "#{Rails.root}/lib/data_cycle/update_logger"
 require_dependency "#{Rails.root}/lib/analytics/histogram_plotter"
 require_dependency "#{Rails.root}/lib/importers/revision_score_importer"
 require_dependency "#{Rails.root}/lib/importers/average_views_importer"
+require_dependency "#{Rails.root}/lib/course_cache_manager"
 require_dependency "#{Rails.root}/lib/errors/update_service_error_helper"
 require_dependency "#{Rails.root}/lib/data_cycle/course_queue_sorting"
 require_dependency "#{Rails.root}/lib/data_cycle/update_debugger"
@@ -46,8 +47,10 @@ class UpdateCourseStats
     @processed, @reprocessed, @reaggregated = UpdateCourseWikiTimeslices.new(@course, @debugger,
                                                                              update_service: self)
                                                                         .run(all_time: @full_update)
-    update_average_pageviews
     update_caches
+    # Average views are calculated from ArticlesCourses#first_revision, which
+    # update_caches sets for new records, so this has to run after it.
+    update_average_pageviews
     update_wikidata_stats if wikidata
     # This needs to happen after `update_caches` because it relies on ArticlesCourses#new_article
     # to calculate new article stats for each namespace.
@@ -101,6 +104,9 @@ class UpdateCourseStats
 
   def update_average_pageviews
     AverageViewsImporter.update_outdated_average_views(@course, update_service: self)
+    # update_caches summed the course views before these averages were fetched.
+    # Reload so a rolled-back update_caches leaves no unsaved values to persist.
+    CourseCacheManager.new(@course.reload).update_view_sum
     @debugger.log_update_progress :average_pageviews_updated
   end
 

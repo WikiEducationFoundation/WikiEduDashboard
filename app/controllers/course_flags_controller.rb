@@ -20,6 +20,8 @@ class CourseFlagsController < ApplicationController
       @course.flags[flag] = params[flag] == '1'
     end
     @course.needs_update = params[:needs_update] == '1'
+    # A full update rebuilds the course's timeslices, so it also moves legacy courses to ACUWT.
+    @course.flags[:use_acuwt] = true if @course.needs_update
     @course.save
     redirect_to course_flags_show_path(course_id: @course.id),
                 notice: "Flags updated for course #{@course.slug}"

@@ -23,7 +23,6 @@ class ArticleCourseTimeslice < ApplicationRecord
   belongs_to :course
 
   scope :non_empty, -> { where.not(user_ids: nil) }
-  scope :for_course_and_article, ->(course, article) { where(course:, article:) }
   # Returns the timeslice to which a datetime belongs (it should be a single timeslice)
   scope :for_datetime, ->(datetime) { where('start <= ? AND end > ?', datetime, datetime) }
   # Returns all the timeslices in a given period
@@ -40,36 +39,6 @@ class ArticleCourseTimeslice < ApplicationRecord
   # Class methods #
   #################
 
-  # Search by course and user.
-  def self.search_by_course_and_user(course, user_id)
-    ArticleCourseTimeslice.where(course:).where('user_ids LIKE ?', "%- #{user_id}\n%")
-  end
-
-  # Given a course, an article, and a hash of revisions like the following:
-  # {:start=>"20160320000000", :end=>"20160320235959", :revisions=>[...]},
-  # where start and end span a single timeslice period (end is 1 second
-  # before the next timeslice boundary), updates the article course timeslice.
-  def self.update_article_course_timeslices(course, article_id, revisions)
-    wiki_id = revisions[:revisions].first.wiki_id
-
-    # For debugging purposes only. TODO: delete this sentry message log
-    log_nil_article_id(course, article_id, wiki_id, revisions) if article_id.nil?
-
-    timeslices = course.course_wiki_timeslices.where(wiki_id:)
-                       .for_revisions_between(revisions[:start], revisions[:end])
-    if timeslices.size > 1
-      message = "Multiple article course timeslices matched for course #{course.slug}"
-      Sentry.capture_message message,
-                             level: 'error',
-                             extra: { course_id: course.id, wiki_id:, article_id:,
-                                      start: revisions[:start], end: revisions[:end] }
-    end
-    timeslice = timeslices.first
-    ac_timeslice = find_or_create_by(course:, article_id:,
-                                     start: timeslice.start, end: timeslice.end)
-    ac_timeslice.update_cache_from_revisions revisions[:revisions]
-  end
-
   # Bulk-update ACT rows for a single timeslice window from stored ACUWT records.
   # Replaces the per-article find_or_create_by + N aggregate queries with one SELECT
   # (all ACUWT for the window) + one upsert_all.
@@ -81,33 +50,13 @@ class ArticleCourseTimeslice < ApplicationRecord
                                user_ids new_article first_revision updated_at])
   end
 
-  def self.log_nil_article_id(course, article_id, wiki_id, revisions)
-    Sentry.capture_message "Article id nil for course #{course.id}",
-                           level: 'error',
-                           extra: {
-                             wiki_id:,
-                             mw_page_ids: revisions[:revisions].map(&:mw_page_id),
-                             revision_ids: revisions[:revisions].map(&:mw_rev_id)
-                           }
-  end
-  private_class_method :log_nil_article_id
-
   ####################
   # Instance methods #
   ####################
 
-  # Takes an array of revisions for the article_course_timeslice
-  def update_cache_from_revisions(revisions)
-    # Filter the deleted revisions
-    live_revisions = revisions.reject { |r| r.deleted || r.system }
-    self.revision_count = live_revisions.size
-    self.character_sum = live_revisions.sum { |r| r.characters.to_i.positive? ? r.characters : 0 }
-    self.references_count = live_revisions.sum(&:references_added)
-    self.user_ids = associated_user_ids(live_revisions)
-    self.new_article = revisions.any?(&:new_article)
-    # first_revision may be nil if revision count is 0
-    self.first_revision = live_revisions.minimum(:date)
-    save
+  # The totals of a timeslice belong to every user in user_ids.
+  def edited_by?(user_id)
+    user_ids.include?(user_id)
   end
 
   def self.act_records_from_acuwt(course, wiki, ts_start, ts_end)
@@ -132,11 +81,4 @@ class ArticleCourseTimeslice < ApplicationRecord
       first_revision: rows.map(&:first_revision).compact.min }
   end
   private_class_method :act_stats_from_acuwt
-
-  private
-
-  def associated_user_ids(revisions)
-    return [] if revisions.blank?
-    revisions.filter_map(&:user_id).uniq
-  end
 end
