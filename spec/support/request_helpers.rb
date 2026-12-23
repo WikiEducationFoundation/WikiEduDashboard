@@ -347,6 +347,7 @@ module RequestHelpers
       'sv.wikipedia.org',
       'uk.wikipedia.org',
       'kn.wikipedia.org',
+      'cbk-zam.wikipedia.org',
       'en.wikisource.org'
     ]
 

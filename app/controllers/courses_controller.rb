@@ -485,12 +485,12 @@ class CoursesController < ApplicationController
     # Each entry in namespaces uses wiki domain and namespace
     # Eg.: for cookbook, its "en.wikibooks.org-namespace-102"
     @course.courses_wikis.each do |course_wiki|
-      wiki_domain = course_wiki.wiki.domain
+      # Match on the whole prefix, as wiki domains can contain hyphens (eg. cbk-zam)
+      key_prefix = "#{course_wiki.wiki.domain}-namespace-"
       course_wiki_namespaces = []
       namespaces.each do |ns|
-        ns_wiki_domain = ns.split('-', 2)[0]
-        next if ns_wiki_domain != wiki_domain
-        ns_id = ns.split('-', 3)[2].to_i
+        next unless ns.start_with?(key_prefix)
+        ns_id = ns.delete_prefix(key_prefix).to_i
         cw_ns = course_wiki.course_wiki_namespaces.find_or_create_by(namespace: ns_id)
         course_wiki_namespaces << cw_ns
       end
