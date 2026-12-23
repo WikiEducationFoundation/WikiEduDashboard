@@ -1,13 +1,37 @@
 import React, { useState, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchFeedback, postUserFeedback, deleteUserFeedback } from '../../actions/feedback_action.js';
+import { addressSuggestion, fetchFeedback, postUserFeedback, deleteUserFeedback } from '../../actions/feedback_action.js';
 import API from '../../utils/api.js';
 import useOutsideClick from '../../hooks/useOutsideClick.js';
 
+const SuggestionStatus = ({ suggestion, assignmentId }) => {
+  const dispatch = useDispatch();
+  const [saving, setSaving] = useState(false);
+  if (suggestion.addressed == null) return null;
+  if (suggestion.addressed) return <strong role="status">{I18n.t('courses.suggestion_addressed')}</strong>;
+  if (!suggestion.canAddress) return <strong>{I18n.t('courses.suggestion_pending')}</strong>;
+
+  const markAddressed = async () => {
+    setSaving(true);
+    await dispatch(addressSuggestion(assignmentId, suggestion.messageId));
+    setSaving(false);
+  };
+
+  return (
+    <button type="button" className="button dark small" disabled={saving} onClick={markAddressed}>
+      {I18n.t('courses.mark_suggestion_addressed')}
+    </button>
+  );
+};
+
+SuggestionStatus.propTypes = {
+  assignmentId: PropTypes.number.isRequired,
+  suggestion: PropTypes.object.isRequired
+};
+
 const Feedback = ({ assignment, username, current_user, course }) => {
   const [show, setShow] = useState(false);
-  const [fetched, setFetched] = useState(false);
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [feedbackInput, setFeedbackInput] = useState('');
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
@@ -62,10 +86,7 @@ const Feedback = ({ assignment, username, current_user, course }) => {
 
   const showHandler = () => {
     setShow(true);
-    if (!fetched) {
-      dispatch(fetchFeedback(titleParam(), assignment.id));
-      setFetched(true);
-    }
+    dispatch(fetchFeedback(titleParam(), assignment.id));
   };
 
   let button;
@@ -132,7 +153,7 @@ const Feedback = ({ assignment, username, current_user, course }) => {
     }
 
     let automatedSuggestions;
-    if (messages.length > 0) {
+    if (rating != null && messages.length > 0) {
       automatedSuggestions = (
         <div>
           <p>
@@ -148,13 +169,19 @@ const Feedback = ({ assignment, username, current_user, course }) => {
       );
     }
 
-    for (let i = 0; i < customMessages.length; i += 1) {
-      let deleteButton;
-      if (customMessages[i].userId === current_user.id) {
-        deleteButton = <button type="button" style={{ marginLeft: '20px' }} className="button dark small" onClick={() => handleRemove(customMessages[i].messageId, i)}>{I18n.t('courses.delete_suggestion')}</button>;
-      }
-      userSuggestionList.push(<li key={customMessages[i].messageId}> {customMessages[i].message} {deleteButton} </li>);
-    }
+    customMessages.forEach((suggestion, index) => {
+      userSuggestionList.push(
+        <li key={suggestion.messageId}>
+          {suggestion.message}{' '}
+          <SuggestionStatus suggestion={suggestion} assignmentId={assignment.id} />
+          {suggestion.userId === current_user?.id && (
+            <button type="button" style={{ marginLeft: '20px' }} className="button dark small" onClick={() => handleRemove(suggestion.messageId, index)}>
+              {I18n.t('courses.delete_suggestion')}
+            </button>
+          )}
+        </li>
+      );
+    });
 
     // Input box to input custom feedback
     customSuggestionsForm = (
@@ -164,30 +191,24 @@ const Feedback = ({ assignment, username, current_user, course }) => {
       </form>
     );
 
-    if (rating != null) {
-      feedbackBody = (
-        <div className="feedback-body">
-          {titleElement}
-          <hr />
-          <h5>{`${I18n.t('courses.rating_feedback')} ${rating}`}</h5>
-          <p className="rating-description">
-            {I18n.t(`articles.rating_docs.${rating.toLowerCase() || '?'}`, { class: rating.toLowerCase() || '' })}
-          </p>
-          {automatedSuggestions}
-          <h5>{I18n.t('courses.user_suggestions')}</h5>
-          <ul>
-            {userSuggestionList}
-          </ul>
-          {customSuggestionsForm}
-        </div>
-      );
-    } else {
-      feedbackBody = (
-        <div className="feedback-body">
-          <p>{I18n.t('courses.does_not_exist')}</p>
-        </div>
-      );
-    }
+    feedbackBody = (
+      <div className="feedback-body">
+        {titleElement}
+        <hr />
+        {rating != null && (
+          <div>
+            <h5>{`${I18n.t('courses.rating_feedback')} ${rating}`}</h5>
+            <p className="rating-description">
+              {I18n.t(`articles.rating_docs.${rating.toLowerCase() || '?'}`, { class: rating.toLowerCase() || '' })}
+            </p>
+            {automatedSuggestions}
+          </div>
+        )}
+        <h5>{I18n.t('courses.user_suggestions')}</h5>
+        <ul>{userSuggestionList}</ul>
+        {current_user?.id && customSuggestionsForm}
+      </div>
+    );
   }
 
   if (!show) {

@@ -29,6 +29,17 @@ export function postUserFeedback(assignmentId, feedback, userId) {
   };
 }
 
+export function addressSuggestion(assignmentId, messageId) {
+  return async (dispatch) => {
+    try {
+      await API.addressSuggestion(assignmentId, messageId);
+      dispatch({ type: types.ADDRESS_SUGGESTION, assignmentId, messageId });
+    } catch (error) {
+      dispatch({ type: types.API_FAIL, data: error });
+    }
+  };
+}
+
 export function deleteUserFeedback(assignmentId, messageId, arrayId) {
   return function (dispatch) {
     return API.destroyCustomFeedback(assignmentId, messageId)

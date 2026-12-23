@@ -60,6 +60,13 @@ const API = {
     return response.json();
   },
 
+  async addressSuggestion(assignmentId, id) {
+    const response = await request(`/assignments/${assignmentId}/assignment_suggestions/${id}/address`, {
+      method: 'PATCH'
+    });
+    await ensureOk(response);
+  },
+
   async destroyCustomFeedback(assignmentId, id) {
     const response = await request(`/assignments/${assignmentId}/assignment_suggestions/${id}`, {
       method: 'DELETE',

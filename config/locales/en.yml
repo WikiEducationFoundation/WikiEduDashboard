@@ -933,6 +933,9 @@ en:
     dates_too_long: The maximum length is one year.
     delete_course: Delete course
     delete_suggestion: Delete
+    mark_suggestion_addressed: Mark as addressed
+    suggestion_addressed: Addressed
+    suggestion_pending: Pending
     delete_course_instructions: You may delete this page if all campaigns are removed first.
     disable_student_emails: Disable Student Emails
     disable_student_emails_tooltip: Disabling student email will stop some notification emails from being sent to students for this course.

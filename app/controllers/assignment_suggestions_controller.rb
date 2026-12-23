@@ -11,8 +11,25 @@ class AssignmentSuggestionsController < ApplicationController
     suggestion.save
     respond_to do |format|
       resp = { id: suggestion.id }
+      if assignment.assigned_for_editing? && current_user.instructor?(assignment.course)
+        resp[:addressed] = suggestion.addressed
+      end
       format.json { render json: resp }
     end
+  end
+
+  def address
+    suggestion = AssignmentSuggestion.find_by(
+      id: params[:id], assignment_id: params[:assignment_id]
+    )
+    return head :not_found unless suggestion
+
+    assignment = suggestion.assignment
+    raise NotPermittedError unless assignment.assigned_student?(current_user)
+    raise NotPermittedError unless assignment.course.instructors.exists?(id: suggestion.user_id)
+
+    suggestion.update!(addressed: true)
+    head :no_content
   end
 
   def destroy

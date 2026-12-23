@@ -9,6 +9,7 @@
 #  created_at    :datetime         not null
 #  updated_at    :datetime         not null
 #  user_id       :integer
+#  addressed     :boolean          default(FALSE), not null
 #
 
 FactoryBot.define do
