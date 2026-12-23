@@ -104,6 +104,7 @@ articles#details: public
 articles#revision_score: public
 articles#update_tracked_status: editor
 
+assignment_suggestions#address: self
 assignment_suggestions#create: participant
 assignment_suggestions#destroy: self
 
