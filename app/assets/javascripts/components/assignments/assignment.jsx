@@ -52,8 +52,11 @@ const Assignment = (props) => {
     // If the article exists (and therefore has an article id) then shows Feedback
     // If the article doesn't exist, then Feedback is based on a user's sandbox only if a single user is assigned
     if (props.course.type === 'ClassroomProgramCourse') {
-      if (props.assignmentGroup.length === 1 || props.assignmentGroup[0].article_id) {
-        feedback = <Feedback assignment={props.assignmentGroup[0]} username={props.assignmentGroup[0].username} current_user={props.current_user} course={props.course} />;
+      // A reviewer may be listed before the student editing the article.
+      const editor = props.assignmentGroup.find(item => item.role === 0 && item.user_id);
+      const target = editor || props.assignmentGroup[0];
+      if (props.assignmentGroup.length === 1 || target.article_id) {
+        feedback = <Feedback assignment={target} username={target.username} current_user={props.current_user} course={props.course} />;
       }
     }
 
