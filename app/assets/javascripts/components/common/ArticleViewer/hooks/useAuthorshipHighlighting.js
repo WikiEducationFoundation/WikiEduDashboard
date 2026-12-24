@@ -33,7 +33,7 @@ import { isWikiwhoSupported } from '@components/common/ArticleViewer/authorship/
 const TOKEN_EDITOR_INDEX = 5;
 
 const useAuthorshipHighlighting = ({
-  article, users, assignedUsers, showArticleFinder,
+  article, course, users, assignedUsers, showArticleFinder,
   isOpen, revisionId, parsedSettle, fetchArticleDetails, requestTitleVerification,
 }) => {
   const [highlightedHtml, setHighlightedHtml] = useState(null);
@@ -117,7 +117,8 @@ const useAuthorshipHighlighting = ({
     const builder = new AuthorshipURLBuilder({ article });
     const api = new AuthorshipAPI({ builder });
     setPending(true);
-    api.fetchWhocolorHtml(revisionId)
+    // Only text written since the course began can be course work.
+    api.fetchWhocolorHtml(revisionId, course?.start)
       .then((response) => {
         // Keep only the editor ids: the token list is large and nothing here needs
         // more than membership. Set before the html, so the [whoColorHtml] effect

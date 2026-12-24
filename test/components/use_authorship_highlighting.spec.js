@@ -25,18 +25,20 @@ const deferred = () => {
 };
 let mockWhoColorRequest;
 let mockUserIdsRequest;
+const mockFetchWhocolorHtml = jest.fn(() => mockWhoColorRequest.promise);
 
 jest.mock('../../app/assets/javascripts/components/common/ArticleViewer/authorship/AuthorshipAPI', () => ({
   __esModule: true,
   default: jest.fn().mockImplementation(() => ({
-    fetchWhocolorHtml: () => mockWhoColorRequest.promise,
+    fetchWhocolorHtml: (...args) => mockFetchWhocolorHtml(...args),
     fetchUserIds: () => mockUserIdsRequest.promise
   }))
 }));
 
-const TestComponent = ({ article, users, assignedUsers, isOpen, parsedSettle = null, showArticleFinder = false }) => {
+const TestComponent = ({ article, course, users, assignedUsers, isOpen, parsedSettle = null, showArticleFinder = false }) => {
   const result = useAuthorshipHighlighting({
     article,
+    course,
     users,
     assignedUsers,
     showArticleFinder,
@@ -134,6 +136,12 @@ describe('useAuthorshipHighlighting hook: WhoColor and user-id ordering', () => 
   afterEach(async () => {
     await act(async () => { root.unmount(); });
     document.body.removeChild(container);
+  });
+
+  test('asks WhoColor only for text written since the course began', async () => {
+    await render({ users, course: { start: '2026-08-20T00:00:00.000Z' } });
+
+    expect(mockFetchWhocolorHtml).toHaveBeenLastCalledWith(null, '2026-08-20T00:00:00.000Z');
   });
 
   test('waits for the user ids when WhoColor answers first', async () => {
