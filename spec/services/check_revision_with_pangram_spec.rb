@@ -104,6 +104,194 @@ describe CheckRevisionWithPangram do
   # https://en.wikipedia.org/w/index.php?title=3M_contamination_of_Minnesota_groundwater&diff=prev&oldid=https://en.wikipedia.org/w/index.php?title=3M_contamination_of_Minnesota_groundwater&diff=prev&oldid=1315795891
   let(:live_article_revision_id) { 1315795891 }
 
+  describe 'routing AI alerts' do
+    subject(:check) { described_class.new(attrs) }
+
+    let(:attrs) do
+      { 'mw_rev_id' => live_article_revision_id, 'wiki_id' => en_wiki.id,
+        'article_id' => live_article.id, 'course_id' => course.id, 'user_id' => user.id,
+        'revision_timestamp' => timestamp }
+    end
+    let(:parent_id) { live_article_revision_id - 1 }
+    let(:evidence) do
+      { preexisting: true, source: 'same_page', references: [], before_course: false,
+        windows: [{ coverage: 0.92 }, { coverage: nil }] }
+    end
+
+    before do
+      plaintext = instance_double(GetRevisionPlaintext, article_title: 'Lake',
+                                                       from_rev: parent_id, plain_text: 'a' * 510)
+      allow(GetRevisionPlaintext).to receive(:new).and_return(plaintext)
+      simplified_pangram_response['windows'][1]['ai_assistance_score'] = 0.9
+      allow_any_instance_of(PangramApi).to receive(:inference)
+        .and_return(simplified_pangram_response)
+      allow(ClassifyPreexistingAiText).to receive(:new)
+        .and_return(instance_double(ClassifyPreexistingAiText, result: evidence))
+      allow(AiEditAlertMailer).to receive(:send_emails)
+    end
+
+    it 'checks only windows strictly above the alert threshold and keeps text out of storage' do
+      check
+      expect(ClassifyPreexistingAiText).to have_received(:new).with(
+        wiki: en_wiki, page_title: 'Lake', parent_rev_id: parent_id,
+        page_id: live_article.mw_page_id, rev_time: Time.zone.at(timestamp),
+        user_id: user.id, course_id: course.id, course_start: course.start,
+        flagged_texts: ['first window', 'third window']
+      )
+      expect(RevisionAiScore.last.details['windows'].first).not_to have_key('text')
+      expect(AiEditAlert.last.details.to_s).not_to include('first window')
+    end
+
+    it 'routes a real match without fetching an unchanged parent revision twice' do
+      allow(ClassifyPreexistingAiText).to receive(:new).and_call_original
+      text = 'The river rises in the northern hills and flows south to the sea.'
+      simplified_pangram_response['windows'].first['text'] = text
+      expect(GetRevisionPlaintext).to receive(:new).with(parent_id, en_wiki, diff_mode: false)
+        .once.and_return(instance_double(GetRevisionPlaintext, plain_text: text))
+      page = { 'pageid' => live_article.mw_page_id, 'revisions' => [{ 'revid' => parent_id }] }
+      response = instance_double(MediawikiApi::Response, data: { 'pages' => { '1' => page } })
+      allow_any_instance_of(WikiApi).to receive(:query).and_return(response)
+
+      expect { check }.to change(PreexistingAiTextAlert, :count).by(1)
+      details = PreexistingAiTextAlert.last.details
+      expect(details[:preexisting_text]).to include(
+        before_course: true, source: 'same_page', course_start_revisions: { 'Lake' => parent_id },
+        windows: [{ coverage: 1.0 }, { coverage: nil }]
+      )
+      expect(details.to_s).not_to include(text)
+      expect(AiEditAlertMailer).not_to have_received(:send_emails)
+    end
+
+    it 'records an admin-only alert without any mail when the text predates the course' do
+      evidence[:before_course] = true
+      check
+      alert = PreexistingAiTextAlert.last
+      expect(alert.details[:preexisting_text]).to eq(evidence)
+      expect(alert.pangram_url).to eq(simplified_pangram_response['dashboard_link'])
+      expect(alert.page_type).to eq(:mainspace)
+      expect(alert.email_sent_at).to be_nil
+      expect(Alert.nonprivate).to be_empty
+      expect(AiEditAlert.count).to eq(0)
+      expect(AiEditAlertMailer).not_to have_received(:send_emails)
+    end
+
+    it 'silences a same-page match after an earlier AiEditAlert in this course' do
+      prior = AiEditAlert.create!(course:, article: live_article, revision_id: parent_id)
+      check
+      expect(ClassifyPreexistingAiText).to have_received(:new)
+        .with(hash_including(course_start: nil))
+      expect(PreexistingAiTextAlert.last.prior_alert_id_for_page).to eq(prior.id)
+      expect(AiEditAlertMailer).not_to have_received(:send_emails)
+    end
+
+    context 'when the only earlier page alert is silent' do
+      let!(:silent) do
+        PreexistingAiTextAlert.create!(course:, article: live_article, revision_id: parent_id)
+      end
+
+      it 'keeps the normal email for a match that postdates the course start' do
+        check
+        expect(ClassifyPreexistingAiText).to have_received(:new)
+          .with(hash_including(course_start: course.start))
+        alert = AiEditAlert.last
+        expect(alert.details[:prior_alert_for_preexisting_text]).to eq(silent.id)
+        expect(AiEditAlertMailer).to have_received(:send_emails).with(alert)
+      end
+
+      it 'silences a match that predates the course start' do
+        evidence[:before_course] = true
+        expect { check }.to change(PreexistingAiTextAlert, :count).by(1)
+        expect(PreexistingAiTextAlert.last.prior_alert_id_for_page).to eq(silent.id)
+        expect(AiEditAlertMailer).not_to have_received(:send_emails)
+      end
+    end
+
+    it 'silences a same-page match when an emailed alert precedes the latest silent one' do
+      AiEditAlert.create!(course:, article: live_article, revision_id: parent_id - 1)
+      silent = PreexistingAiTextAlert.create!(course:, article: live_article,
+                                              revision_id: parent_id)
+      check
+      expect(ClassifyPreexistingAiText).to have_received(:new)
+        .with(hash_including(course_start: nil))
+      expect(PreexistingAiTextAlert.last.prior_alert_id_for_page).to eq(silent.id)
+      expect(AiEditAlertMailer).not_to have_received(:send_emails)
+    end
+
+    [AiEditAlert, PreexistingAiTextAlert].each do |type|
+      it "skips classification and alerting for a revision with an existing #{type}" do
+        type.create!(revision_id: live_article_revision_id)
+        expect { check }.not_to change(Alert, :count)
+        expect(ClassifyPreexistingAiText).not_to have_received(:new)
+      end
+    end
+
+    it 'keeps the normal email for a first same-page match during the term' do
+      create(:ai_edit_alert, article: live_article, revision_id: parent_id)
+      create(:ai_edit_alert, course:, article: live_article,
+                             revision_id: live_article_revision_id + 1)
+      check
+      expect(AiEditAlertMailer).to have_received(:send_emails).with(AiEditAlert.last)
+      expect(AiEditAlert.last.details[:preexisting_text]).to eq(evidence)
+    end
+
+    it 'keeps the existing email for a copy even after a page alert' do
+      evidence[:source] = 'other_article'
+      create(:ai_edit_alert, course:, article: live_article, revision_id: parent_id)
+      check
+      expect(AiEditAlertMailer).to have_received(:send_emails).with(AiEditAlert.last)
+      expect(AiEditAlert.last.details[:preexisting_text]).to eq(evidence)
+    end
+
+    it 'uses a previous silent alert as page context only for a new-text alert' do
+      evidence.merge!(source: nil, preexisting: false)
+      prior = PreexistingAiTextAlert.create!(course:, user:, article: live_article,
+                                              revision_id: parent_id, created_at: 2.days.ago)
+      check
+      alert = AiEditAlert.last
+      expect(alert.details[:prior_alert_for_preexisting_text]).to eq(prior.id)
+      expect(alert.prior_alert_id_for_page).to be_nil
+      expect(alert.prior_alert_id_for_user).to be_nil
+      expect(alert.details[:prior_mainspace_alerts]).to eq(0)
+      expect(AiEditAlertMailer).to have_received(:send_emails).with(alert)
+    end
+
+    it 'links the latest earlier silent match even after an ordinary page alert' do
+      evidence.merge!(source: nil, preexisting: false)
+      page = { course:, article: live_article }
+      silent = PreexistingAiTextAlert.create!(**page, revision_id: parent_id - 1)
+      PreexistingAiTextAlert.create!(**page, revision_id: parent_id - 2)
+      PreexistingAiTextAlert.create!(**page, revision_id: live_article_revision_id + 1)
+      ordinary = AiEditAlert.create!(**page, revision_id: parent_id)
+
+      check
+      alert = AiEditAlert.last
+      expect(alert.prior_alert_id_for_page).to eq(ordinary.id)
+      expect(alert.details[:prior_alert_for_preexisting_text]).to eq(silent.id)
+      expect(AiEditAlertMailer).to have_received(:send_emails).with(alert)
+    end
+
+    it 'reports a failed classification and still generates the normal email' do
+      error = Faraday::TimeoutError.new
+      allow(ClassifyPreexistingAiText).to receive(:new).and_raise(error)
+      expect(Sentry).to receive(:capture_exception).with(error, hash_including(:extra))
+      check
+      expect(AiEditAlertMailer).to have_received(:send_emails).with(AiEditAlert.last)
+      expect(AiEditAlert.last.details).not_to have_key(:preexisting_text)
+    end
+
+    it 'does not classify an old revision' do
+      attrs['revision_timestamp'] = 8.days.ago.to_i
+      check
+      expect(ClassifyPreexistingAiText).not_to have_received(:new)
+    end
+
+    it 'does not classify below the alert threshold' do
+      simplified_pangram_response['windows'].each { |window| window['ai_assistance_score'] = 0.9 }
+      check
+      expect(ClassifyPreexistingAiText).not_to have_received(:new)
+    end
+  end
+
   context 'when it is the first revision' do
     # https://en.wikipedia.org/w/index.php?title=User:Resekorynta/Evaluate_an_Article&oldid=1315967896
     let!(:sandbox_article) do
