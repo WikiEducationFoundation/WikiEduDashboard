@@ -94,6 +94,14 @@ class Assignment < ApplicationRecord
     role == Roles::ASSIGNED_ROLE
   end
 
+  def assigned_for_editing?
+    editing? && user_id.present?
+  end
+
+  def assigned_student?(viewer)
+    assigned_for_editing? && user_id == viewer&.id && viewer.student?(course)
+  end
+
   def reviewing?
     role == Roles::REVIEWING_ROLE
   end

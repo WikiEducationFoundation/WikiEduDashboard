@@ -103,7 +103,9 @@ Rails.application.routes.draw do
 
   resources :assignments, only: [:create, :destroy] do
     patch '/status' => 'assignments#update_status'
-    resources :assignment_suggestions, only: [:create, :destroy]
+    resources :assignment_suggestions, only: [:create, :destroy] do
+      patch :address, on: :member
+    end
   end
   patch '/assignments/:id/update_sandbox_url' => 'assignments#update_sandbox_url'
   put '/assignments/:assignment_id/claim' => 'assignments#claim'

@@ -27,6 +27,7 @@ class WikiApi
         rvprop: 'ids'
       }
       response = @wiki_api.query(params)
+      return unless response
       page = response.data['pages']
       page_id = page.keys.first
       page.dig(page_id, 'revisions')&.first&.dig('revid')
