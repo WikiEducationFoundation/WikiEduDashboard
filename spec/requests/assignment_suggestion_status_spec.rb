@@ -84,6 +84,20 @@ describe 'Assignment suggestion status', type: :request do
     expect(suggestion.reload).not_to be_addressed
   end
 
+  it 'lets a second editor read the suggestion but not see or change its status' do
+    create(:assignment, course:, user: peer, role: 0, article_id: assignment.article_id,
+                        article_title: assignment.article_title)
+    suggestion
+    note = feedback_for(peer).fetch(suggestion.id)
+    expect(note['message']).to eq(suggestion.text)
+    expect(note).not_to have_key('addressed')
+    expect(note).not_to have_key('canAddress')
+
+    patch "#{path}/#{suggestion.id}/address", as: :json
+    expect(response).to have_http_status(:unauthorized)
+    expect(suggestion.reload).not_to be_addressed
+  end
+
   it 'does not let the assigned student mark peer feedback' do
     sign_in_as(student)
     patch "#{path}/#{peer_suggestion.id}/address", as: :json
