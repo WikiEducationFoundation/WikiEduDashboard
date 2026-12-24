@@ -204,6 +204,12 @@ describe 'ticket dashboard', type: :feature, js: true do
       expect(slug).to eq course.slug
       expect(find('input[name="tickets_search_course"]').value).to eq course.slug
       expect(find_link(course.title).visible?).to be true
+      expect(page).to have_css('tbody tr[class^="table-row"]', count: 1)
+      expect(page).to have_content('A first subject')
+      expect(page).not_to have_content('A second subject')
+
+      click_button 'clear_search'
+      expect(page).to have_css('tbody tr[class^="table-row"]', count: 4)
     end
 
     it 'displays tickets coming from a ticket page', :aggregate_failures do
@@ -230,6 +236,9 @@ describe 'ticket dashboard', type: :feature, js: true do
         expect(slug).to eq course.slug
         expect(find('input[name="tickets_search_course"]').value).to eq course.slug
         expect(find_link(course.title).visible?).to be true
+        expect(page).to have_css('tbody tr[class^="table-row"]', count: 1)
+        expect(page).to have_content('A first subject')
+        expect(page).not_to have_content('A second subject')
       end
     end
 
