@@ -69,6 +69,12 @@ describe GetRevisionPlaintext do
       expect(service.plain_text).to eq('Tone & Balance: 3 < 4, "quoted", café.')
     end
 
+    it 'strips non-breaking spaces from the ends of the text' do
+      stub_revision_html('<p>&#160;Some prose.&#160;Then more.&#160;</p>')
+      service = described_class.new(12345, en_wiki, diff_mode: false)
+      expect(service.plain_text).to eq("Some prose. Then more.")
+    end
+
     it 'excludes inline images' do
       stub_revision_html(<<~HTML)
         <p>Text before <a href="/wiki/File:Icon.png" class="image"><img src="icon.png" /></a> text after.</p>
