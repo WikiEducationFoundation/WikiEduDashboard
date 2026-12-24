@@ -9,6 +9,7 @@ Sage Ross (`ragesoss`). Our main venue for collaboration is Slack; ask Sage (sag
 
 ## Quick start guide
 
+* See the [developer setup and workflow guide](docs/developer_guide.md) for common setup, Git, test, and lint commands.
 * Set up a dev environment. Follow the [setup docs](docs/setup.md). Try the automatic scripts, and report any problems that force you to use the manual instructions. For Windows, use WSL 2 (not RubyInstaller or RailsInstaller).
 * Explore the issues, choose one to work on, and leave a comment. Work on only one issue at a time. We do not assign issues, but if it looks like someone else is working on one you are interested in, give them a ping to ask if they are still active on it.
 * Open a Pull Request.
