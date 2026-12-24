@@ -259,6 +259,19 @@ module RequestHelpers
                  body: { batchcomplete: true, query: { pages: [page] } }.to_json)
   end
 
+  # Stub the clients before they make network lookups to load the article rating.
+  def stub_revision_feedback(title)
+    rev_id = 123
+    content = instance_double(WikiApi::ArticleContent)
+    allow(WikiApi::ArticleContent).to receive(:new).and_return(content)
+    allow(content).to receive(:latest_revision_id).with(title).and_return(rev_id)
+
+    data = { rev_id.to_s => { 'features' => {}, 'prediction' => 'C' } }
+    lift_wing = instance_double(LiftWingApi)
+    allow(LiftWingApi).to receive(:new).and_return(lift_wing)
+    allow(lift_wing).to receive(:get_revision_data).with([rev_id]).and_return(data)
+  end
+
   def stub_info_query
     stub_request(:get, /.*&prop=info.*/)
       .to_return(status: 200, body: '{}', headers: {})
