@@ -67,17 +67,24 @@ class WikiPageviews
   rescue EOFError, Errno::ETIMEDOUT, Errno::ENETUNREACH, SocketError
     Rails.logger.info I18n.t('timeout', api: 'wikimedia.org/api/rest_v1', tries: (tries -= 1))
     retry unless tries.zero?
+    raise
   end
 
   def parse_results(response)
-    return unless response
-    data = Utils.parse_json(response)
-    return data['items'] if data['items']
-
-    # Since the API experienced some changes in the response when handling requests for which no
-    # data is available, we decided to rely only on the data status being 404 to return no results
+    data = Oj.load(response)
+    raise PageviewApiError, response unless data.is_a?(Hash)
+    raise TooManyRequestsError, response if data['status'] == 429
     return no_results if data['status'] == 404
-    raise PageviewApiError, response
+
+    items = data['items']
+    raise PageviewApiError, response unless valid_items?(items)
+    items
+  end
+
+  def valid_items?(items)
+    items.is_a?(Array) && items.all? do |item|
+      item.is_a?(Hash) && item['views'].is_a?(Numeric)
+    end
   end
 
   def no_results
@@ -90,4 +97,5 @@ class WikiPageviews
   end
 
   class PageviewApiError < StandardError; end
+  class TooManyRequestsError < PageviewApiError; end
 end

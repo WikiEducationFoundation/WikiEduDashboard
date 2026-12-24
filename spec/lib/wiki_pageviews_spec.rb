@@ -122,5 +122,32 @@ describe WikiPageviews do
         expect(subject).to eq(0)
       end
     end
+
+    context 'when the API request fails' do
+      let(:title) { 'Facebook' }
+
+      it 'propagates malformed JSON to the importer' do
+        allow(Net::HTTP).to receive(:get).and_return('{invalid json')
+        expect { subject }.to raise_error(Oj::ParseError)
+      end
+
+      ['[]', '{"items": {}}', '{"items": [null]}', '{"items": [{"views": "5"}]}'].each do |body|
+        it "rejects invalid pageview data: #{body}" do
+          allow(Net::HTTP).to receive(:get).and_return(body)
+          expect { subject }.to raise_error(WikiPageviews::PageviewApiError)
+        end
+      end
+
+      it 'distinguishes rate limits from other API errors' do
+        allow(Net::HTTP).to receive(:get).and_return('{"status": 429}')
+        expect { subject }.to raise_error(WikiPageviews::TooManyRequestsError)
+      end
+
+      it 'raises the final timeout after three attempts' do
+        allow(Net::HTTP).to receive(:get).and_raise(Errno::ETIMEDOUT)
+        expect { subject }.to raise_error(Errno::ETIMEDOUT)
+        expect(Net::HTTP).to have_received(:get).exactly(3).times
+      end
+    end
   end
 end
