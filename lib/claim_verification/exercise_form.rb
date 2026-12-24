@@ -26,14 +26,18 @@ module ClaimVerification
       @steps ||= build_steps
     end
 
+    # Every question declared, retired ones included, so that anything reading
+    # back recorded answers can find the question each one answered.
     def questions
       steps.flat_map(&:questions)
     end
 
     # Every answerable question's id, whether or not it currently applies — what
-    # the controller permits from the client. Prompts have no answer to permit.
+    # the controller permits from the client. Prompts have no answer to permit,
+    # and retired questions (or those of a retired step) are no longer asked.
     def answer_keys
-      questions.select(&:answerable?).map(&:id)
+      steps.reject(&:retired).flat_map(&:questions)
+           .select { |question| question.answerable? && !question.retired }.map(&:id)
     end
 
     # The submitted answers, less anything the exercise didn't actually ask:
@@ -74,11 +78,12 @@ module ClaimVerification
     end
 
     # Numbers are assigned here rather than written into the copy, counting only
-    # the steps that show a heading, so reordering the config renumbers them.
+    # the steps still asked that show a heading, so reordering the config — or
+    # retiring a step — renumbers them.
     def build_steps
       number = self.class.definition['first_step_number']
       self.class.definition['steps'].map do |config|
-        numbered = config['heading'] != false
+        numbered = config['heading'] != false && !config['retired']
         step = FormStep.from_config(config, number: numbered ? number : nil)
         number += 1 if numbered
         step

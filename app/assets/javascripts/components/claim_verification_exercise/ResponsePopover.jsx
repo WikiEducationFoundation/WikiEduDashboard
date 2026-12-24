@@ -5,13 +5,13 @@ import { useSelector } from 'react-redux';
 import Popover from '@components/common/popover.jsx';
 import useOutsideClick from '~/app/assets/javascripts/hooks/useOutsideClick';
 import ClaimVerificationAPI from '@components/common/ArticleViewer/claim_verification/ClaimVerificationAPI';
-import ClaimAndSource from './ClaimAndSource.jsx';
-import ResponseSummary from './ResponseSummary.jsx';
+import ClaimResponse from './ClaimResponse.jsx';
+import { ExerciseComments } from './RoundOutcome.jsx';
 
 /*
   "Submitted response" popover on a student's exercise row (Students tab
-  drawer): shows that student's claim, its cited source and their
-  verification-form answers in place, with no navigation away from the tab. The
+  drawer): shows that student's claims, their cited sources and their
+  answers in place, then their end-of-exercise comments, with no navigation away from the tab. The
   answers are fetched lazily on first open, through the same viewer-scoped
   endpoint as the submissions page — staff can read any student's, a student
   their own.
@@ -35,6 +35,7 @@ const ResponsePopover = ({ student }) => {
   }, [isOpen, data, failed, courseSlug]);
 
   const responses = data && data.responses.filter(r => r.username === student.username);
+  const comments = data && (data.comments || []).find(c => c.username === student.username);
 
   let contents;
   if (failed) {
@@ -44,12 +45,25 @@ const ResponsePopover = ({ student }) => {
   } else if (!responses.length) {
     contents = <p>{I18n.t('claim_verification.responses.none_yet')}</p>;
   } else {
-    contents = responses.map(response => (
-      <div className="cv-response-pop__item" key={response.id}>
-        <ClaimAndSource claim={response.claim} headingLevel={4} />
-        <ResponseSummary form={data.form} response={response} />
-      </div>
-    ));
+    contents = (
+      <>
+        {responses.map(response => (
+          <div className="cv-response-pop__item" key={response.id}>
+            <ClaimResponse
+              form={data.form}
+              response={response}
+              headingLevel={4}
+              roundCount={data.round_count}
+            />
+          </div>
+        ))}
+        {comments && (
+          <div className="cv-response-pop__item">
+            <ExerciseComments comments={comments} headingLevel={4} />
+          </div>
+        )}
+      </>
+    );
   }
 
   let buttonClassName = 'button small';

@@ -2022,6 +2022,12 @@ en:
     step_select_claim: "Choose claim to verify"
     # What each of those two steps asks the student to do.
     select_article_instructions: "Choose from the list of articles below to begin this exercise."
+    # The three rounds. round_progress labels one round's claim (on the
+    # student's completion page and in the instructor views); claims_verified
+    # is the student's progress, counting rounds done, from 0/3 on the first
+    # claim to 3/3 when the exercise is finished.
+    round_progress: "Claim %{number} of %{total}"
+    claims_verified: "%{verified}/%{total} claims verified"
     select_claim_instructions: "The following claims need to be checked against the cited sources, because they may be AI-generated. (Note: the article may have changed since these claims were added.)"
     form:
       step_evaluate_source: Evaluate the source
@@ -2054,7 +2060,7 @@ en:
       step_verify: "Verify the claim"
       # Markdown: the tips render as a bulleted list under the paragraph.
       verify_instructions: |
-        Once you’ve found the cited source, determine how well it supports the claim you’ve chosen. If you find exactly where the information came from, note where in the document you found it.
+        Once you’ve found the cited source, determine how well it supports the claim you’ve chosen.
 
         Tips for verification:
 
@@ -2077,6 +2083,7 @@ en:
         partial_support: "I can find some of the facts in the claim, but there is information in the claim that I cannot find in the cited source."
         unsupported: "I cannot find any of the facts from the claim in the cited source."
         contradicted: "I found facts in the cited source that state the opposite of what is mentioned in the claim."
+      disagreement_label: "Disagree with our assessment? Tell us why:"
       claim_location_label: "If you were able to find the claim, where in the source was it located? (e.g. page number, chapter, etc…)"
       verification_notes_label: "If you were unable to verify the information, tell us more about your experience. (e.g. was the source unclear or difficult to read? Was the source unrelated to the claim? Was the citation imprecise and the source too long to reasonably consult?)"
       other_comments_label: "Any other comments about this exercise?"
@@ -2098,6 +2105,9 @@ en:
         failed_source_alt: 'Screenshot of a PDF of the cited Burnell 2001 journal article. A search bar has no results for “Revolutionary Socialist Party".'
         failed_conclusion_html: "Because you can’t find key words from the claim anywhere in the %{source_link}, this fails verification, so you would select “No — the source does not cover what the claim says.”"
         failed_source_link_text: "source text"
+      check_answer: Check answer
+      submit_disagreement: Submit disagreement
+      save_comments: Save comments
       submit: Submit
       submitted_heading: "Submitted response"
       edit_response: Edit response
@@ -2110,6 +2120,14 @@ en:
       pending_heading: "In progress"
       taken_at: "Claim taken %{date}"
       none_yet: "No students have selected a claim yet."
+      # How a round ended up, beside the student's answers on its claim: the
+      # verdict was correct, they disagreed with the feedback on a wrong one,
+      # or they left the claim for another (still working on it reuses
+      # pending_heading); then every verdict they checked, in order.
+      outcome_correct: Correct
+      outcome_disagreed: Disagreed
+      outcome_skipped: Skipped
+      attempts: Attempts
     # Internal staff harvest page.
     admin:
       loading: Loading…

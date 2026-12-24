@@ -3,25 +3,43 @@
 require_dependency "#{Rails.root}/lib/claim_verification/exercise_form"
 
 # Student responses for the claim-verification exercise, which is done
-# entirely in the dashboard: the student answers the form on their taken
-# claim (`create`, an upsert — they may revise their answers), and `index`
-# serves the submissions back — everyone's for the course's instructional
-# staff, their own for an enrolled student.
+# entirely in the dashboard. A student checks a verdict on the claim they have
+# taken in the current round (`check`), and may say why they disagree with the
+# feedback on a wrong one (`disagree`), and leaves a claim with what they found
+# about its source (`skip`); `index` serves the responses back —
+# everyone's for the course's instructional staff, their own for an enrolled
+# student.
 class ClaimVerificationResponsesController < ApplicationController
   respond_to :json
   before_action :require_signed_in
   before_action :set_course
+  before_action :require_claim_in_current_round, only: %i[check disagree skip]
 
-  # Upsert the current user's response. Requires a taken claim — the form only
-  # exists on the taken-claim view — and course enrollment. Submission marks
-  # the exercise's training module complete for this course.
-  def create
-    return head(:forbidden) unless enrolled_in_course?
-    assignment = VerificationClaimAssignment.find_by(user: current_user, course: @course)
-    return head(:unprocessable_entity) if assignment.nil?
-    @response = RecordVerificationClaimResponse.new(assignment:, answers: answer_params).response
-    return render_validation_errors unless @response.errors.empty?
-    # renders create.json.jbuilder
+  # Records the student's answers and checks their verdict; the response
+  # carries whether it was correct and the feedback for it.
+  def check
+    result = CheckVerificationClaimVerdict.new(assignment: @assignment, round: @round,
+                                               answers: check_params)
+    return render_errors(result.response.errors.full_messages) if result.response.errors.any?
+    render_result(result)
+  end
+
+  # Records why the student disagrees with the feedback on their wrong verdict,
+  # which finishes the round.
+  def disagree
+    result = RecordVerificationDisagreement.new(assignment: @assignment,
+                                                disagreement: params[:disagreement])
+    return render_errors(result.errors) if result.errors.any?
+    render_result(result)
+  end
+
+  # Records the student's answers about finding the source as they leave the
+  # claim for another; see RecordSkippedVerificationClaim.
+  def skip
+    result = RecordSkippedVerificationClaim.new(assignment: @assignment, round: @round,
+                                                answers: skip_params)
+    return render_errors(result.errors) if result.errors.any?
+    head :no_content
   end
 
   # Submitted responses plus taken-but-unsubmitted claims, scoped to the
@@ -33,7 +51,9 @@ class ClaimVerificationResponsesController < ApplicationController
     @responses = VerificationClaimResponse.where(course: @course, **scope)
                                           .includes(:user, verification_claim: :wiki)
                                           .order(:created_at)
-    @pending = pending_assignments(scope)
+    @assignments = VerificationClaimAssignment.where(course: @course, **scope)
+                                              .includes(:user, verification_claim: :wiki)
+    @pending = pending_assignments
     # The questions each response answered, so the view can show them as asked.
     @form = ClaimVerification::ExerciseForm.new
     # renders index.json.jbuilder
@@ -41,15 +61,38 @@ class ClaimVerificationResponsesController < ApplicationController
 
   private
 
-  # Whatever the exercise currently asks — the question ids come from
-  # config/claim_verification_exercise.yml, so a new question needs no change
-  # here. Answers to questions the student's path skipped are dropped downstream.
-  def answer_params
-    params.permit(*ClaimVerification::ExerciseForm.new.answer_keys)
+  # The answers a check records: everything the exercise asks except the
+  # disagreement, which only `disagree` records.
+  def check_params
+    params.permit(*(ClaimVerification::ExerciseForm.new.answer_keys - ['disagreement']))
   end
 
-  def render_validation_errors
-    render json: { errors: @response.errors.full_messages }, status: :unprocessable_entity
+  # What leaving a claim records: the answers of the find-the-source step.
+  def skip_params
+    form = ClaimVerification::ExerciseForm.new
+    find_source = form.steps.find { |step| step.id == 'find_source' }
+    params.permit(*(find_source.questions.map(&:id) & form.answer_keys))
+  end
+
+  # The assignment can change in another tab. Only accept answers for the
+  # claim the student actually saw, and let a stale tab refresh on conflict.
+  def require_claim_in_current_round
+    return head(:forbidden) unless enrolled_in_course?
+    summary = SummarizeVerificationRounds.new(user: current_user, course: @course)
+    return head(:unprocessable_entity) if summary.current_claim.nil?
+    return head(:conflict) if params[:verification_claim_id].to_s != summary.current_claim.id.to_s
+    @assignment = summary.assignment
+    @round = summary.current_round.round
+  end
+
+  def render_result(result)
+    @response = result.response
+    @exercise_complete = result.exercise_complete
+    render :result
+  end
+
+  def render_errors(messages)
+    render json: { errors: messages }, status: :unprocessable_entity
   end
 
   # Who may read what: staff read everyone's responses ({}), an enrolled
@@ -60,14 +103,12 @@ class ClaimVerificationResponsesController < ApplicationController
     nil
   end
 
-  # Current claims with no submitted form yet. Responses are keyed per claim,
-  # so a student who submitted for an earlier claim and then took a new one
-  # counts as pending again for the new claim.
-  def pending_assignments(scope)
+  # Current claims with no response yet. Responses are keyed per claim, so a
+  # student who answered for an earlier claim and then took a new one counts
+  # as pending again for the new claim.
+  def pending_assignments
     responded = @responses.map { |r| [r.user_id, r.verification_claim_id] }.to_set
-    VerificationClaimAssignment.where(course: @course, **scope)
-                               .includes(:user, verification_claim: :wiki)
-                               .reject do |assignment|
+    @assignments.reject do |assignment|
       responded.include?([assignment.user_id, assignment.verification_claim_id])
     end
   end

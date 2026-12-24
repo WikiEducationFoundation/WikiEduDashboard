@@ -1,0 +1,156 @@
+# The claims students verify in the Fact Verification exercise, and the
+# feedback they get on each verdict.
+#
+# Students work through the rounds in the order listed: one claim from each,
+# chosen from that round's three. The round keys say which kind of claim the
+# round holds and are never shown to students, since that would give the
+# answer away. A round is done when the student gives its `correct_verdict`,
+# or keeps a wrong verdict and explains why they disagree.
+# ClaimVerification::Rounds reads this file.
+#
+# English only, on purpose. These are English Wikipedia claims for English-
+# language Wiki Ed courses, so the feedback is kept here, next to the claim it
+# is about, and not in config/locales/en.yml: it is not meant for
+# translatewiki.net. The rest of the exercise's copy is in the locales as usual.
+#
+# Each claim is written out in full, so the exercise doesn't depend on any
+# database's ids. The wiki, revision and sentence identify a claim. The
+# exercise reuses a matching VerificationClaim to track work, preferring one
+# with the declared footnote (`ref_id`), or creates one. Harvested records
+# usually have a different footnote id: the harvester numbers footnotes in
+# the diff, not the full revision. Students see the citation and links
+# declared here even if the stored copy differs.
+# The fields are as the claims were harvested for Fall 2026, with `ref_id` and
+# `context` taken from the full revision; `context` is left out where it is
+# just the sentence.
+#
+# Feedback is keyed by verdict (the `verdict` question's options in
+# config/claim_verification_exercise.yml): every claim needs one for each
+# verdict except `undetermined`, which gets the same line for every claim,
+# `undetermined_feedback`. spec/lib/claim_verification/rounds_spec.rb checks
+# this file for that.
+#
+# Source: the Spring 2027 design agreed in December 2026.
+wiki:
+  language: en
+  project: wikipedia
+
+undetermined_feedback: "Try again – or choose another claim to verify!"
+
+rounds:
+  - key: supported
+    correct_verdict: full_support
+    claims:
+      - article_title: "Psychology_of_art"
+        mw_rev_id: 1318272956
+        ref_id: "cite_note-:8-24"
+        sentence: "They found that mild transformative experiences, in which viewers feel they gained insight or meaning, tend to create positive emotions, while stronger transformative experiences can be challenging but may ultimately lead to deep personal reflection and growth."
+        context: "Researchers are finding new ways to study how people experience art on a scientific level. At the University of Pennsylvania, Anjan Chatterjee and his team developed a system to describe both what art looks like and how it affects those who view it. Their framework includes 17 traits related to an artwork’s appearance, such as how colorful or balanced it is, and 11 traits that describe emotional and mental reactions like calmness, pleasure, or anger. These reactions can be grouped into four broader types: positive feelings, negative feelings, a sense of being absorbed in the work, and experiences that feel transformative. Building on similar ideas, Matthew Pelowski and his research team examined museum visitors’ responses and identified five common patterns of engagement, from disinterest to profound transformation. They found that mild transformative experiences, in which viewers feel they gained insight or meaning, tend to create positive emotions, while stronger transformative experiences can be challenging but may ultimately lead to deep personal reflection and growth."
+        cite_text: "Weir, Kirsten (September 1, 2025). \"What happens in the brain when we experience art\". American Psychological Association."
+        source_url: "https://www.apa.org/monitor/2025/09/art-mind-brain.html"
+        feedback:
+          full_support: "Correct! This is a good paraphrase of this quote from the cited source: “The results suggest art that elicits small transformations might be a sweet spot for boosting well-being and personal development, he said. On the other hand, the more conflicted responses of big transformations could lead to revelatory experiences that result in greater personal growth.”"
+          partial_support: "Check again! Here’s a hint: search for “positive emotions” in the text."
+          unsupported: "Check again! Here’s a hint: search for “positive emotions” in the text."
+          contradicted: "Check again! Here’s a hint: search for “positive emotions” in the text."
+      - article_title: "Sharpfin_houndshark"
+        mw_rev_id: 1351414249
+        ref_id: "cite_note-:0-3"
+        sentence: "The shapfin houndshark is a small costal shark species, with recorded individuals reaching just over 1 m in total length."
+        cite_text: "Kyne, P.M.; Domingo, A (2009). \"ICUN Red List of Threatened Species\"."
+        source_url: "https://www.researchgate.net/publication/364152532_Investigating_the_status_of_Ecuador's_lost_shark_the_Sharpfin_Houndshark_Triakis_acutipinna_Investigando_el_estado_del_tiburon_perdido_de_Ecuador_el_tollo_del_Ecuador_Triakis_acutipinna"
+        feedback:
+          full_support: "Correct! The article notes the only specimen was caught in the Isla de la Plata off the coast of Ecuador, and measured 102 cm."
+          partial_support: "Check again! Here’s a hint: 100 cm = 1 m."
+          unsupported: "Check again! Here’s a hint: 100 cm = 1 m."
+          contradicted: "Check again! Here’s a hint: 100 cm = 1 m."
+      - article_title: "History_of_immigration_and_nationality_law_in_the_United_States"
+        mw_rev_id: 1354912064
+        ref_id: "cite_note-7"
+        sentence: "During President Obama’s administration, Deferred Action for Childhood Arrivals (DACA) expanded protections for certain undocumented immigrants brought to the United States as children, although broader immigration reform legislation failed to pass Congress."
+        context: "In the years that followed, citizenship and immigration policy increasingly shifted through executive actions rather than major congressional reform. During President Obama’s administration, Deferred Action for Childhood Arrivals (DACA) expanded protections for certain undocumented immigrants brought to the United States as children, although broader immigration reform legislation failed to pass Congress."
+        cite_text: "Gelatt, Muzaffar Chishti, Julia Gelatt Muzaffar Chishti and Julia (2022-06-09). \"At Its 10th Anniversary, DACA Faces a Tenuous Future Despite Societal Benefits\". migrationpolicy.org. Retrieved 2026-05-16."
+        source_url: "https://www.migrationpolicy.org/article/daca-10th-anniversary"
+        feedback:
+          full_support: "Correct! The source notes: “... the government began proactively offering protection from deportation to a select group of unauthorized immigrants—based on criteria including age, year of U.S. entry, educational attainment, military service, and lack of a serious criminal history” and that “Congress has repeatedly declined to extend broader protections to Dreamers.”"
+          partial_support: "Check again! The two clauses don’t need to be in the same paragraph of the source."
+          unsupported: "Check again! The two clauses don’t need to be in the same paragraph of the source."
+          contradicted: "Check again! The two clauses don’t need to be in the same paragraph of the source."
+  - key: partial
+    correct_verdict: partial_support
+    claims:
+      - article_title: "Surrogacy_in_India"
+        mw_rev_id: 1321874993
+        ref_id: "cite_note-:0-16"
+        sentence: "Throughout the 2000s and early 2010s, India became a major global destination for transnational commercial surrogacy, attracting heterosexual couples, single intended parents and same-sex couples from abroad."
+        cite_text: "Hibino, Yuri (2023-07-07). \"The advantages and disadvantages of altruistic and commercial surrogacy in India\". Philosophy, ethics, and humanities in medicine: PEHM. 18 (1): 8. doi:10.1186/s13010-023-00130-y. ISSN 1747-5341. PMC 10327345. PMID 37420245."
+        source_url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10327345/"
+        feedback:
+          full_support: "Check again! While the source calls India a “surrogacy hub”, it doesn’t put this into a global context, so it does not support the claim that it was a major global destination."
+          partial_support: "Correct! The source mentions India drew foreigners, including same-sex couples and individuals, but it doesn’t put India into a global context, so the “major global destination” part of the claim fails verification. The claim should be rewritten to clarify."
+          unsupported: "Check again! The source mentions that India drew foreigners, including same-sex couples and individuals, until a law imposed restrictions in 2012."
+          contradicted: "Check again! Re-read the “Background” section of the source."
+      - article_title: "Bullerengue"
+        mw_rev_id: 1341761529
+        ref_id: "cite_note-:03-1"
+        sentence: "Although the genre was historically transmitted informally, recent academic research and cultural initiatives have brought increased recognition to bullerengue and its performers."
+        context: "Bullerengue continues to be practiced along Colombia’s Caribbean coast, particularly in rural Afro-Colombian communities. It is commonly performed at local festivals, family events, and community celebrations. Although the genre was historically transmitted informally, recent academic research and cultural initiatives have brought increased recognition to bullerengue and its performers."
+        cite_text: "Romero, Angel (2026-01-27). \"Bullerengue: History, Instruments, and Variations of an Afro-Colombian Tradition | World Music Central\". worldmusiccentral.org. Retrieved 2026-02-09."
+        source_url: "https://worldmusiccentral.org/bullerengue-history-instruments-and-variations-of-an-afro-colombian-tradition/"
+        feedback:
+          full_support: "Check again! While the source talks about how it was transmitted, look for whether it references academic research as a cause for recognition."
+          partial_support: "Correct! The source notes bullerengue was historically transmitted informally, but makes no mention of academic research bringing increased recognition. The claim should be rewritten to clarify."
+          unsupported: "Check again! Here’s a hint: search the source for “informally”."
+          contradicted: "Check again! Here’s a hint: search the source for “informally”."
+      - article_title: "Diseases_of_poverty"
+        mw_rev_id: 1323409611
+        ref_id: "cite_note-111"
+        sentence: "Because of the limited access to healthy foods, it follows that individuals who live farther away from supermarkets tend to have higher rates of obesity."
+        context: "Obesity is a chronic non-communicable disease (NCD) that is diagnosed in individuals who have a body mass index (BMI) greater than 30 kg/m2. Generally, low-income populations, whether they live in high-income countries or in low-middle income countries (LMIC) suffer higher disease burden for chronic conditions including obesity when compared to their higher income counterparts. Higher obesity rates tend to be observed in LMICs and it has been believed that lower socioeconomic statuses (SES) leads to higher obesity rates because individuals living in poverty are limited in their abilities to engage in healthy exercising and dieting practices. In the United States, there tends to be higher obesity rates in lower SES neighborhoods, which are called food deserts. A food desert lacks supermarkets that offer healthy and fresh food options and instead have highly processed foods. Because of the limited access to healthy foods, it follows that individuals who live farther away from supermarkets tend to have higher rates of obesity."
+        cite_text: "Ghosh-Dastidar, Bonnie; Cohen, Deborah; Hunter, Gerald; Zenk, Shannon N.; Huang, Christina; Beckman, Robin; Dubowitz, Tamara (November 2014). \"Distance to Store, Food Prices, and Obesity in Urban Food Deserts\". American Journal of Preventive Medicine. 47 (5): 587–595. doi:10.1016/j.amepre.2014.07.005. ISSN 0749-3797. PMC 4205193. PMID 25217097."
+        source_url: "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4205193"
+        feedback:
+          full_support: "Check again! Was this stated in the source as a hypothesis some people have, or the conclusion of this study?"
+          partial_support: "Correct! While this is stated in the source as something that is hypothesized, the study finds price is more important. The claim should be rewritten to clarify."
+          unsupported: "Check again! Was this stated in the source as a hypothesis some people have?"
+          contradicted: "Check again! Was this stated in the source as a hypothesis some people have?"
+  - key: unsupported
+    correct_verdict: unsupported
+    claims:
+      - article_title: "Biodesign"
+        mw_rev_id: 1324537581
+        ref_id: "cite_note-46"
+        sentence: "Industrial designers rely on accessible scientific summaries, biological knowledge cards, and other translation tools that distill complex biological information into formats suited for early ideation."
+        context: "Biodesign methods combine principles from biology, engineering, and design to develop materials and systems that incorporate or derive from living organisms. The process typically starts by establishing a basic understanding of the organism or material in use. Industrial designers rely on accessible scientific summaries, biological knowledge cards, and other translation tools that distill complex biological information into formats suited for early ideation."
+        cite_text: "Välk, Sander; Chen, Yuning; Dieckmann, Elena; Mougenot, Céline (2023-04-03). \"Supporting collaborative biodesign ideation with contextualised knowledge from bioscience\". CoDesign. 19 (2): 142–161. doi:10.1080/15710882.2022.2138447. ISSN 1571-0882."
+        source_url: "https://doi.org/10.1080/15710882.2022.2138447"
+        feedback:
+          full_support: "Check again! This journal article merely outlines one scientific study where researchers made bioscientific (not biological) cards and tested the ideation process of industrial designers. It does not generalize this across industrial designers in general, nor does it suggest that they rely on such tools."
+          partial_support: "Check again! While this source mentions using cards with scientific summaries on them, it is a study of a single type of card, and makes no generalizations about whether industrial designers rely on tools like them."
+          unsupported: "Correct! This journal article merely outlines one scientific study about a specific tool and does not generalize this across industrial designers in general."
+          contradicted: "Check again! While this source doesn’t confirm that industrial designers rely on these tools, it does discuss one use of them."
+      - article_title: "American_pika"
+        mw_rev_id: 1319297342
+        ref_id: "cite_note-16"
+        sentence: "Its notable features are suborbicular ears, densely furred feet with black pads at the toes, and a dense undercoat that provides insulation during winter months."
+        context: "The American pika is intermediate in size among pika species. Its notable features are suborbicular ears, densely furred feet with black pads at the toes, and a dense undercoat that provides insulation during winter months."
+        cite_text: "\"NatureWorks - American Pika\". www.nhptv.org. Archived from the original on 2007-05-01. Retrieved 2025-10-28."
+        source_url: "http://www.nhptv.org/natureworks/americanpika.htm"
+        archive_url: "https://web.archive.org/web/20070501074035/http://www.nhptv.org/natureworks/americanpika.htm"
+        feedback:
+          full_support: "Check again! Does the source mention its feet, or its dense undercoat? Remember, your assessment of a photo or finding this information in a different article isn’t enough; the source cited needs to explicitly state each claim."
+          partial_support: "Check again! Does the source mention its feet, or its dense undercoat? Remember, your assessment of a photo or finding this information in a different article isn’t enough; the source cited needs to explicitly state each claim."
+          unsupported: "Correct! The source does not mention the feet or undercoat, so this claim fails verification."
+          contradicted: "Check again! Which features does the cited source mention?"
+      - article_title: "Climate_finance_in_the_United_States"
+        mw_rev_id: 1328382686
+        ref_id: "cite_note-:5-10"
+        sentence: "These instruments operate across capital markets, commercial banking, and private investment funds, and together constitute a substantial portion of national climate-related investment."
+        context: "Private climate finance in the United States is delivered through a diverse set of financial instruments that support the deployment of clean energy, the transition of corporate operations, and investment in low-carbon technologies. These instruments operate across capital markets, commercial banking, and private investment funds, and together constitute a substantial portion of national climate-related investment."
+        cite_text: "\"World Energy Investment 2023 – Analysis\". IEA. 2023-05-25. Retrieved 2025-12-19."
+        source_url: "https://www.iea.org/reports/world-energy-investment-2023"
+        feedback:
+          full_support: "Check again! Remember, “national” in the context of this claim is the United States, and the report makes no claim about the portion of private climate-related investment in the United States."
+          partial_support: "Check again! Remember, “national” in the context of this claim is the United States, and the report makes no claim about the portion of private climate-related investment in the United States."
+          unsupported: "Correct! If you search the source for “United States”, “capital markets,” “commercial banking,” “private investment funds” and look at how they’re used in context, you realize this claim is not in the source, so it fails verification."
+          contradicted: "Check again! Remember, “national” in the context of this claim is the United States, and the report makes no claim about the portion of private climate-related investment in the United States."

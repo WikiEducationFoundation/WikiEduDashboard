@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useDispatch } from 'react-redux';
 import { useLocation } from 'react-router-dom';
@@ -6,9 +6,11 @@ import { useLocation } from 'react-router-dom';
 import Loading from '@components/common/loading.jsx';
 import { fetchTimeline } from '~/app/assets/javascripts/actions/timeline_actions';
 import ClaimVerificationAPI from '@components/common/ArticleViewer/claim_verification/ClaimVerificationAPI';
-import ArticlePicker from './ArticlePicker.jsx';
+import RoundPicker from './RoundPicker.jsx';
 import TakenClaim from './TakenClaim.jsx';
+import ExerciseComplete from './ExerciseComplete.jsx';
 import ResponsesPage from './ResponsesPage.jsx';
+import { currentRound } from './rounds';
 
 /*
   The claim-verification exercise, as a nested route of the course SPA.
@@ -19,95 +21,122 @@ import ResponsesPage from './ResponsesPage.jsx';
   behind it is instructor-gated server-side), which forwards to the
   Assignments tab grader where the course has one.
 
-  For the exercise it fetches the state once and drives the whole flow
-  client-side with no page reloads. The article picker is the resting view:
-  each article tile is its own ArticleViewer that opens the article (and its
-  in-context claim selection) in place and closes back to the grid. Taking a
-  claim transitions to the taken-claim view — where the verification form
-  lives — which becomes the resting view once the student has a claim; "choose
-  a different claim" returns to the picker. Responses are keyed per claim, so
-  switching claims after submitting is allowed (the earlier response stays with
-  its claim, and re-taking that claim brings the submitted answers back).
+  The exercise is three rounds (config/claim_verification_rounds.yml), done in
+  order: in each the student chooses one of the round's claims (RoundPicker),
+  then finds its source and checks verdicts on it until the round is done
+  (TakenClaim). "Next" then loads the following round, and after the last the
+  exercise is complete (ExerciseComplete).
 
-  Deep-linking reuses the ArticleViewer shell's own `?showArticle=<id>` permalink:
-  opening a tile pushes it, closing strips it, so the open article is refresh-
-  stable and shareable. On load we read that id, force the picker into view (so the
-  link opens even when a claim is already taken) and auto-open the matching tile.
-  Because the shell manages that query param via the History API directly,
-  "choosing" is kept as local state rather than a second, competing query param.
+  Everything the student has done is on the server, so the state is fetched
+  on load and again after each round; in between, taking a claim and checking
+  verdicts update it in place, with no page reloads. "Choose a different
+  claim" returns to the round's picker without giving up the claim they have,
+  until they take another.
 */
+const loadFailed = { rounds: [], failed: true };
+
 const ClaimVerificationExercise = ({ course }) => {
-  const [state, setState] = useState(null); // { assignment, response, form, articles }
+  const [state, setState] = useState(null);
   const [choosing, setChoosing] = useState(false);
-  // Bumped whenever we change ?showArticle= ourselves. The id is read fresh from
-  // the URL on each render rather than held in state (the viewer shell owns that
-  // param), so clearing it only takes effect once something re-renders us.
-  const [, urlChanged] = useState(0);
   const responsesPage = useLocation().pathname.endsWith('/responses');
   const dispatch = useDispatch();
 
-  useEffect(() => {
-    if (responsesPage) { return; }
+  const load = () => (
     new ClaimVerificationAPI({ courseSlug: course.slug }).fetchState()
       .then(setState)
-      .catch(() => setState({ assignment: null, response: null, form: null, articles: [] }));
+      .catch(() => setState(loadFailed))
+  );
+
+  useEffect(() => {
+    if (responsesPage) { return; }
+    load();
   }, [course.slug, responsesPage]);
+
+  // Internal transitions replace the whole screen without changing the URL.
+  // Leave initial page focus alone, and move it only when the heading changes.
+  const headingRef = useRef(null);
+  const previousHeading = useRef(null);
+  useLayoutEffect(() => {
+    const heading = headingRef.current;
+    if (!heading || heading === previousHeading.current) { return; }
+    if (previousHeading.current) {
+      heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+      heading.focus({ preventScroll: true });
+    }
+    previousHeading.current = heading;
+  });
 
   if (responsesPage) { return <ResponsesPage course={course} />; }
   if (!state) { return <Loading />; }
 
-  // The article opened via the shell's ?showArticle= permalink (deep link or
-  // refresh), read fresh each render — the shell keeps it in sync as the viewer
-  // opens and closes.
-  const showArticleId = Number(new URLSearchParams(window.location.search).get('showArticle'));
+  const round = currentRound(state);
+  // The rounds only go missing if they can't be loaded or aren't configured.
+  if (state.failed || (!round && !state.complete)) {
+    return (
+      <div className="container narrow claim-verification-exercise">
+        <p role="alert">{I18n.t('system_stats.errors.fetch_failed')}</p>
+      </div>
+    );
+  }
 
   const afterTaken = ({ assignment, response }) => {
-    // The viewer was open when the claim was taken, so its ?showArticle= permalink
-    // is still in the URL. Clear it so the taken-claim view shows and a refresh
-    // doesn't reopen the article.
-    window.history.replaceState(null, null, window.location.pathname);
     setState(prev => ({ ...prev, assignment, response: response || null }));
     setChoosing(false);
   };
 
-  // Leave the picker for the claim the student already has. Browsing the other
-  // candidates shouldn't cost them their claim (or, once they've answered, send
-  // them back to a blank form), so this undoes "choose a different claim" and
-  // also drops any ?showArticle= they arrived on.
-  const returnToClaim = () => {
-    window.history.replaceState(null, null, window.location.pathname);
-    setChoosing(false);
-    urlChanged(tick => tick + 1);
-  };
-
-  const afterResponseSaved = (response) => {
+  const afterChecked = ({ response, exercise_complete: exerciseComplete }) => {
     setState(prev => ({ ...prev, response }));
-    // Submitting completed the exercise's training module; refresh the
-    // timeline store so navigating back there shows it complete without a
-    // page reload.
-    dispatch(fetchTimeline(course.slug));
+    // Finishing the last round completed the exercise's training module;
+    // refresh the timeline store so navigating back there shows it complete
+    // without a page reload.
+    if (exerciseComplete) { dispatch(fetchTimeline(course.slug)); }
   };
 
-  if (state.assignment && !choosing && !showArticleId) {
+  // Move on to the next round or catch up with a claim taken in another tab.
+  const reload = () => {
+    setState(null);
+    load();
+  };
+
+  if (state.complete) {
+    return (
+      <ExerciseComplete
+        headingRef={headingRef}
+        rounds={state.rounds}
+        form={state.form}
+        comments={state.comments}
+        courseSlug={course.slug}
+        onCommentsSaved={comments => setState(prev => ({ ...prev, comments }))}
+      />
+    );
+  }
+
+  if (state.assignment && !choosing) {
     return (
       <TakenClaim
+        headingRef={headingRef}
+        key={state.assignment.claim.id}
         assignment={state.assignment}
         form={state.form}
         response={state.response}
         courseSlug={course.slug}
+        round={round.number}
+        totalRounds={state.rounds.length}
         onChooseDifferent={() => setChoosing(true)}
-        onResponseSaved={afterResponseSaved}
+        onChecked={afterChecked}
+        onReload={reload}
       />
     );
   }
 
   return (
-    <ArticlePicker
-      articles={state.articles}
-      course={course}
+    <RoundPicker
+      headingRef={headingRef}
+      round={round}
+      totalRounds={state.rounds.length}
+      courseSlug={course.slug}
       onTaken={afterTaken}
-      showArticleId={showArticleId}
-      onReturnToClaim={state.assignment ? returnToClaim : null}
+      onReturnToClaim={state.assignment ? () => setChoosing(false) : null}
     />
   );
 };

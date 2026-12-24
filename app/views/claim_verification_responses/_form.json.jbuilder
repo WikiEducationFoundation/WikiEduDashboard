@@ -11,15 +11,18 @@
 # `retired_options` are answers no longer offered, sent labelled so a response
 # recorded with one still reads correctly. `illustration` names the client-side
 # component a step shows between its instructions and questions, if any.
+# `retired` steps and questions are no longer asked: they are sent so that a
+# response recorded while they were asked still shows those answers.
 json.steps form.steps do |step|
   json.id step.id
   json.heading step.heading
   json.instructions step.instructions
   json.illustration step.illustration
   json.visible_when step.visible_when
+  json.retired step.retired
 
   json.questions step.questions do |question|
-    json.call(question, :id, :type, :required, :visible_when)
+    json.call(question, :id, :type, :required, :visible_when, :retired)
     json.label question.label
     json.action question.action if question.action
     if question.choice?
