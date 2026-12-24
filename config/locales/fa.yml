@@ -601,6 +601,7 @@ fa:
     this_week_title_default: این هفته
     title: جدول زمانی
     week_number: هفته %{number}
+    standard_block_match_unknown: ناشناخته
   training:
     continue: ادامه (%{progress})
     start: آغاز

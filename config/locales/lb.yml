@@ -132,6 +132,7 @@ lb:
       timestamp: Zäitstempel
       last_week: Lescht Woch
       sections:
+        general_stats: Allgemeng Statistiken
         name: Numm
         description: Beschreiwung
   system_stats:
@@ -145,6 +146,7 @@ lb:
       active: Aktiv
       archived: Archivéiert
     kpis:
+      article_views: Artikelopriff
       new_editors: Nei Editeuren
       active_programs: Aktiv Programmen
     tables:
@@ -599,6 +601,8 @@ lb:
     uploads_in_use_count:
       one: Fichier, deen an engem Artikel benotzt gëtt
       other: Fichieren, déi an Artikele benotzt ginn
+    view_count_description: Artikelopriff
+    view: Opriff
     word_count: Wierder derbäigesat
     word_count_average: Duerchschnëttlech Zuel vu Wierder
     general: Allgemeng
@@ -639,6 +643,7 @@ lb:
     campaign: Campagne
     courses: Coursen
     download_csv: Als CSV eroflueden
+    empty: keng Statistike berechent
     groups:
       general: Allgemeng
       after: Nom Cours
@@ -940,11 +945,13 @@ lb:
     article_quality_wikidata: Qualitéit vum Element (0-100)
     average_views: Duerchschnëttlech gekuckt pro Dag
     category_search: Kategorie Sichen
+    fetching_pageviews: Säitenopriff ginn ofgeruff
     filtered_articles: Gefiltert Artikelen
     hide_options: Optioune verstoppen
     more_results: Méi Resultater
     no_article_found: Keng Artikelen an dëser Kategorie fonnt
     page_assessment_class: Klass
+    page_views_not_found: Säitenopriff net fonnt!
     relevanceIndex: Relevanzindex
     remove_article: Artikel ewechhuelen
     search: Sichen
