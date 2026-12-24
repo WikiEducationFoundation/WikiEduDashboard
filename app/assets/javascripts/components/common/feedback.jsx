@@ -30,7 +30,7 @@ SuggestionStatus.propTypes = {
   suggestion: PropTypes.object.isRequired
 };
 
-const Feedback = ({ assignment, username, current_user, course }) => {
+const Feedback = ({ assignment, username, current_user, course, showUsername = false }) => {
   const [show, setShow] = useState(false);
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [feedbackInput, setFeedbackInput] = useState('');
@@ -89,11 +89,14 @@ const Feedback = ({ assignment, username, current_user, course }) => {
     dispatch(fetchFeedback(titleParam(), assignment.id));
   };
 
-  let button;
-  if (show) {
-    button = <div className="feedback-close-container"><button onClick={hide} className="feedback-close icon-close" /></div>;
-  } else {
-    button = <button type="button" onClick={showHandler} className="button dark small">{I18n.t('courses.feedback')}</button>;
+  const feedbackLabel = I18n.t('courses.feedback');
+  const label = showUsername ? `${feedbackLabel} (${username})` : feedbackLabel;
+  if (!show) {
+    return (
+      <div className={showUsername ? 'editor-feedback' : undefined}>
+        <button type="button" onClick={showHandler} className="button dark small">{label}</button>
+      </div>
+    );
   }
 
   let submitFeedback;
@@ -105,7 +108,6 @@ const Feedback = ({ assignment, username, current_user, course }) => {
     submitFeedback = <input className="button dark small" type="submit" value="Submit" />;
   }
 
-  let modal;
   const data = feedback[assignment.id];
   let rating = '';
   let messages = [];
@@ -211,22 +213,13 @@ const Feedback = ({ assignment, username, current_user, course }) => {
     );
   }
 
-  if (!show) {
-    modal = <div className="empty" />;
-  } else {
-    modal = (
-      <div className="article-viewer feedback" ref={ref}>
-        {button}
-        <h2>{I18n.t('courses.feedback')}</h2>
-        {feedbackBody}
-      </div>
-    );
-  }
-
   return (
-    <div>
-      {button}
-      {modal}
+    <div className="article-viewer feedback" ref={ref}>
+      <div className="feedback-close-container">
+        <button type="button" onClick={hide} className="feedback-close icon-close" aria-label={I18n.t('application.close')} />
+      </div>
+      <h2>{label}</h2>
+      {feedbackBody}
     </div>
   );
 };
@@ -234,6 +227,7 @@ const Feedback = ({ assignment, username, current_user, course }) => {
 Feedback.propTypes = {
   assignment: PropTypes.object.isRequired,
   username: PropTypes.string.isRequired,
+  showUsername: PropTypes.bool,
   course: PropTypes.object.isRequired
 };
 

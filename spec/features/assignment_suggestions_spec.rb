@@ -6,7 +6,7 @@ require "#{Rails.root}/lib/wiki_api/article_content"
 
 describe 'Instructor suggestions', type: :feature, js: true do
   let(:course) { create(:course) }
-  let(:student) { create(:user) }
+  let(:student) { create(:user, username: 'Alice') }
   let(:instructor) { create(:instructor) }
   let(:article) { create(:article, title: 'Sea_otter') }
   let!(:assignment) do
@@ -45,6 +45,43 @@ describe 'Instructor suggestions', type: :feature, js: true do
     expect(page).not_to have_button('Mark as addressed')
     within('li', text: 'Check the population data') { click_button 'Delete' }
     expect(page).not_to have_text('Check the population data')
+  end
+
+  it 'keeps feedback and progress separate for two students editing the same article' do
+    bob = create(:user, username: 'Bob')
+    create(:courses_user, course:, user: bob)
+    create(:assignment, course:, user: bob, article:, article_title: article.title,
+                        role: Assignment::Roles::ASSIGNED_ROLE)
+    create(:assignment_suggestion, assignment:, user: instructor, text: 'Check the dates')
+
+    login_as(instructor)
+    visit path
+    click_button 'Feedback (Bob)'
+    expect(page).to have_css('h2', text: 'Feedback (Bob)')
+    find('textarea.feedback-form').fill_in with: 'Cite a source'
+    click_button 'Add Suggestion'
+    expect(page).to have_css('li', text: 'Cite a source Pending')
+
+    login_as(student)
+    visit path
+    click_button 'Feedback (Bob)'
+    expect(page).to have_css('li', exact_text: 'Cite a source')
+    expect(page).not_to have_button('Mark as addressed')
+
+    login_as(bob)
+    visit path
+    click_button 'Feedback (Bob)'
+    within('li', text: 'Cite a source') { click_button 'Mark as addressed' }
+    expect(page).to have_css('li', text: 'Cite a source Addressed')
+
+    login_as(instructor)
+    visit path
+    click_button 'Feedback (Bob)'
+    expect(page).to have_css('li', text: 'Cite a source Addressed')
+    click_button 'Close'
+    click_button 'Feedback (Alice)'
+    expect(page).to have_css('li', text: 'Check the dates Pending')
+    expect(page).not_to have_text('Cite a source')
   end
 
   it 'tracks suggestions for the editor when the article also has a reviewer' do

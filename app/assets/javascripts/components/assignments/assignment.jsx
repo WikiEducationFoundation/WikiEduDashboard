@@ -24,6 +24,7 @@ const Assignment = (props) => {
     const ratingMobileClass = `${ratingClass} tablet-only`;
     const articleLink = <a onClick={stop} href={article.url} target="_blank" className="inline">{article.formatted_title}</a>;
     const assignees = [];
+    const editors = [];
     const reviewers = [];
     const iterable = sortBy(props.assignmentGroup, 'username');
     const isWikipedia = article.project === 'wikipedia';
@@ -34,6 +35,7 @@ const Assignment = (props) => {
         project: assignment.project || props.course.home_wiki.project
       };
       if (assignment.role === 0 && assignment.user_id && assignment.username) {
+        editors.push(assignment);
         const usernameLink = userLink(assignmentWiki, assignment);
         assignees.push(usernameLink);
         assignees.push(', ');
@@ -49,14 +51,21 @@ const Assignment = (props) => {
 
     let feedback;
 
-    // If the article exists (and therefore has an article id) then shows Feedback
-    // If the article doesn't exist, then Feedback is based on a user's sandbox only if a single user is assigned
     if (props.course.type === 'ClassroomProgramCourse') {
-      // A reviewer may be listed before the student editing the article.
-      const editor = props.assignmentGroup.find(item => item.role === 0 && item.user_id);
-      const target = editor || props.assignmentGroup[0];
-      if (props.assignmentGroup.length === 1 || target.article_id) {
-        feedback = <Feedback assignment={target} username={target.username} current_user={props.current_user} course={props.course} />;
+      // Fall back to the original assignment when there are no editors.
+      const targets = editors.length ? editors : [props.assignmentGroup[0]];
+      // Sandbox feedback is only available for a single assignment.
+      if (props.assignmentGroup.length === 1 || targets[0].article_id) {
+        feedback = targets.map(target => (
+          <Feedback
+            key={target.id}
+            assignment={target}
+            username={target.username}
+            showUsername={targets.length > 1}
+            current_user={props.current_user}
+            course={props.course}
+          />
+        ));
       }
     }
 
