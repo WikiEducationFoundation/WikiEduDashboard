@@ -24,6 +24,32 @@ describe ReprocessArticleCourseUserWikiTimeslices do
   end
 
   describe '#run' do
+    it 'counts a Wikidata analyzer failure once when reprocessing a failed timeslice' do
+      wiki = Wiki.get_or_create(language: nil, project: 'wikidata')
+      article = create(:article, wiki:, title: 'Q123')
+      create(:article_course_user_wiki_timeslice, course:, article:, user: user1, wiki:,
+             start: ts_start, end: ts_end, needs_update: true)
+      revision = build(:revision_on_memory, article_id: article.id, user_id: user1.id,
+                       wiki_id: wiki.id, mw_rev_id: 12345, date: ts_start + 1.hour, error: false)
+      allow_any_instance_of(RevisionDataManager)
+        .to receive(:fetch_revision_data_for_users_with_articles_only).and_return([revision])
+      allow_any_instance_of(RevisionDataManager)
+        .to receive(:fetch_score_data_for_course).and_return([revision])
+      allow(Sentry).to receive(:capture_exception)
+      allow(WikidataDiffAnalyzer).to receive(:analyze).and_raise(Net::ReadTimeout)
+      allow_any_instance_of(UpdateCourseStats).to receive(:perform_update)
+      update_service = UpdateCourseStats.new(course)
+
+      described_class.new(course, wiki, update_service:).run
+
+      expect(WikidataDiffAnalyzer).to have_received(:analyze).exactly(3).times
+      expect(revision.error).to be(true)
+      expect(update_service.error_count).to eq(1)
+      expect(Sentry).to have_received(:capture_exception)
+        .with(an_instance_of(Net::ReadTimeout),
+              hash_including(tags: update_service.sentry_tags)).once
+    end
+
     context 'when no ACUWT rows have needs_update: true' do
       before do
         create(:article_course_user_wiki_timeslice,

@@ -166,16 +166,22 @@ describe UpdateWikidataStatsTimeslice do
       it 'logs error once and marks revisions with error if request fails 3 times' do
         allow(WikidataDiffAnalyzer).to receive(:analyze)
           .and_raise(MediawikiApi::HttpError, '')
-        expect(updater).to receive(:log_error).once
+
+        update_service = double('update_service')
+        updater = described_class.new(course, update_service:)
+
+        expect(updater).to receive(:log_error).once do |_error, **kwargs|
+          expect(kwargs[:update_service]).to eq(update_service)
+        end
+
         updater.update_revisions_with_stats(revisions)
-        # Non-scoped revisions are now also analyzed (so merge_to on
-        # now-redirected source items can still be classified — see #6813),
-        # so an analyzer outage marks them all with error.
+
         revisions.each do |rev|
           expect(rev.summary).to be_nil
           expect(rev.error).to eq(true)
         end
       end
-    end
   end
+end
+
 end
