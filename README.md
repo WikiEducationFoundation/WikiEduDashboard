@@ -24,6 +24,7 @@ This project welcomes contributions, and we try to be as newbie-friendly as poss
 [![🚀 Join Slack Now](https://img.shields.io/badge/🚀%20Join%20Slack%20Now-Click%20Here-ff6b6b?style=for-the-badge&logo=slack&logoColor=white)](mailto:sage@wikiedu.org?subject=Request%20to%20join%20Slack%20Community&body=Hey%20Sage%2C%0AI%20hope%20you're%20doing%20well.%0AI%20would%20like%20to%20join%20the%20Slack%20community.%20Kindly%20send%20me%20an%20invite%20at%20your%20convenience.%0AThank%20you!)
 
 ### Setup
+- [Developer setup and workflow](docs/developer_guide.md)
 - [Setting up a development environment](docs/setup.md)
 - [Getting data and switching configurations](docs/user_roles.md)
 - [Troubleshooting](docs/troubleshooting.md)

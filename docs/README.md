@@ -1,5 +1,6 @@
 ## Documentation Table of Contents
 ### Setup
+- [Developer setup and workflow](developer_guide.md)
 - [Dashboard Setup](setup.md)
 - [OAuth Setup](oauth.md)
 - [Troubleshooting](troubleshooting.md)
