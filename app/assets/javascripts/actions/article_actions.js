@@ -1,7 +1,18 @@
 import * as types from '../constants';
 import API from '../utils/api.js';
 import { getRevisionRange } from '../utils/mediawiki_revisions_utils';
+import { toWikiDomain } from '../utils/wiki_utils';
 import { find } from 'lodash-es';
+
+const resolveWikiBaseUrl = ({ language, project, apiUrl } = {}) => {
+  if (apiUrl) {
+    return apiUrl.replace(/\/w\/api\.php\/?$/, '').replace(/\/$/, '');
+  }
+  if (project) {
+    return `https://${toWikiDomain({ language, project })}`;
+  }
+  return 'https://en.wikipedia.org';
+};
 
 // This action uses the Thunk middleware pattern: instead of returning a plain
 // action object, it returns a function that takes the store dispatch function —
@@ -20,18 +31,28 @@ export function fetchArticleDetails(articleId, courseId) {
             // If no revisions are found (both first and last revisions are missing),
             // it may indicate a mismatch in the article title as the article was moved to a new title.
             if (!revisionRange.first_revision && !revisionRange.last_revision) {
-              const { title: articleTitle, mw_page_id: article_mw_page_id } = find(
+              const { title: articleTitle, mw_page_id: article_mw_page_id, language, project } = find(
                 getState().articles.articles,
                 { id: articleId }
               ) || {};
 
               // Dispatch an action to cross-check the article title with its metadata.
               if (articleId && articleTitle && article_mw_page_id) {
-                const crossCheckedArticleTitle = await dispatch(crossCheckArticleTitle(articleId, articleTitle, article_mw_page_id));
+                const crossCheckedArticleTitle = await dispatch(
+                  crossCheckArticleTitle(articleId, articleTitle, article_mw_page_id, {
+                    language,
+                    project,
+                    apiUrl: details.apiUrl,
+                  })
+                );
 
                 // Re-fetch the article details using the cross-checked title for accuracy.
-                fetchArticleDetailsAgain(crossCheckedArticleTitle, articleId, courseId, dispatch);
-                return;
+                return fetchArticleDetailsAgain(
+                  crossCheckedArticleTitle || articleTitle,
+                  articleId,
+                  courseId,
+                  dispatch
+                );
               }
             }
             // With no title to cross-check (e.g. an assigned article that no one in
@@ -82,12 +103,17 @@ export function updateArticleTrackedStatus(articleId, courseId, tracked) {
   };
 }
 
-export const crossCheckArticleTitle = (articleId, articleTitle, article_mw_page_id) => {
+export const crossCheckArticleTitle = (articleId, articleTitle, article_mw_page_id, wiki) => {
   return async (dispatch) => {
+    if (!article_mw_page_id) {
+      return articleTitle;
+    }
+
     try {
-      // Fetch the page title from Wikipedia API
+      const wikiBaseUrl = resolveWikiBaseUrl(wiki);
+      // Fetch the page title from the article's MediaWiki API
       const response = await fetch(
-        `https://en.wikipedia.org/w/api.php?action=query&pageids=${article_mw_page_id}&format=json&origin=*`
+        `${wikiBaseUrl}/w/api.php?action=query&pageids=${encodeURIComponent(article_mw_page_id)}&format=json&origin=*`
       );
 
       if (!response.ok) {
@@ -95,11 +121,13 @@ export const crossCheckArticleTitle = (articleId, articleTitle, article_mw_page_
       }
 
       const apiResponse = await response.json();
-      const wikipediaArticleTitle = apiResponse.query.pages[article_mw_page_id]?.title;
+      const wikipediaArticleTitle = apiResponse?.query?.pages?.[article_mw_page_id]?.title;
 
-      if (wikipediaArticleTitle && wikipediaArticleTitle !== articleTitle) {
-        const baseUrl = 'https://en.wikipedia.org/wiki/';
-        const updatedUrl = `${baseUrl}${wikipediaArticleTitle.replace(/ /g, '_')}`;
+      if (wikipediaArticleTitle && wikipediaArticleTitle.replace(/ /g, '_') !== articleTitle?.replace(/ /g, '_')) {
+        const encodedTitle = encodeURIComponent(wikipediaArticleTitle.replace(/ /g, '_'))
+          .replace(/%2F/gi, '/')
+          .replace(/%3A/gi, ':');
+        const updatedUrl = `${wikiBaseUrl}/wiki/${encodedTitle}`;
 
         dispatch({
           type: types.UPDATE_ARTICLE_TITLE_AND_URL,
@@ -112,6 +140,7 @@ export const crossCheckArticleTitle = (articleId, articleTitle, article_mw_page_
       return articleTitle;
     } catch (error) {
       dispatch({ type: types.API_FAIL, data: error });
+      return null;
     }
   };
 };

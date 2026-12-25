@@ -198,7 +198,7 @@ export default function articles(state = initialState, action) {
     case UPDATE_ARTICLE_TITLE_AND_URL: {
       return {
         ...state,
-        articles: _.map(state.articles, article =>
+        articles: map(state.articles, article =>
         ((action.payload.articleId === article.id)
           ? { ...article, title: action.payload.title, url: action.payload.url }
           : article))
