@@ -71,7 +71,8 @@ const useAuthorshipHighlighting = ({
       const prevHtml = html;
       const colorClass = colors[i];
       const styledAuthorSpan = `<span title="${user.name}" class="editor-token token-editor-${user.userid} ${colorClass}`;
-      const authorSpanMatcher = new RegExp(`<span class="editor-token token-editor-${user.userid}`, 'g');
+      // Require an attribute quote or whitespace after the id so `123` doesn't match `1230`.
+      const authorSpanMatcher = new RegExp(`<span class="editor-token token-editor-${user.userid}(?=["\\s])`, 'g');
       html = html.replace(authorSpanMatcher, styledAuthorSpan);
 
       const activeRevision = prevHtml !== html;
