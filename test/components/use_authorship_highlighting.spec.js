@@ -34,14 +34,14 @@ jest.mock('../../app/assets/javascripts/components/common/ArticleViewer/authorsh
   }))
 }));
 
-const TestComponent = ({ article, users, assignedUsers, isOpen, parsedSettle = null, showArticleFinder = false }) => {
+const TestComponent = ({ article, users, assignedUsers, isOpen, revisionId = null, parsedSettle = null, showArticleFinder = false }) => {
   const result = useAuthorshipHighlighting({
     article,
     users,
     assignedUsers,
     showArticleFinder,
     isOpen,
-    revisionId: null,
+    revisionId,
     parsedSettle,
     fetchArticleDetails: jest.fn(),
     requestTitleVerification: jest.fn()
@@ -52,6 +52,7 @@ const TestComponent = ({ article, users, assignedUsers, isOpen, parsedSettle = n
       {result.legend ? 'Has Legend' : 'No Legend'}
       <div id="pending">{result.pending ? 'pending' : 'settled'}</div>
       <div id="html">{result.html || ''}</div>
+      <div id="legend">{result.legend}</div>
     </div>
   );
 };
@@ -136,6 +137,38 @@ describe('useAuthorshipHighlighting hook: WhoColor and user-id ordering', () => 
     document.body.removeChild(container);
   });
 
+  test.each([
+    ['has no text', { html: '<p>Earlier version</p>', tokens: [] }, 'users.no_highlighting'],
+    ['has text that cannot be highlighted', {
+      html: '<p>text</p>', tokens: whoColorResponse.tokens
+    }, 'users.contributions_not_highlighted'],
+    ['has ID 123 but only editor 1230 has text', {
+      html: '<span class="editor-token token-editor-1230">other</span>',
+      tokens: [[0, 'other', 1, 0, 0, '1230', 0]]
+    }, 'users.no_highlighting']
+  ])('updates the legend when the editor %s in another revision', async (_, earlierRevision, message) => {
+    const activeEditor = () => container.querySelector('#legend .user-legend-name');
+    const scrollButton = () => container.querySelector('#legend .article-viewer-legend-button');
+
+    await render({ users });
+    await act(async () => {
+      mockUserIdsRequest.resolve(userIdsResponse);
+      mockWhoColorRequest.resolve(whoColorResponse);
+    });
+    expect(activeEditor()).not.toBeNull();
+    expect(scrollButton()).not.toBeNull();
+
+    mockWhoColorRequest = deferred();
+    await render({ users, revisionId: 42, parsedSettle: { ok: true, id: 2 } });
+    await act(async () => { mockWhoColorRequest.resolve(earlierRevision); });
+
+    expect(html()).toBe(earlierRevision.html);
+    expect(activeEditor()).toBeNull();
+    expect(scrollButton()).toBeNull();
+    expect(container.querySelector('#legend .tooltip').textContent)
+      .toBe(I18n.t(message, { editor: 'Ragesoss', username: 'Ragesoss' }));
+  });
+
   test('waits for the user ids when WhoColor answers first', async () => {
     await render({ users });
 
@@ -189,5 +222,60 @@ describe('useAuthorshipHighlighting hook: WhoColor and user-id ordering', () => 
     await act(async () => { mockWhoColorRequest.resolve(whoColorResponse); });
     expect(pending()).toEqual('settled');
     expect(html()).toContain('token-editor-123');
+  });
+
+  test('does not credit text from longer user IDs that share a prefix', async () => {
+    const prefixUsers = [{ username: 'StudentA' }, { username: 'StudentB' }];
+    const mixedHtml = [
+      '<span class="editor-token token-editor-123">exact</span>',
+      '<span class="editor-token token-editor-123 extra-class">with-class</span>',
+      '<span class="editor-token token-editor-1230">longer-a</span>',
+      '<span class="editor-token token-editor-12345">longer-b</span>',
+      '<span class="editor-token token-editor-4567">unrelated</span>'
+    ].join(' ');
+
+    await render({ users: prefixUsers });
+
+    await act(async () => {
+      mockWhoColorRequest.resolve({
+        html: mixedHtml,
+        tokens: [
+          [0, 'exact', 1, 0, 0, '123', 0],
+          [0, 'with-class', 1, 0, 0, '123', 0],
+          [0, 'longer-a', 1, 0, 0, '1230', 0],
+          [0, 'longer-b', 1, 0, 0, '12345', 0],
+          [0, 'unrelated', 1, 0, 0, '4567', 0]
+        ]
+      });
+    });
+    await act(async () => {
+      mockUserIdsRequest.resolve({
+        query: {
+          users: [
+            { userid: 123, name: 'StudentA' },
+            { userid: 456, name: 'StudentB' }
+          ]
+        }
+      });
+    });
+
+    expect(pending()).toEqual('settled');
+    expect(html()).toContain('<span title="StudentA" class="editor-token token-editor-123 user-highlight-1">exact</span>');
+    expect(html()).toContain('<span title="StudentA" class="editor-token token-editor-123 user-highlight-1 extra-class"> with-class</span>');
+    expect(html()).toContain('<span class="editor-token token-editor-1230"> longer-a</span>');
+    expect(html()).toContain('<span class="editor-token token-editor-12345"> longer-b</span>');
+    expect(html()).toContain('<span class="editor-token token-editor-4567"> unrelated</span>');
+    expect(html()).not.toContain('title="StudentB"');
+
+    const legendEntries = Array.from(container.querySelectorAll('#legend .article-viewer-legend'));
+    const studentALegend = legendEntries.find(el => el.textContent.includes('StudentA'));
+    const studentBLegend = legendEntries.find(el => el.textContent.includes('StudentB'));
+
+    expect(studentALegend.className).toContain('user-legend-name');
+    expect(studentALegend.querySelector('button.article-viewer-legend-button')).not.toBeNull();
+
+    expect(studentBLegend.className).not.toContain('user-legend-name');
+    expect(studentBLegend.querySelector('button.article-viewer-legend-button')).toBeNull();
+    expect(studentBLegend.textContent).toContain(I18n.t('users.no_highlighting', { editor: 'StudentB' }));
   });
 });
