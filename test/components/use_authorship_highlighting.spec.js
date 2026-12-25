@@ -138,9 +138,15 @@ describe('useAuthorshipHighlighting hook: WhoColor and user-id ordering', () => 
   });
 
   test.each([
-    ['has no text', [], 'users.no_highlighting'],
-    ['has text that cannot be highlighted', whoColorResponse.tokens, 'users.contributions_not_highlighted']
-  ])('updates the legend when the editor %s in another revision', async (_, tokens, message) => {
+    ['has no text', { html: '<p>Earlier version</p>', tokens: [] }, 'users.no_highlighting'],
+    ['has text that cannot be highlighted', {
+      html: '<p>text</p>', tokens: whoColorResponse.tokens
+    }, 'users.contributions_not_highlighted'],
+    ['has ID 123 but only editor 1230 has text', {
+      html: '<span class="editor-token token-editor-1230">other</span>',
+      tokens: [[0, 'other', 1, 0, 0, '1230', 0]]
+    }, 'users.no_highlighting']
+  ])('updates the legend when the editor %s in another revision', async (_, earlierRevision, message) => {
     const activeEditor = () => container.querySelector('#legend .user-legend-name');
     const scrollButton = () => container.querySelector('#legend .article-viewer-legend-button');
 
@@ -154,10 +160,9 @@ describe('useAuthorshipHighlighting hook: WhoColor and user-id ordering', () => 
 
     mockWhoColorRequest = deferred();
     await render({ users, revisionId: 42, parsedSettle: { ok: true, id: 2 } });
-    await act(async () => {
-      mockWhoColorRequest.resolve({ html: '<p>Earlier version</p>', tokens });
-    });
+    await act(async () => { mockWhoColorRequest.resolve(earlierRevision); });
 
+    expect(html()).toBe(earlierRevision.html);
     expect(activeEditor()).toBeNull();
     expect(scrollButton()).toBeNull();
     expect(container.querySelector('#legend .tooltip').textContent)
