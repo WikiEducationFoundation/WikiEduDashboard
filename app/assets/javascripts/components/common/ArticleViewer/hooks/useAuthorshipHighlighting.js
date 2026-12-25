@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { forEach, union } from 'lodash-es';
+import { union } from 'lodash-es';
 
 // Components
 import ArticleViewerLegend from '@components/common/ArticleViewer/authorship/ArticleViewerLegend.jsx';
@@ -17,7 +17,7 @@ import { isWikiwhoSupported } from '@components/common/ArticleViewer/authorship/
 
   This hook owns everything WhoColor-specific: fetching the WikiWho coloring HTML
   (with retry/backoff/cooldown), post-processing its per-token spans into
-  `highlightedHtml`, resolving MediaWiki user IDs, reconciling contributors whose
+  highlighted HTML, resolving MediaWiki user IDs, reconciling contributors whose
   edits couldn't be highlighted, and building the per-user legend.
 
   It plugs into ArticleViewerShell as that shell's injected highlight feature: the
@@ -36,7 +36,8 @@ const useAuthorshipHighlighting = ({
   article, users, assignedUsers, showArticleFinder,
   isOpen, revisionId, parsedSettle, fetchArticleDetails, requestTitleVerification,
 }) => {
-  const [highlightedHtml, setHighlightedHtml] = useState(null);
+  // The highlighted text and active editors belong to the same revision.
+  const [highlighting, setHighlighting] = useState(null);
   const [whoColorHtml, setWhoColorHtml] = useState(null);
   const [whoColorEditors, setWhoColorEditors] = useState(null);
   const [usersState, setUsersState] = useState([]);
@@ -61,7 +62,7 @@ const useAuthorshipHighlighting = ({
     // Array to store user IDs whose contributions couldn't be highlighted
     const unHighlightedUsers = [];
 
-    forEach(usersState, (user, i) => {
+    const revisionUsers = usersState.map((user, i) => {
       // Move spaces inside spans, so that background color is continuous
       html = html.replace(/ (<span class="editor-token.*?>)/g, '$1 ');
 
@@ -73,12 +74,9 @@ const useAuthorshipHighlighting = ({
       const authorSpanMatcher = new RegExp(`<span class="editor-token token-editor-${user.userid}`, 'g');
       html = html.replace(authorSpanMatcher, styledAuthorSpan);
 
-      if (prevHtml !== html) {
-        user.activeRevision = true;
-      } else {
-        // If highlighting failed , store the un-highlighted user's ID in the editorsID array
-        unHighlightedUsers.push(user.userid);
-      }
+      const activeRevision = prevHtml !== html;
+      if (!activeRevision) unHighlightedUsers.push(user.userid);
+      return { ...user, activeRevision };
     });
 
     // Check if there are any editors whose contributions couldn't be highlighted
@@ -90,7 +88,7 @@ const useAuthorshipHighlighting = ({
       // Set the status of the unhighlightedContributors state to display in the UI
       setUnhighlightedContributors([status]);
     }
-    setHighlightedHtml(html);
+    setHighlighting({ html, users: revisionUsers });
     setPending(false);
   };
 
@@ -168,11 +166,9 @@ const useAuthorshipHighlighting = ({
     const api = new AuthorshipAPI({ builder });
     api.fetchUserIds()
       .then((response) => {
-        response.query.users.forEach((user) => {
-          user.name = decodeURIComponent(user.name);
-          user.activeRevision = false;
-        });
-        setUsersState(response.query.users);
+        setUsersState(response.query.users.map(user => ({
+          ...user, name: decodeURIComponent(user.name)
+        })));
         setUserIdsFetched(true);
       }).catch((error) => {
         setFailureMessage(error.message);
@@ -238,7 +234,7 @@ const useAuthorshipHighlighting = ({
       isFirstRevisionRender.current = false;
       return;
     }
-    setHighlightedHtml(null);
+    setHighlighting(null);
     setWhoColorHtml(null);
     setWhoColorEditors(null);
     setUnhighlightedContributors([]);
@@ -249,7 +245,7 @@ const useAuthorshipHighlighting = ({
   let legend = null;
   if (!showArticleFinder) {
     let legendStatus;
-    if (highlightedHtml && unhighlightedContributors.length) {
+    if (highlighting?.html && unhighlightedContributors.length) {
       legendStatus = 'ready';
     } else if (whoColorFailed) {
       legendStatus = 'failed';
@@ -260,7 +256,7 @@ const useAuthorshipHighlighting = ({
     legend = (
       <ArticleViewerLegend
         article={article}
-        users={usersState}
+        users={highlighting?.users ?? usersState}
         colors={colors}
         status={legendStatus}
         failureMessage={failureMessage}
@@ -274,7 +270,7 @@ const useAuthorshipHighlighting = ({
     : null;
 
   return {
-    html: highlightedHtml || whoColorHtml || null,
+    html: highlighting?.html || whoColorHtml || null,
     legend,
     buttonLabel,
     pending,

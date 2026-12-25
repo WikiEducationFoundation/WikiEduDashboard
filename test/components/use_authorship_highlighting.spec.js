@@ -34,14 +34,14 @@ jest.mock('../../app/assets/javascripts/components/common/ArticleViewer/authorsh
   }))
 }));
 
-const TestComponent = ({ article, users, assignedUsers, isOpen, parsedSettle = null, showArticleFinder = false }) => {
+const TestComponent = ({ article, users, assignedUsers, isOpen, revisionId = null, parsedSettle = null, showArticleFinder = false }) => {
   const result = useAuthorshipHighlighting({
     article,
     users,
     assignedUsers,
     showArticleFinder,
     isOpen,
-    revisionId: null,
+    revisionId,
     parsedSettle,
     fetchArticleDetails: jest.fn(),
     requestTitleVerification: jest.fn()
@@ -52,6 +52,7 @@ const TestComponent = ({ article, users, assignedUsers, isOpen, parsedSettle = n
       {result.legend ? 'Has Legend' : 'No Legend'}
       <div id="pending">{result.pending ? 'pending' : 'settled'}</div>
       <div id="html">{result.html || ''}</div>
+      <div id="legend">{result.legend}</div>
     </div>
   );
 };
@@ -134,6 +135,33 @@ describe('useAuthorshipHighlighting hook: WhoColor and user-id ordering', () => 
   afterEach(async () => {
     await act(async () => { root.unmount(); });
     document.body.removeChild(container);
+  });
+
+  test.each([
+    ['has no text', [], 'users.no_highlighting'],
+    ['has text that cannot be highlighted', whoColorResponse.tokens, 'users.contributions_not_highlighted']
+  ])('updates the legend when the editor %s in another revision', async (_, tokens, message) => {
+    const activeEditor = () => container.querySelector('#legend .user-legend-name');
+    const scrollButton = () => container.querySelector('#legend .article-viewer-legend-button');
+
+    await render({ users });
+    await act(async () => {
+      mockUserIdsRequest.resolve(userIdsResponse);
+      mockWhoColorRequest.resolve(whoColorResponse);
+    });
+    expect(activeEditor()).not.toBeNull();
+    expect(scrollButton()).not.toBeNull();
+
+    mockWhoColorRequest = deferred();
+    await render({ users, revisionId: 42, parsedSettle: { ok: true, id: 2 } });
+    await act(async () => {
+      mockWhoColorRequest.resolve({ html: '<p>Earlier version</p>', tokens });
+    });
+
+    expect(activeEditor()).toBeNull();
+    expect(scrollButton()).toBeNull();
+    expect(container.querySelector('#legend .tooltip').textContent)
+      .toBe(I18n.t(message, { editor: 'Ragesoss', username: 'Ragesoss' }));
   });
 
   test('waits for the user ids when WhoColor answers first', async () => {
