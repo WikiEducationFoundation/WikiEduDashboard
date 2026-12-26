@@ -6,12 +6,12 @@ The dashboard front end is primarily built using React.js, written in Javascript
 
 The stylesheet language used is Stylus along with its Rupture utility.
 ### Resources
-- [Thinking in React](https://facebook.github.io/react/docs/thinking-in-react.html)
+- [Thinking in React](https://react.dev/learn/thinking-in-react)
 - [Redux docs](http://redux.js.org/)
 - [Redux Toolkit docs - The official, opinionated toolkit for Redux development](https://redux-toolkit.js.org/)
 - [Immer docs - Library for working with immutable state](https://immerjs.github.io/immer/)
 - [Immutability in React and Redux: The Complete Guide](https://daveceddia.com/react-redux-immutability-guide/)
-- [Getting Started with Redux](https://egghead.io/courses/getting-started-with-redux)
+- [Fundamentals of Redux](https://egghead.io/courses/fundamentals-of-redux-course-from-dan-abramov-bd5cc867)
 - [React DnD](http://gaearon.github.io/react-dnd/) - The library used for drag-and-drop interactions on the timeline
 - [Stylus](https://github.com/stylus/stylus/)
 - [Rupture](https://jescalan.github.io/rupture/) - A utility for working with media queries in stylus.
