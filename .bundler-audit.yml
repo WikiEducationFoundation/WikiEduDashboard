@@ -1,0 +1,13 @@
+# Advisories that `bundle-audit` (in .github/workflows/security-audit.yml)
+# reports, but that cannot be fixed by a lockfile update yet and have been
+# reviewed for impact. Remove an entry once the blocking dependency allows
+# the patched version.
+ignore:
+  # GHSA-gp6v-qjfx-hrxc, jwt < 3.3.1 (Low): a present-but-non-numeric `nbf`
+  # claim bypasses the Not Before check in JWT.decode. Upgrading to jwt 3.x is
+  # blocked by omniauth-mediawiki.gemspec pinning `jwt (~> 2.0)`. The app does
+  # not call JWT.decode directly, restforce only calls JWT.encode, and
+  # omniauth-mediawiki only decodes identity tokens returned directly by
+  # MediaWiki's OAuth server verified with the shared consumer secret. Remove
+  # this entry once omniauth-mediawiki allows jwt 3.x.
+  - GHSA-gp6v-qjfx-hrxc
