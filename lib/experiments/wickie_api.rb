@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Client for the Fall 2026 research experiment's data collection server
-# ("wickie", source: https://github.com/humans-and-machines/wikiedu-intervention).
+# ("wickie").
 # Experiment-specific; delete along with Fall2026ResearchExperiment when the
 # study ends.
 class WickieApi

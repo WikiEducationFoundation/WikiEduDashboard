@@ -21,7 +21,7 @@ class LiftWingApi
   LIFT_WING_SERVER_URL = 'https://api.wikimedia.org'
 
   # All the wikis with an articlequality model as of 2023-06-28
-  # https://wikitech.wikimedia.org/wiki/Machine_Learning/LiftWingq
+  # https://wikitech.wikimedia.org/wiki/Machine_Learning/LiftWing
   AVAILABLE_WIKIPEDIAS = %w[en eu fa fr gl nl pt ru sv tr uk].freeze
   # config/initializers/retry_config.rb
   RETRY_COUNT = 5
