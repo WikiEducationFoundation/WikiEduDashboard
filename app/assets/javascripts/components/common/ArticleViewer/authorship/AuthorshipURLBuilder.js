@@ -1,6 +1,6 @@
 import URLBuilder from '@components/common/ArticleViewer/utils/URLBuilder';
 
-const WIKIWHO_DOMAIN = 'https://wikiwho-api.wmcloud.org';
+const WIKIWHO_DOMAIN = 'https://wikiwho-rs.wmcloud.org';
 
 // Builds the URLs the authorship/WhoColor feature needs: the WikiWho coloring
 // endpoint and the MediaWiki user-id query. Extends the shell's URLBuilder so it
@@ -12,8 +12,8 @@ export class AuthorshipURLBuilder extends URLBuilder {
     if (!language) throw new TypeError('Article language is missing!');
     if (!title) throw new TypeError('Article title is missing!');
 
-    // Add `/0` to the end of the URL to work around wikiwho API bug with article titles that include slashes.
-    // See https://github.com/wikimedia/wikiwho_api/pull/4/commits/8f421a20c62288a1a29bcef75fffa0a21d2c92a6
+    // Explicit /0 for the current revision keeps a trailing number in the
+    // title (e.g. User:Foo/20240501) from being read as a revision id.
     const revisionId = lastRevisionId || 0;
     const url = `${WIKIWHO_DOMAIN}/${language}/whocolor/v1.0.0-beta/${encodeURIComponent(title)}/${revisionId}/`;
     return url;

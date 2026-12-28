@@ -42,7 +42,9 @@ describe 'Article Viewer authorship highlighting, read by a screen reader',
       const body = arguments[0];
       const realFetch = window.fetch;
       window.fetch = (url, options) => {
-        if (!String(url).includes('wikiwho-api')) return realFetch(url, options);
+        if (!new URL(url, location.href).pathname.startsWith('/en/whocolor/')) {
+          return realFetch(url, options);
+        }
         return Promise.resolve(new Response(body, { headers: { 'Content-Type': 'application/json' } }));
       };
     JS

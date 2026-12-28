@@ -22,6 +22,7 @@ const thunk = require('redux-thunk').default;
 const Scroll = require('react-scroll');
 const reducer = require('../../app/assets/javascripts/reducers').default;
 const ArticleViewerLegend = require('../../app/assets/javascripts/components/common/ArticleViewer/authorship/ArticleViewerLegend').default;
+const ArticleScroll = require('../../app/assets/javascripts/components/common/ArticleViewer/authorship/ArticleScroll').default;
 
 const article = {
   language: 'en',
@@ -32,20 +33,19 @@ const article = {
 const mockUsers = [
   {
     name: 'TestEditor1',
-    userid: 1,
-    activeRevision: true
+    userid: 1
   },
   {
     name: 'TestEditor2',
-    userid: 2,
-    activeRevision: false
+    userid: 2
   }
 ];
 
+let container;
+let root;
+
 const renderComponent = (props = {}) => {
   const store = createStore(reducer, applyMiddleware(thunk));
-  const container = document.createElement('div');
-  document.body.appendChild(container);
 
   const defaultProps = {
     article,
@@ -53,35 +53,64 @@ const renderComponent = (props = {}) => {
     colors: ['user-highlight-1', 'user-highlight-2'],
     status: 'ready',
     failureMessage: null,
-    unhighlightedContributors: []
+    contributingEditorIds: new Set(['1'])
   };
 
   act(() => {
-    createRoot(container).render(
+    root.render(
       React.createElement(Provider, { store },
         React.createElement(ArticleViewerLegend, { ...defaultProps, ...props }))
     );
   });
-  return container;
 };
 
 describe('ArticleViewerLegend', () => {
-  test('renders button for active revision editors with localized aria-label', () => {
-    const container = renderComponent();
+  let scrollBox;
+  let run;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    scrollBox = document.createElement('div');
+    scrollBox.id = 'article-scrollbox-id';
+    scrollBox.innerHTML = `
+      <p>
+        <span class="authorship-run" data-editor="TestEditor1">
+          <span class="editor-token token-editor-1" id="token-1">text</span>
+        </span>
+      </p>`;
+    document.body.appendChild(scrollBox);
+    run = scrollBox.querySelector('.authorship-run');
+    // JSDOM does not lay out elements. Only this run has a visible box.
+    run.getClientRects = () => [run.getBoundingClientRect()];
+    jest.spyOn(Scroll.scroller, 'scrollTo').mockImplementation(() => {});
+    jest.spyOn(Scroll.animateScroll, 'scrollMore').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    scrollBox.remove();
+    jest.restoreAllMocks();
+  });
+
+  test('renders a button with a localized aria-label for a visible edit', () => {
+    renderComponent();
     const button = container.querySelector('.article-viewer-legend-button');
     expect(button).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Scroll to Next Edit by TestEditor1');
   });
 
   test('renders user talk page link on username text', () => {
-    const container = renderComponent();
+    renderComponent();
     const link = container.querySelector('a[href^="https://en.wikipedia.org/wiki/User_talk:"]');
     expect(link).not.toBeNull();
     expect(link.textContent).toBe('TestEditor1');
   });
 
-  test('scopes user-legend-name class to active revisions', () => {
-    const container = renderComponent();
+  test('scopes user-legend-name to editors with visible highlights', () => {
+    renderComponent();
     const legendNodes = container.querySelectorAll('.article-viewer-legend');
 
     // First user is active editor -> should have user-legend-name
@@ -95,41 +124,52 @@ describe('ArticleViewerLegend', () => {
 
   test('handles empty users array safely without crashing', () => {
     expect(() => {
-      const container = renderComponent({ users: [] });
+      renderComponent({ users: [] });
       expect(container.innerHTML).toContain('Edits by');
     }).not.toThrow();
   });
 
-  test('focuses target with preventScroll: true when scroll button is clicked', () => {
-    // Mock react-scroll scroller.scrollTo to avoid JSDOM layout calculation errors
-    jest.spyOn(Scroll.scroller, 'scrollTo').mockImplementation(() => {});
+  test('scrolls and focuses the first visible run, skipping a hidden edit in the same paragraph', () => {
+    const hidden = run.cloneNode(true);
+    hidden.querySelector('.editor-token').id = 'token-0';
+    run.before(hidden);
+    run.focus = jest.fn();
+    renderComponent();
+    act(() => container.querySelector('.article-viewer-legend-button').click());
 
-    // Setup mock scrollbox container and target paragraph containing user token in DOM
-    const scrollBox = document.createElement('div');
-    scrollBox.id = 'article-scrollbox-id';
+    expect(Scroll.scroller.scrollTo).toHaveBeenCalledWith('token-1', expect.anything());
+    expect(run.focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
 
-    const targetParagraph = document.createElement('p');
-    targetParagraph.id = 'section-1';
-    targetParagraph.focus = jest.fn();
+  test('distinguishes a hidden contribution from an absent one', () => {
+    run.style.visibility = 'hidden';
+    renderComponent();
+    expect(container.querySelector('.article-viewer-legend-button')).toBeNull();
+    expect(container.querySelector('.user-legend-name')).toBeNull();
+    expect(container.textContent).toContain(I18n.t('users.contributions_not_highlighted', { username: 'TestEditor1' }));
+    expect(container.textContent).toContain(I18n.t('users.no_highlighting', { editor: 'TestEditor2' }));
+  });
 
-    const editorToken = document.createElement('span');
-    editorToken.className = 'token-editor-1';
-    targetParagraph.appendChild(editorToken);
+  test('scrolling with no matching run is a no-op', () => {
+    const scroller = new ArticleScroll(scrollBox);
+    expect(scroller.scrollTo('TestEditor2', scrollBox)).toBeUndefined();
+    expect(Scroll.scroller.scrollTo).not.toHaveBeenCalled();
+  });
 
-    scrollBox.appendChild(targetParagraph);
-    document.body.appendChild(scrollBox);
+  test('visits a paragraph once before moving to a standalone highlight without a token ID', () => {
+    const second = run.cloneNode(true);
+    second.getClientRects = run.getClientRects;
+    second.querySelector('.editor-token').id = 'token-2';
+    run.after(second);
+    const standalone = run.cloneNode(true);
+    standalone.getClientRects = run.getClientRects;
+    standalone.querySelector('.editor-token').removeAttribute('id');
+    standalone.scrollIntoView = jest.fn();
+    scrollBox.appendChild(standalone);
 
-    const container = renderComponent();
-    const button = container.querySelector('.article-viewer-legend-button');
-
-    act(() => {
-      button.click();
-    });
-
-    expect(targetParagraph.focus).toHaveBeenCalledWith({ preventScroll: true });
-
-    // Cleanup
-    document.body.removeChild(scrollBox);
-    Scroll.scroller.scrollTo.mockRestore();
+    const scroller = new ArticleScroll(scrollBox);
+    expect(scroller.scrollTo('TestEditor1', scrollBox)).toBe(run);
+    expect(scroller.scrollTo('TestEditor1', scrollBox)).toBe(standalone);
+    expect(standalone.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
   });
 });

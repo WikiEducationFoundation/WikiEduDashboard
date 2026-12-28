@@ -5,52 +5,32 @@ import UserUtils from '~/app/assets/javascripts/utils/user_utils.js';
 
 import ArticleScroll from '@components/common/ArticleViewer/authorship/ArticleScroll';
 
-const ArticleViewerLegend = ({ article, users, colors, status, allUsers, failureMessage, unhighlightedContributors }) => {
+const ArticleViewerLegend = ({ article, users, colors, status, allUsers, failureMessage, contributingEditorIds }) => {
   const [userLinks, setUserLinks] = useState('');
   const [usersStatus, setUsersStatus] = useState('');
-  const Scroller = new ArticleScroll();
 
   useEffect(() => {
     if (users) {
       const scrollBox = document.querySelector('#article-scrollbox-id');
-      let titles = null;
-      if (scrollBox !== null) {
-        titles = scrollBox.querySelectorAll('p, li, h2, h3');
-      }
-
-      if (titles !== null) {
-        Scroller.createScrollObject(titles, users);
-      }
+      const scroller = new ArticleScroll(scrollBox);
 
       setUserLinks(users.map((user, i) => {
-        // The 'unhighlightedContributions' keeps track of the userids of users whose contributions
-        // were not successfully highlighted in the article viewer.
-        const UnhighlightedContributions = unhighlightedContributors?.find(x => x === user.userid);
+        // Tokens indicate authorship even when the only annotations are hidden.
+        const hasContribution = contributingEditorIds?.has(String(user.userid));
+        const isClickable = status === 'ready' && scroller.hasTarget(user.name);
+        const showTooltip = status !== 'loading' && !isClickable;
         const userLink = UserUtils.userTalkUrl(user.name, article.language, article.project);
         const fullUserRecord = allUsers.find(_user => _user.username === user.name);
         const realName = fullUserRecord && fullUserRecord.real_name;
         const colorClass = colors[i];
 
         const handleScroll = () => {
-          if (!scrollBox) return;
-
-          // The scroll brings the whole paragraph into view, but focus goes to
-          // the start of the student's first highlighted run in it, so a
-          // screen reader starts reading at their text, not the paragraph's.
-          const paragraph = Scroller.scrollTo(user.name, scrollBox);
-          const run = paragraph?.querySelector(`.token-editor-${user.userid}`)?.closest('.authorship-run');
-          const target = run || paragraph;
-
-          if (target && typeof target.focus === 'function') {
-            // Make sure it can receive programmatic focus
-            if (!target.hasAttribute('tabindex')) {
-              target.setAttribute('tabindex', '-1');
-            }
-            target.focus({ preventScroll: true });
-          }
+          // Start screen-reader navigation at the same run we scrolled to.
+          const run = scroller.scrollTo(user.name, scrollBox);
+          if (!run) return;
+          run.setAttribute('tabindex', '-1');
+          run.focus({ preventScroll: true });
         };
-
-        const isClickable = status !== 'loading' && user.activeRevision === true;
 
         // Accessible label for the scroll button, tailored by state
         const scrollAriaLabel = isClickable
@@ -60,9 +40,9 @@ const ArticleViewerLegend = ({ article, users, colors, status, allUsers, failure
         // Common wrapper class
         const wrapperClassNames = [
           'article-viewer-legend',
-          (user.activeRevision === true ? 'user-legend-name' : ''),
-          (user.activeRevision === true ? colorClass : ''),
-          (UnhighlightedContributions || (!user.activeRevision && status !== 'loading') ? 'tooltip-trigger' : '')
+          (isClickable ? 'user-legend-name' : ''),
+          (isClickable ? colorClass : ''),
+          (showTooltip ? 'tooltip-trigger' : '')
         ].filter(Boolean).join(' ');
 
         // Base button element: focusable, screen-reader friendly
@@ -77,27 +57,6 @@ const ArticleViewerLegend = ({ article, users, colors, status, allUsers, failure
           </button>
         );
 
-        let tooltip = null;
-        if (status === 'loading') {
-          // No tooltip; message handled in usersStatus
-          tooltip = null;
-        } else if (user.activeRevision === true) {
-          // Active user — no tooltip needed, label explains behavior
-          tooltip = null;
-        } else if (UnhighlightedContributions) {
-          tooltip = (
-            <p className="tooltip large" id="popup-style">
-              {I18n.t('users.contributions_not_highlighted', { username: user.name })}
-            </p>
-          );
-        } else {
-          tooltip = (
-            <p className="tooltip large" id="popup-style">
-              {I18n.t('users.no_highlighting', { editor: user.name })}
-            </p>
-          );
-        }
-
         const plainUserLink = (
           <a href={userLink} title={realName || user.name} target="_blank" rel="noopener noreferrer">
             {user.name}
@@ -106,27 +65,23 @@ const ArticleViewerLegend = ({ article, users, colors, status, allUsers, failure
 
         return (
           <div key={`legend-${user.name}`} className={wrapperClassNames}>
-            {tooltip}
-            {isClickable ? (
-              <>
-                {plainUserLink}
-                {scrollButton}
-              </>
-            ) : (
-              <>
-                {plainUserLink}
-                {(UnhighlightedContributions || (!user.activeRevision && status !== 'loading')) && (
-                  <span className="tooltip-indicator-article-viewer" />
-                )}
-              </>
+            {showTooltip && (
+              <p className="tooltip large" id="popup-style">
+                {hasContribution
+                  ? I18n.t('users.contributions_not_highlighted', { username: user.name })
+                  : I18n.t('users.no_highlighting', { editor: user.name })}
+              </p>
             )}
+            {plainUserLink}
+            {scrollButton}
+            {showTooltip && <span className="tooltip-indicator-article-viewer" />}
           </div>
         );
       }));
     } else {
       setUserLinks(<div className="article-viewer-legend authorship-loading"> &nbsp; &nbsp; </div>);
     }
-  }, [users, status, unhighlightedContributors, allUsers, article.language, article.project]);
+  }, [users, status, contributingEditorIds, allUsers, article.language, article.project]);
 
   useEffect(() => {
     if (status === 'loading') {
@@ -157,6 +112,7 @@ ArticleViewerLegend.propTypes = {
   article: PropTypes.object,
   users: PropTypes.array,
   colors: PropTypes.array,
+  contributingEditorIds: PropTypes.instanceOf(Set),
   status: PropTypes.string
 };
 
