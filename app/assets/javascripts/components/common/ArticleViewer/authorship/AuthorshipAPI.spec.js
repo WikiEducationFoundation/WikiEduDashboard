@@ -45,6 +45,30 @@ describe('AuthorshipAPI', () => {
       expect(actual.html).toEqual('<p><a href="https://en.wikipedia.org/wiki/Bears">Bears</a></p>');
     });
 
+    it('should tell the service since when authorship is needed', async () => {
+      const api = new AuthorshipAPI({ builder });
+      fetchMock.mockImplementationOnce(() => Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ success: true, extended_html: '<p>Bears</p>', tokens: [] })
+      }));
+      await api.fetchWhocolorHtml(1253430861, '2026-08-20T00:00:00.000Z');
+
+      const expectedURL = `${builder.wikiwhoColorURL(1253430861)}?origin=*&since=2026-08-20T00%3A00%3A00.000Z`;
+      expect(fetchMock).toHaveBeenCalledWith(expectedURL, expect.anything());
+    });
+
+    it('should ask for the authorship of all text when no time is given', async () => {
+      const api = new AuthorshipAPI({ builder });
+      fetchMock.mockImplementationOnce(() => Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ success: true, extended_html: '<p>Bears</p>', tokens: [] })
+      }));
+      await api.fetchWhocolorHtml(1253430861);
+
+      const expectedURL = `${builder.wikiwhoColorURL(1253430861)}?origin=*`;
+      expect(fetchMock).toHaveBeenCalledWith(expectedURL, expect.anything());
+    });
+
     it('should return a failure marker when the payload has no html', async () => {
       fetchMock.mockImplementationOnce(() => Promise.resolve({
         ok: true,

@@ -13,12 +13,13 @@ const WHO_COLOR_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 export class AuthorshipAPI extends ArticleViewerAPI {
   // This function sets up a timer for the request to the highlighting
   // API endpoint so that we can make requests on a delay.
-  __wikiwhoColorURLTimedRequestPromise(timeout, lastRevisionId) {
+  __wikiwhoColorURLTimedRequestPromise(timeout, lastRevisionId, since) {
     const url = this.builder.wikiwhoColorURL(lastRevisionId);
+    const sinceParam = since ? `&since=${encodeURIComponent(since)}` : '';
     return new Promise((resolve, reject) => {
       const headers = { 'Content-Type': 'application/javascript' };
       setTimeout(() => {
-        fetch(`${url}?origin=*`, { headers })
+        fetch(`${url}?origin=*${sinceParam}`, { headers })
           .then(ensureOk)
           .then(resolve)
           .catch(reject);
@@ -26,7 +27,10 @@ export class AuthorshipAPI extends ArticleViewerAPI {
     });
   }
 
-  fetchWhocolorHtml(lastRevisionId) {
+  // `since` (an ISO 8601 time) tells the service that the authors of older text
+  // aren't needed, so it doesn't have to analyze the article's whole history.
+  // wikiwho_rust uses it; wikiwho-api.wmcloud.org ignores it.
+  fetchWhocolorHtml(lastRevisionId, since) {
     let attempts = 0;
     const MAX_RETRY_ATTEMPTS = 5;
 
@@ -48,7 +52,7 @@ export class AuthorshipAPI extends ArticleViewerAPI {
       const jitter = attempt === 0 ? 0 : Math.random() * 0.5; // up to 0.5s extra
       const delaySeconds = baseDelay + jitter;
 
-      return this.__wikiwhoColorURLTimedRequestPromise(delaySeconds, lastRevisionId)
+      return this.__wikiwhoColorURLTimedRequestPromise(delaySeconds, lastRevisionId, since)
         .then(response => response.json())
         .then((response) => {
           if (response.success) return Promise.resolve(response);
