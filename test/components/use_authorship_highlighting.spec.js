@@ -13,6 +13,7 @@ const { createStore, applyMiddleware } = require('redux');
 const thunk = require('redux-thunk').default;
 const reducer = require('../../app/assets/javascripts/reducers').default;
 const useAuthorshipHighlighting = require('../../app/assets/javascripts/components/common/ArticleViewer/hooks/useAuthorshipHighlighting').default;
+const ParsedArticle = require('../../app/assets/javascripts/components/common/ArticleViewer/components/ParsedArticle').default;
 
 // The two authorship requests, answered by each test in the order it chooses.
 const deferred = () => {
@@ -52,6 +53,7 @@ const TestComponent = ({ article, users, assignedUsers, isOpen, parsedSettle = n
       {result.legend ? 'Has Legend' : 'No Legend'}
       <div id="pending">{result.pending ? 'pending' : 'settled'}</div>
       <div id="html">{result.html || ''}</div>
+      <div id="article-scrollbox-id"><ParsedArticle html={result.html || ''} /></div>
       <div id="legend">{result.legend}</div>
     </div>
   );
@@ -135,6 +137,7 @@ describe('useAuthorshipHighlighting hook: WhoColor and user-id ordering', () => 
   afterEach(async () => {
     await act(async () => { root.unmount(); });
     document.body.removeChild(container);
+    jest.restoreAllMocks();
   });
 
   test('waits for the user ids when WhoColor answers first', async () => {
@@ -193,6 +196,8 @@ describe('useAuthorshipHighlighting hook: WhoColor and user-id ordering', () => 
   });
 
   test('does not credit text from longer user IDs that share a prefix', async () => {
+    // JSDOM has no layout. Let ArticleScroll see the rendered runs as visible.
+    jest.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}]);
     const prefixUsers = [{ username: 'StudentA' }, { username: 'StudentB' }];
     const mixedHtml = [
       '<span class="editor-token token-editor-123">exact</span>',
