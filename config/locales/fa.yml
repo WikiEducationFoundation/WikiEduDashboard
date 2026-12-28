@@ -81,6 +81,8 @@ fa:
     opt_yes: بله
     opt_no: خیر
     print: چاپ
+  article_audit:
+    rerun: بازاجرا
   article_statuses:
     not_yet_started: شروع
     in_progress: کار در صفحه تمرین
@@ -220,6 +222,7 @@ fa:
     alert_user_id: کاربر
     campaign: کمپین
     campaigns: کمپین‌ها
+    export: برون‌بری
     customize_passcode: گذرواژهٔ پیش‌فرض
     data_articles: صفحه‌های ویرایش‌شده
     data_wikidata: آمار ویکی‌داده
@@ -555,6 +558,8 @@ fa:
     title: عنوان
   settings:
     common_settings_components:
+      site_notice_help:
+        link: پیوند
       buttons:
         add_admin_button: افزودن مدیر
         add_special_user_button: افزودن کاربر ویژه
@@ -622,6 +627,7 @@ fa:
     none: این کلاس در زمینهٔ تصاویر یا دیگر رسانه‌ها، هیچگونه مشارکتی در ویکی‌انبار
       نداشته است.
     time_doc: زمان هر بارگذاری به وقت محلی‌تان
+    uploaded_at: زمان بارگذاری
     uploaded_by: بارگذاری‌های
     usage_count: تعداد دفعات استفاده
     usages: کاربردها
@@ -745,6 +751,7 @@ fa:
     article_quality_wikidata: کیفیت آیتم (۰-۱۰۰)
     fetched_articles_wikidata: آیتم‌های واکشی‌شده
     filtered_articles_wikidata: آیتم‌های پالایش‌شده
+    minimum_views_label: کمینهٔ بازدیدها
     remove_article_wikidata: حذف آیتم‌ها
     searching_articles_wikidata: جستجو برای آیتم‌ها
     subheading_message_wikidata: بیایید یک آیتم ویکی‌داده برای کار پیدا کنیم.
