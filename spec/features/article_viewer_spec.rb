@@ -75,6 +75,60 @@ describe 'Article Viewer', type: :feature, js: true do
     pass_pending_spec
   end
 
+  describe 'navigating authorship highlights' do
+    # Serve both Wikipedia and WhoColor responses in Chrome so these checks
+    # run even when the live service example above is pending.
+    def open_with_highlights(html)
+      visit "/courses/#{course.slug}/articles"
+      page.execute_script(<<~JS, html)
+        const html = arguments[0];
+        const realFetch = window.fetch;
+        const respond = data => Promise.resolve(Response.json(data));
+        window.fetch = (url, options) => {
+          const { pathname, searchParams } = new URL(url, location.href);
+          if (pathname.startsWith('/en/whocolor/')) {
+            return respond({ success: true, extended_html: html,
+              tokens: [[0, 'philosopher', 1, [], [], '319203', 0]] });
+          }
+          if (pathname !== '/w/api.php') return realFetch(url, options);
+          if (searchParams.get('action') === 'parse') {
+            return respond({ parse: { pageid: 1, text: { '*': '<p>Nancy Tuana</p>' } } });
+          }
+          if (searchParams.get('list') === 'users') {
+            return respond({ query: { users: [{ userid: 319203, name: 'Ragesoss' }] } });
+          }
+          const revision = { revid: 1, timestamp: '2016-10-01T00:00:00Z' };
+          return respond({ query: { pages: { 1: { pageid: 1, revisions: [revision] } } } });
+        };
+      JS
+      find('button.icon-article-viewer').click
+    end
+
+    it 'moves focus to a highlighted infobox edit' do
+      open_with_highlights(<<~HTML)
+        <p>Nancy Tuana</p>
+        <table class="infobox"><tr><td>
+          <span class="editor-token token-editor-319203" id="token-0">Philosopher</span>
+        </td></tr></table>
+      HTML
+      find('button.article-viewer-legend-button').click
+      expect(page).to have_css('.infobox .authorship-run:focus', text: 'Philosopher')
+    end
+
+    it 'explains a hidden contribution without offering to scroll to it' do
+      open_with_highlights(<<~HTML)
+        <div class="shortdescription" style="display:none">
+          <span class="editor-token token-editor-319203" id="token-0">Philosopher</span>
+        </div>
+        <p>Nancy Tuana</p>
+      HTML
+      find('.article-viewer-legend', text: user.username).hover
+      message = I18n.t('users.contributions_not_highlighted', username: user.username)
+      expect(page).to have_text(message)
+      expect(page).to have_no_css('button.article-viewer-legend-button')
+    end
+  end
+
   it 'lets an instructor report bad work' do
     pending 'This fails on CI because of a CORS error, possible related to an outdated polyfill'
 

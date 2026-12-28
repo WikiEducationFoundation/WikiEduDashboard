@@ -42,7 +42,6 @@ const useAuthorshipHighlighting = ({
   const [usersState, setUsersState] = useState([]);
   const [userIdsFetched, setUserIdsFetched] = useState(false);
   const [userIdsFailed, setUserIdsFailed] = useState(false);
-  const [unhighlightedContributors, setUnhighlightedContributors] = useState([]);
   const [whoColorFailed, setWhoColorFailed] = useState(false);
   const [failureMessage, setFailureMessage] = useState(null);
   const [pending, setPending] = useState(false);
@@ -58,59 +57,20 @@ const useAuthorshipHighlighting = ({
   const highlightAuthors = () => {
     let html = whoColorHtml;
     if (!html) { return; }
-    // Array to store user IDs whose contributions couldn't be highlighted
-    const unHighlightedUsers = [];
-
     forEach(usersState, (user, i) => {
       // Move spaces inside spans, so that background color is continuous
       html = html.replace(/ (<span class="editor-token.*?>)/g, '$1 ');
 
       // Replace each editor span for this user with one that includes their
       // username and color class.
-      const prevHtml = html;
       const colorClass = colors[i];
       const styledAuthorSpan = `<span title="${user.name}" class="editor-token token-editor-${user.userid} ${colorClass}`;
       const authorSpanMatcher = new RegExp(`<span class="editor-token token-editor-${user.userid}`, 'g');
       html = html.replace(authorSpanMatcher, styledAuthorSpan);
-
-      if (prevHtml !== html) {
-        user.activeRevision = true;
-      } else {
-        // If highlighting failed , store the un-highlighted user's ID in the editorsID array
-        unHighlightedUsers.push(user.userid);
-      }
     });
 
-    // Check if there are any editors whose contributions couldn't be highlighted
-    if (unHighlightedUsers.length) {
-      // If there are unhighlighted editors, call the function to check their contributions in wikitext metadata
-      usersContributionExists(unHighlightedUsers);
-    } else {
-      const status = 'No Unhighlighted Contributors';
-      // Set the status of the unhighlightedContributors state to display in the UI
-      setUnhighlightedContributors([status]);
-    }
     setHighlightedHtml(html);
     setPending(false);
-  };
-
-  // Function to check if contributions of unhighlighted editors exist in this revision.
-  // The answer is already in the WhoColor payload that produced the HTML, so this needs
-  // no request of its own — and it is necessarily scoped to the revision on screen,
-  // whether that is the current version or the one the revision toggle selected.
-  const usersContributionExists = (usersID) => {
-    // Iterate through the list of user IDs whose contributions couldn't be highlighted
-    usersID.forEach((userID) => {
-      // If the editor owns tokens in this revision, their work is present but
-      // wasn't highlightable; otherwise none of this revision's text is theirs.
-      if (whoColorEditors?.has(userID.toString())) {
-        // Add the user ID to the unhighlightedContributors state to display in the UI
-        setUnhighlightedContributors(x => [...x, userID]);
-      } else {
-        const status = `No contributions found in this version for user ID ${userID}`;
-        setUnhighlightedContributors(x => [...x, status]);
-      }
-    });
   };
 
   const fetchWhocolorHtml = () => {
@@ -120,9 +80,7 @@ const useAuthorshipHighlighting = ({
     // Only text written since the course began can be course work.
     api.fetchWhocolorHtml(revisionId, course?.start)
       .then((response) => {
-        // Keep only the editor ids: the token list is large and nothing here needs
-        // more than membership. Set before the html, so the [whoColorHtml] effect
-        // that runs highlightAuthors always sees it.
+        // The legend only needs to know which editors own tokens in this revision.
         //
         // The payload's much smaller `present_editors` is not a substitute for the
         // token list. WhoColor accumulates it while annotating the wikitext and skips
@@ -171,7 +129,6 @@ const useAuthorshipHighlighting = ({
       .then((response) => {
         response.query.users.forEach((user) => {
           user.name = decodeURIComponent(user.name);
-          user.activeRevision = false;
         });
         setUsersState(response.query.users);
         setUserIdsFetched(true);
@@ -218,9 +175,9 @@ const useAuthorshipHighlighting = ({
   }, [parsedSettle?.id]);
 
   // Highlighting needs the MediaWiki user ids as much as the WhoColor HTML: run
-  // with an empty `usersState` it colors nothing, reports "No Unhighlighted
-  // Contributors" and clears the spinner as if everything had loaded. The ids
-  // are looked up once `users` is known, so wait for that lookup to settle,
+  // with an empty `usersState` it colors nothing and clears the spinner
+  // as if everything had loaded. The ids are looked up once `users` is known,
+  // so wait for that lookup to settle,
   // either way. Finder mode never asks for them (it skips fetchArticleDetails),
   // so there is nothing to wait for there.
   const userIdsSettled = userIdsFetched || userIdsFailed || (!users && showArticleFinder);
@@ -242,7 +199,6 @@ const useAuthorshipHighlighting = ({
     setHighlightedHtml(null);
     setWhoColorHtml(null);
     setWhoColorEditors(null);
-    setUnhighlightedContributors([]);
   }, [revisionId]);
 
   // Determine the Article Viewer Legend status based on what information
@@ -250,7 +206,7 @@ const useAuthorshipHighlighting = ({
   let legend = null;
   if (!showArticleFinder) {
     let legendStatus;
-    if (highlightedHtml && unhighlightedContributors.length) {
+    if (highlightedHtml) {
       legendStatus = 'ready';
     } else if (whoColorFailed) {
       legendStatus = 'failed';
@@ -265,7 +221,7 @@ const useAuthorshipHighlighting = ({
         colors={colors}
         status={legendStatus}
         failureMessage={failureMessage}
-        unhighlightedContributors={unhighlightedContributors}
+        contributingEditorIds={whoColorEditors}
       />
     );
   }
