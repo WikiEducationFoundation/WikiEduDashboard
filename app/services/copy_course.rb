@@ -44,17 +44,22 @@ class CopyCourse # rubocop:disable Metrics/ClassLength
     change_type(copied_data) # Changes the course type of certain courses
     assign_home_wiki(copied_data)
     copied_data['passcode'] = GeneratePasscode.call # set a random passcode
+    prepare_copied_flags(copied_data['flags'])
+    # Create the course
+    @course = Course.create!(copied_data)
+  end
+
+  def prepare_copied_flags(flags_hash)
     UPDATE_LOGS_KEYS.each do |key|
-      next unless copied_data['flags'].key?(key)
-      copied_data['flags'][key] = fix_update_logs_parsing(copied_data['flags'][key])
+      next unless flags_hash.key?(key)
+      flags_hash[key] = fix_update_logs_parsing(flags_hash[key])
     end
     # The flags hash is copied via JSON so all keys are strings.
     # We must convert known feature flags to symbols because Course model
     # readers (e.g. peer_review_count) look for symbol keys.
-    symbolize_feature_flags(copied_data['flags'])
-    force_use_acuwt(copied_data['flags'])
-    # Create the course
-    @course = Course.create!(copied_data)
+    symbolize_feature_flags(flags_hash)
+    force_use_acuwt(flags_hash)
+    drop_purge_state(flags_hash)
   end
 
   def change_type(copied_data)
@@ -99,6 +104,12 @@ class CopyCourse # rubocop:disable Metrics/ClassLength
   def force_use_acuwt(flags_hash)
     flags_hash.delete('use_acuwt')
     flags_hash[:use_acuwt] = true
+  end
+
+  # The copy has none of the source course's timeslices, so the source's purge
+  # state doesn't apply to it.
+  def drop_purge_state(flags_hash)
+    flags_hash.except!('purgeable', 'finalized')
   end
 
   def add_tracked_wikis
