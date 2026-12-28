@@ -514,17 +514,31 @@ describe UpdateCourseStats do
       allow_any_instance_of(described_class).to receive(:update_caches)
       allow_any_instance_of(described_class).to receive(:update_wiki_namespace_stats)
       allow_any_instance_of(UpdateCourseWikiTimeslices).to receive(:run).and_return([0, 0, 0])
+    end
+
+    it 'counts plain-text HTTP 429s across batches without reporting errors to Sentry' do
+      create(:articles_course, course:, article: create(:article, title: 'First'),
+                               average_views_updated_at: nil, first_revision: 10.days.ago)
+      create(:articles_course, course:, article: create(:article, title: 'Second'),
+                               average_views_updated_at: 3.weeks.ago, first_revision: 1.month.ago)
+      stub_request(:get, %r{/metrics/pageviews/per-article/})
+        .to_return(status: 429, body: 'Too Many Requests',
+                   headers: { 'Content-Type' => 'text/plain' })
+
+      subject
+
+      log = course.reload.flags['update_logs'].values.last
+      expect(log).to include('error_count' => 0, 'too_many_requests_count' => 2)
+      expect(Sentry).not_to have_received(:capture_exception)
+    end
+
+    it 'counts every failure but sends only one warning for repeated timeouts' do
       %w[First Second Third Fourth].each do |title|
         create(:articles_course, course:, article: create(:article, title:),
                                  average_views_updated_at: nil, first_revision: 10.days.ago)
       end
-    end
-
-    it 'counts every failure but sends only one warning for repeated timeouts' do
-      allow(Net::HTTP).to receive(:get) do |uri|
-        raise Net::OpenTimeout if uri.path.match?(%r{/(First|Second)/})
-        '{"status": 429}'
-      end
+      stub_request(:get, %r{/(First|Second)/daily/}).to_raise(Net::OpenTimeout)
+      stub_request(:get, %r{/(Third|Fourth)/daily/}).to_return(status: 429, body: '{"status": 429}')
 
       subject
 

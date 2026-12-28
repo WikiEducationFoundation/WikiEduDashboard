@@ -47,10 +47,8 @@ describe AverageViewsImporter do
       it 'preserves the previous average and timestamp while saving successful results' do
         other = create(:articles_course, course:, article: create(:article, title: 'History'),
                                         first_revision: 10.days.ago)
-        allow(Net::HTTP).to receive(:get) do |uri|
-          raise Errno::ECONNRESET if uri.path.include?('/Selfie/')
-          '{"items": [{"views": 42}]}'
-        end
+        stub_request(:get, %r{/Selfie/daily/}).to_raise(Errno::ECONNRESET)
+        stub_request(:get, %r{/History/daily/}).to_return(body: '{"items": [{"views": 42}]}')
 
         original_updated_at = articles_course.average_views_updated_at
         described_class.update_average_views([articles_course, other])
@@ -67,10 +65,8 @@ describe AverageViewsImporter do
           create(:articles_course, course:, article: create(:article, title:),
                                    first_revision: 10.days.ago)
         end
-        allow(Net::HTTP).to receive(:get) do |uri|
-          raise RuntimeError if uri.path.include?('/Third/')
-          raise Net::ReadTimeout
-        end
+        stub_request(:get, %r{/(First|Second)/daily/}).to_raise(Net::ReadTimeout)
+        stub_request(:get, %r{/Third/daily/}).to_raise(RuntimeError)
         events = []
         allow(Sentry).to receive(:capture_exception) do |error, level:, extra:, **|
           events << [Thread.current, error.class, level, extra[:new_errors_count]]

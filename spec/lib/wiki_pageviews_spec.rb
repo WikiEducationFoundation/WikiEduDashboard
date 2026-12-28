@@ -126,27 +126,29 @@ describe WikiPageviews do
     context 'when the API request fails' do
       let(:title) { 'Facebook' }
 
+      let(:pageviews_request) { stub_request(:get, %r{/Facebook/daily/}) }
+
       it 'propagates malformed JSON to the importer' do
-        allow(Net::HTTP).to receive(:get).and_return('{invalid json')
+        pageviews_request.to_return(body: '{invalid json')
         expect { subject }.to raise_error(Oj::ParseError)
       end
 
       ['[]', '{"items": {}}', '{"items": [null]}', '{"items": [{"views": "5"}]}'].each do |body|
         it "rejects invalid pageview data: #{body}" do
-          allow(Net::HTTP).to receive(:get).and_return(body)
+          pageviews_request.to_return(body: body)
           expect { subject }.to raise_error(WikiPageviews::PageviewApiError)
         end
       end
 
-      it 'distinguishes rate limits from other API errors' do
-        allow(Net::HTTP).to receive(:get).and_return('{"status": 429}')
+      it 'recognizes a rate limit reported only in the JSON body' do
+        pageviews_request.to_return(body: '{"status": 429}')
         expect { subject }.to raise_error(WikiPageviews::TooManyRequestsError)
       end
 
       it 'raises the final timeout after three attempts' do
-        allow(Net::HTTP).to receive(:get).and_raise(Errno::ETIMEDOUT)
+        pageviews_request.to_raise(Errno::ETIMEDOUT)
         expect { subject }.to raise_error(Errno::ETIMEDOUT)
-        expect(Net::HTTP).to have_received(:get).exactly(3).times
+        expect(pageviews_request).to have_been_requested.times(3)
       end
     end
   end

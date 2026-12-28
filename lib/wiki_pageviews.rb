@@ -63,7 +63,10 @@ class WikiPageviews
 
   def api_get(url)
     tries ||= 3
-    Net::HTTP::get(URI.parse(url))
+    response = Net::HTTP.get_response(URI.parse(url))
+    # The API gateway can return a plain-text rate limit response.
+    raise TooManyRequestsError if response.code == '429'
+    response.body
   rescue EOFError, Errno::ETIMEDOUT, Errno::ENETUNREACH, SocketError
     Rails.logger.info I18n.t('timeout', api: 'wikimedia.org/api/rest_v1', tries: (tries -= 1))
     retry unless tries.zero?
