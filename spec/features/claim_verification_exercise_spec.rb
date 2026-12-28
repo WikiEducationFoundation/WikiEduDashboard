@@ -154,9 +154,10 @@ describe 'Claim verification exercise', type: :feature, js: true do
     # A student who can't get the source isn't left to end the exercise here:
     # saying so brings up a prompt with a second "choose a different claim"
     # button (the header has the first), which goes back to the round's
-    # claims. Coming back keeps the claim; the form starts over.
+    # claims. Coming back restores the saved source answer and notes.
     expect(page).to have_content(step_heading(2, 'form.step_find_source'))
-    choose I18n.t('claim_verification.form.source_access_options.nonexistent')
+    nonexistent = I18n.t('claim_verification.form.source_access_options.nonexistent')
+    choose nonexistent
     expect(page).to have_button(I18n.t('claim_verification.choose_different_claim'), count: 2)
     fill_in I18n.t('claim_verification.form.source_access_notes_label'), with: 'The DOI is dead.'
     within('.cv-form__prompt') { click_button I18n.t('claim_verification.choose_different_claim') }
@@ -167,7 +168,9 @@ describe 'Claim verification exercise', type: :feature, js: true do
                                'source_access_notes' => 'The DOI is dead.')
     click_button "← #{I18n.t('claim_verification.back_to_claim')}"
     expect(page).to have_content(I18n.t('claim_verification.your_selected_claim'), wait: 10)
-    expect(page).to have_no_css('.cv-form__prompt')
+    expect(page).to have_checked_field(nonexistent)
+    expect(page).to have_field(I18n.t('claim_verification.form.source_access_notes_label'),
+                               with: 'The DOI is dead.')
 
     # With the source in hand, the verify step follows, with its worked
     # example; its screenshots link to the revisions pictured, and each case's
@@ -300,6 +303,44 @@ describe 'Claim verification exercise', type: :feature, js: true do
     expect(page).to have_no_field(I18n.t('claim_verification.form.disagreement_label'))
     check_verdict('unsupported')
     expect(page).to have_field(I18n.t('claim_verification.form.disagreement_label'))
+  end
+
+  context 'when returning from the picker after a wrong verdict' do
+    let(:accessed) { I18n.t('claim_verification.form.source_access_options.accessed') }
+    let(:disagreement) { I18n.t('claim_verification.form.disagreement_label') }
+
+    before do
+      visit "/courses/#{course.slug}/verify_claim"
+      take_claim(sentence)
+      choose accessed
+      check_verdict('unsupported')
+      expect(page).to have_field(disagreement)
+    end
+
+    it 'keeps the checked verdict when the student just browsed other claims' do
+      click_button I18n.t('claim_verification.choose_different_claim')
+      click_button I18n.t('claim_verification.back_to_claim')
+      expect(page).to have_checked_field(verdict('unsupported'))
+      expect(page).to have_field(disagreement)
+    end
+
+    it 'requires a fresh check before disagreeing if the student skipped the source' do
+      inaccessible = I18n.t('claim_verification.form.source_access_options.inaccessible')
+      choose inaccessible
+      within '.cv-form__prompt' do
+        click_button I18n.t('claim_verification.choose_different_claim')
+      end
+      click_button I18n.t('claim_verification.back_to_claim')
+      expect(page).to have_checked_field(inaccessible)
+      choose accessed
+      expect(page).to have_unchecked_field(verdict('unsupported'))
+      expect(page).to have_no_field(disagreement)
+
+      check_verdict('unsupported')
+      fill_in disagreement, with: 'The source only mentions clams.'
+      click_button I18n.t('claim_verification.form.submit_disagreement')
+      expect(page).to have_button(I18n.t('application.next'))
+    end
   end
 
   context 'with a Fall response to one of the new claims' do

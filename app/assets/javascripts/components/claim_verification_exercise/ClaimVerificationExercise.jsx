@@ -27,11 +27,10 @@ import { currentRound } from './rounds';
   (TakenClaim). "Next" then loads the following round, and after the last the
   exercise is complete (ExerciseComplete).
 
-  Everything the student has done is on the server, so the state is fetched
-  on load and again after each round; in between, taking a claim and checking
-  verdicts update it in place, with no page reloads. "Choose a different
-  claim" returns to the round's picker without giving up the claim they have,
-  until they take another.
+  The exercise fetches state on load, after each round and when returning
+  from the picker to the current claim. Taking a claim and checking verdicts
+  update it in place. "Choose a different claim" returns to the round's
+  picker without giving up the claim until the student takes another.
 */
 const loadFailed = { rounds: [], failed: true };
 
@@ -92,9 +91,11 @@ const ClaimVerificationExercise = ({ course }) => {
     if (exerciseComplete) { dispatch(fetchTimeline(course.slug)); }
   };
 
-  // Move on to the next round or catch up with a claim taken in another tab.
+  // A skip can clear the saved verdict while keeping the claim assigned.
+  // Returning from the picker needs fresh state just like advancing a round.
   const reload = () => {
     setState(null);
+    setChoosing(false);
     load();
   };
 
@@ -136,7 +137,7 @@ const ClaimVerificationExercise = ({ course }) => {
       totalRounds={state.rounds.length}
       courseSlug={course.slug}
       onTaken={afterTaken}
-      onReturnToClaim={state.assignment ? () => setChoosing(false) : null}
+      onReturnToClaim={state.assignment ? reload : null}
     />
   );
 };

@@ -305,6 +305,19 @@ describe 'Claim verification responses', type: :request do
         expect(stored.answers).to eq('source_access' => 'inaccessible')
       end
 
+      it 'leaves a Fall submission intact when the student skips without checking a verdict' do
+        answers = accessed_answers.stringify_keys.merge('claim_location' => 'p. 4',
+                                                        'other_comments' => 'See the appendix.')
+        fall = VerificationClaimResponse.create!(user: student, course:, verification_claim: claim,
+                                                 answers:)
+
+        skip(source_access: 'inaccessible', source_access_notes: 'Now behind a paywall.')
+
+        expect(response).to have_http_status(:no_content)
+        expect(fall.reload).to be_legacy
+        expect(fall.answers).to eq(answers)
+      end
+
       # The client saves only when the source couldn't be had; a source in
       # hand needs a verdict, so this is a hand-crafted request.
       it 'refuses a source the student says they got, with no verdict' do

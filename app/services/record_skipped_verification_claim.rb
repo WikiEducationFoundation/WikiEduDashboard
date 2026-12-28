@@ -33,6 +33,9 @@ class RecordSkippedVerificationClaim
       verification_claim: @assignment.verification_claim
     )
     return @errors << 'this claim is already done' if @response.done?
+    # There's only one response per student, course and claim. Only an explicit
+    # verdict check can replace a Fall submission, so skip notes can't go there.
+    return if @response.persisted? && @response.legacy?
 
     @response.round = @round.key
     @response.answers = ClaimVerification::ExerciseForm.new
