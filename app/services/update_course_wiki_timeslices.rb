@@ -33,7 +33,7 @@ class UpdateCourseWikiTimeslices
     @reprocessed_timeslices = Hash.new { |h, k| h[k] = [] }
     @reaggregated_timeslices_count = 0
     @revision_updater = CourseRevisionUpdater.new(@course, update_service:)
-    @wikidata_stats_updater = UpdateWikidataStatsTimeslice.new(@course) if wikidata
+    @wikidata_stats_updater = UpdateWikidataStatsTimeslice.new(@course, update_service:) if wikidata
   end
 
   def run(all_time:)
