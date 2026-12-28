@@ -95,6 +95,7 @@ class BuildStudentRecap
       revisions_count: student_enrollment&.revision_count || 0,
       live_article_count: live_rows.size,
       new_article_count: live_rows.count(&:new_article),
+      total_course_period_views: live_rows.sum(&:view_count),
       deleted_article_count: deleted_count
     }
   end

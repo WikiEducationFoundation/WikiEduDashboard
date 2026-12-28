@@ -10,7 +10,7 @@ class StudentRecapMailer < ApplicationMailer
     @recap = recap || BuildStudentRecap.new(course:, user:).recap
     mail(
       to: @user.email,
-      subject: "[PLACEHOLDER - subject line for post-course student recap of #{@course.title}]"
+      subject: "#{@course.title}: Your Wikipedia Contributions Made a Difference!"
     )
   end
 end

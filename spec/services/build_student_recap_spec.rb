@@ -36,6 +36,7 @@ describe BuildStudentRecap do
         revisions_count: 11,
         live_article_count: 1,
         new_article_count: 1,
+        total_course_period_views: 1850,
         deleted_article_count: 0
       )
       expect(result.recap[:articles]).to contain_exactly(

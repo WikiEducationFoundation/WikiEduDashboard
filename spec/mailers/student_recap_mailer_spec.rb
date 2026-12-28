@@ -27,23 +27,27 @@ describe StudentRecapMailer do
                              tracked: true)
   end
 
-  it 'renders the bounded student contribution snapshot and placeholder copy markers' do
+  it 'renders the bounded student contribution snapshot and visual sections' do
     mail = described_class.email(course, student)
 
     expect(mail.to).to eq(['student@example.edu'])
-    expect(mail.subject).to include('[PLACEHOLDER')
-    expect(mail.subject).to include('Botany Fall 2026')
+    expect(mail.subject).to eq('Botany Fall 2026: Your Wikipedia Contributions Made a Difference!')
 
     body = mail.body.encoded
     expect(body).to include('Hi Alex Rivera,')
-    expect(body).to include('Words added (estimated): 483')
-    expect(body).to include('Live mainspace articles edited: 1')
-    expect(body).to include('References added: 5')
-    expect(body).to include('Revisions recorded: 9')
+    expect(body).to include('Your Wikipedia contributions made a difference.')
+    expect(body).to include('Articles improved')
+    expect(body).to include('Words added')
+    expect(body).to include('483')
+    expect(body).to include('Article views')
+    expect(body).to include('1.4K')
+    expect(body).to include('5 references added')
+    expect(body).to include('9 revisions')
     expect(body).to include('Photosynthesis')
     expect(body).to include('curid=25001')
-    expect(body).to include('course-period article views')
+    expect(body).to include('Explore editing tasks')
+    expect(body).to include('Wikipedia:Task_Center')
+    expect(body).to include('Share feedback about this recap')
     expect(body).not_to include('Deleted Entry')
-    expect(body).to include('[PLACEHOLDER')
   end
 end

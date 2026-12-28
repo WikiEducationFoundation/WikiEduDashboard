@@ -6,53 +6,112 @@
   %tbody
     %tr
       %th
-        %table
+        %table{width: '100%', style: 'width: 100%; border-collapse: collapse;'}
           %tr
-            %td.main-content
-              %p.paragraph
+            %td{style: 'padding: 10px 0 6px 0;'}
+              %span{style: 'display: inline-block; background: #EDEBF9; color: #4639A8; font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; padding: 5px 12px; border-radius: 999px; text-transform: uppercase;'}
+                Student Course Recap
+          %tr
+            %td{style: 'padding: 6px 0 10px 0;'}
+              %h1{style: 'font-family: Helvetica, Arial, sans-serif; color: #111827; font-size: 30px; font-weight: 700; line-height: 1.2; margin: 0;'}
+                Your Wikipedia contributions made a difference.
+          %tr
+            %td{style: 'padding: 2px 0 18px 0; border-bottom: 1px solid #E5E7EB;'}
+              %p.paragraph{style: 'font-size: 15px; line-height: 1.55; color: #374151; margin: 0 0 8px 0;'}
                 = "Hi #{@recap[:student][:greeting_name]},"
-              %p.paragraph
-                [PLACEHOLDER - opening paragraph thanking the student for contributing in
-                = succeed ']' do
-                  %a.link{href: course_url}= @recap[:course][:title]
+              %p.paragraph{style: 'font-size: 15px; line-height: 1.55; color: #374151; margin: 0;'}
+                Congratulations on completing
+                = succeed '.' do
+                  %a.link{href: course_url, style: 'color: #4639A8; font-weight: 600;'}= @recap[:course][:title]
+                Thank you for helping make knowledge more accessible. Here's a look at your course contributions.
 
-              %p.paragraph
-                %strong= "Contribution snapshot (#{@recap[:course][:start_date]} to #{@recap[:course][:end_date]}):"
+          %tr
+            %td{style: 'padding: 20px 0 10px 0;'}
+              %h2{style: 'font-family: Helvetica, Arial, sans-serif; color: #111827; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;'}
+                Your impact, at a glance
+              %table{width: '100%', style: 'width: 100%; border-collapse: separate; border-spacing: 0;'}
+                %tr
+                  %td.small-12{width: '32%', style: 'width: 32%; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 16px 14px; vertical-align: top;'}
+                    %div{style: 'font-family: Helvetica, Arial, sans-serif; font-size: 30px; font-weight: 800; color: #111827; line-height: 1.1;'}
+                      %span{style: 'color: #4639A8; font-size: 18px; font-weight: 700; margin-right: 4px; vertical-align: 2px;'} &#9776;
+                      = number_to_human metrics[:live_article_count], delimiter: ','
+                    %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #4B5563; margin-top: 6px;'}
+                      Articles improved
+                  %td.show-for-large{width: '2%', style: 'width: 2%;'}
+                  %td.small-12{width: '32%', style: 'width: 32%; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 16px 14px; vertical-align: top;'}
+                    %div{style: 'font-family: Helvetica, Arial, sans-serif; font-size: 30px; font-weight: 800; color: #111827; line-height: 1.1;'}
+                      %span{style: 'color: #4639A8; font-size: 18px; font-weight: 700; margin-right: 4px; vertical-align: 2px;'} &#9998;
+                      = number_to_human metrics[:words_added], delimiter: ','
+                    %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #4B5563; margin-top: 6px;'}
+                      Words added
+                  %td.show-for-large{width: '2%', style: 'width: 2%;'}
+                  %td.small-12{width: '32%', style: 'width: 32%; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 16px 14px; vertical-align: top;'}
+                    %div{style: 'font-family: Helvetica, Arial, sans-serif; font-size: 30px; font-weight: 800; color: #111827; line-height: 1.1;'}
+                      %span{style: 'color: #4639A8; font-size: 18px; font-weight: 700; margin-right: 4px; vertical-align: 2px;'} &#9673;
+                      = number_to_human metrics[:total_course_period_views], delimiter: ','
+                    %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #4B5563; margin-top: 6px;'}
+                      Article views
+              %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #4B5563; background: #F9FAFB; border-radius: 6px; padding: 8px 12px; margin-top: 10px;'}
+                = "Course period (#{@recap[:course][:start_date]} to #{@recap[:course][:end_date]}): #{number_to_human metrics[:references_added], delimiter: ','} references added · #{number_to_human metrics[:revisions_count], delimiter: ','} revisions"
 
-              %ul
-                %li.paragraph
-                  = "Words added (estimated): #{number_to_human metrics[:words_added], delimiter: ','}"
-                %li.paragraph
-                  = "Live mainspace articles edited: #{number_to_human metrics[:live_article_count], delimiter: ','}"
-                - if metrics[:new_article_count].positive?
-                  %li.paragraph
-                    = "New articles created: #{number_to_human metrics[:new_article_count], delimiter: ','}"
-                - if metrics[:references_added].positive?
-                  %li.paragraph
-                    = "References added: #{number_to_human metrics[:references_added], delimiter: ','}"
-                %li.paragraph
-                  = "Revisions recorded: #{number_to_human metrics[:revisions_count], delimiter: ','}"
+          - if @recap[:articles].any?
+            %tr
+              %td{style: 'padding: 14px 0 8px 0;'}
+                %h2{style: 'font-family: Helvetica, Arial, sans-serif; color: #111827; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;'}
+                  Contribution preview
+                - @recap[:articles].each do |article|
+                  %table{width: '100%', style: 'width: 100%; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; margin-bottom: 10px;'}
+                    %tr
+                      %td{style: 'padding: 13px 15px; vertical-align: middle;'}
+                        %div{style: 'margin-bottom: 6px;'}
+                          %span{style: 'display: inline-block; background: #F3F4F6; color: #6B7280; font-size: 12px; padding: 2px 6px; border-radius: 4px; margin-right: 8px;'} &#9776;
+                          %a.link{href: article[:url], style: 'color: #111827; font-size: 15px; font-weight: 600; text-decoration: none;'}= article[:title]
+                        %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; line-height: 1.4; color: #4B5563; padding-left: 28px;'}
+                          %a.link{href: article[:url], style: 'color: #4639A8;'} View article
+                          - if article[:permalink_url] && article[:permalink_url] != article[:url]
+                            = ' · '
+                            %a.link{href: article[:permalink_url], style: 'color: #4639A8;'} Permanent link
+                          - if article[:diff_url].present?
+                            = ' · '
+                            %a.link{href: article[:diff_url], style: 'color: #4639A8;'} Course diff
+                          - if article[:course_period_views].to_i.positive?
+                            = " · #{number_to_human article[:course_period_views], delimiter: ','} views"
+                      %td{align: 'right', style: 'padding: 13px 15px; vertical-align: middle; text-align: right; white-space: nowrap;'}
+                        %span{style: 'display: inline-block; background: #EDEBF9; color: #4639A8; font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;'}
+                          = article[:new_article] ? 'New article' : 'Mainspace contribution'
 
-              - if @recap[:articles].any?
-                %p.paragraph
-                  %strong Live articles from your course:
-                %ul
-                  - @recap[:articles].each do |article|
-                    %li.paragraph
-                      %a.link{href: article[:url]}= article[:title]
-                      - if article[:permalink_url] && article[:permalink_url] != article[:url]
-                        = "(#{link_to 'permanent page link', article[:permalink_url], class: 'link'})".html_safe
-                      - if article[:diff_url].present?
-                        = ' · '
-                        %a.link{href: article[:diff_url]} course diff
-                      - if article[:course_period_views].to_i.positive?
-                        = " — #{number_to_human article[:course_period_views], delimiter: ','} course-period article views"
+          %tr
+            %td{style: 'padding: 14px 0 18px 0;'}
+              %table{width: '100%', style: 'width: 100%; background: #EFEFF9; border-radius: 10px;'}
+                %tr
+                  %td.show-for-large{width: '88', align: 'center', style: 'width: 88px; padding: 20px 14px; vertical-align: middle; text-align: center; border-right: 1px solid #D8D4F2;'}
+                    %div{style: 'display: inline-block; width: 54px; height: 54px; line-height: 54px; border-radius: 27px; background: #FFFFFF; border: 1px solid #D8D4F2; color: #374151; font-family: Georgia, serif; font-size: 26px; font-weight: 700; text-align: center;'}
+                      W
+                  %td.small-12{style: 'padding: 20px 20px; vertical-align: middle;'}
+                    %h2{style: 'font-family: Helvetica, Arial, sans-serif; color: #111827; font-size: 17px; font-weight: 700; margin: 0 0 6px 0;'}
+                      Keep your Wikipedia journey going
+                    %p{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; color: #374151; font-size: 14px; line-height: 1.5; margin: 0 0 14px 0;'}
+                      Your account is still active. Explore topics you care about and keep improving Wikipedia, even after the course ends.
+                    %a{href: 'https://en.wikipedia.org/wiki/Wikipedia:Task_Center', style: 'display: inline-block; background: #4639A8; color: #FFFFFF; font-family: Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 600; padding: 10px 18px; border-radius: 6px; text-decoration: none;'}
+                      Explore editing tasks
 
-              %p.paragraph
-                [PLACEHOLDER - closing paragraph encouraging independent Wikipedia editing with community/editing guide links]
+          %tr
+            %td{style: 'padding: 0 0 14px 0;'}
+              %p.paragraph{style: 'font-size: 15px; line-height: 1.5; color: #374151; margin: 0;'}
+                Best regards,
+                %br
+                %strong{style: 'color: #111827;'} The Wiki Education Team
 
-              %p.paragraph
-                [PLACEHOLDER - sign-off name and role]
-
-              %p.info
-                [PLACEHOLDER - footer explaining why the student received this recap, course-period view scope note, and opt-out/feedback links]
+          %tr
+            %td{style: 'border-top: 1px solid #E5E7EB; padding-top: 14px;'}
+              %table{width: '100%', style: 'width: 100%;'}
+                %tr
+                  %td{width: '26', style: 'width: 26px; vertical-align: top; padding-top: 2px;'}
+                    %span{style: 'display: inline-block; width: 18px; height: 18px; line-height: 18px; border-radius: 9px; border: 1px solid #4B5563; color: #374151; font-size: 11px; font-weight: 700; text-align: center;'}
+                      i
+                  %td
+                    %p.info{style: 'font-size: 12.5px; color: #374151; line-height: 1.5; margin: 0 0 12px 0;'}
+                      This recap summarizes your contributions after the course. Article views represent total views of each article during the course period, not views caused only by your edits.
+              %div{style: 'text-align: center; padding-bottom: 6px;'}
+                %a.link{href: 'https://dashboard.wikiedu.org/feedback?subject=student-recap-email', style: 'color: #4639A8; font-size: 13px; font-weight: 600;'}
+                  Share feedback about this recap
