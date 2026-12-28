@@ -68,6 +68,26 @@ describe 'Claim verification exercise', type: :request do
   before { verification_rounds([claim_one, claim_two], [claim_three], [claim_four]) }
 
   describe 'GET state' do
+    it 'shows the corrected houndshark wording while reusing the harvested claim' do
+      real_verification_rounds
+      original = 'The shapfin houndshark is a small costal shark species, with recorded ' \
+                 'individuals reaching just over 1 m in total length.'
+      displayed = 'The sharpfin houndshark is a small coastal shark species, with one recorded ' \
+                  'individual reaching just over 1 m in total length.'
+      shark = VerificationClaim.create!(wiki:, mw_rev_id: 1_351_414_249, sentence: original,
+                                        cite_text: 'ICUN Red List of Threatened Species')
+      VerificationClaimAssignment.create!(user: student, course:, verification_claim: shark)
+
+      get "/courses/#{course.slug}/verify_claim/state"
+      body = response.parsed_body
+      choice = body['rounds'].first['claims'].find { |claim| claim['id'] == shark.id }
+      expect(choice).to include('sentence' => displayed,
+                                'cite_text' => include('IUCN Red List of Threatened Species'))
+      expect(body['assignment']['claim']).to eq(choice)
+      expect(shark.reload.sentence).to eq(original)
+      expect(shark.cite_text).to start_with('ICUN')
+    end
+
     it 'keeps the declared source on the picker and assignment after a harvest' do
       url = claim_one.source_url
       claim_one.update!(source_url: 'https://example.org/changed', cite_text: 'Changed citation')

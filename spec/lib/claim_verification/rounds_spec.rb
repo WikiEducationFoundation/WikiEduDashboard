@@ -91,6 +91,15 @@ describe ClaimVerification::Rounds do
     end
 
     describe '#verification_claims' do
+      it 'stores the original sentence when creating a claim with a display correction' do
+        declaration['rounds'].first['claims'].first['display_sentence'] = 'Corrected claim A.'
+        claim = rounds.verification_claims.values.first
+        expect(rounds.claim_for_display(claim).sentence).to eq('Corrected claim A.')
+        expect(claim.reload.sentence).to eq('Claim A.')
+        expect(rounds.feedback(claim, 'full_support')).to eq('A: full_support')
+        expect(described_class.new.verification_claims.values.first).to eq(claim)
+      end
+
       it 'uses the record with the claim\'s revision and sentence' do
         claim_b
         expect(rounds.verification_claims.values[1]).to eq(claim_b)

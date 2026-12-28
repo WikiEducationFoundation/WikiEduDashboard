@@ -45,6 +45,11 @@ module ClaimVerification
                    'cite_text', 'source_url', 'archive_url')
     end
 
+    # Corrections belong only on the copy shown to students and instructors.
+    def display_attributes
+      attributes.merge('sentence' => fields['display_sentence'].presence || sentence)
+    end
+
     # How developer-facing messages name this claim.
     def label
       "#{fields['article_title']} (revision #{mw_rev_id})"

@@ -57,12 +57,12 @@ module ClaimVerification
       @verification_claims ||= find_or_create_verification_claims
     end
 
-    # A harvest may refresh citation text or URLs. Keep the stored record
-    # for tracking work, but show the source the feedback was written for.
+    # Show any wording corrections and the source the feedback was written
+    # for, keeping the harvested record for matching and tracking work.
     def claim_for_display(claim)
       declared = declared_claim_for(claim)
       return claim unless declared
-      VerificationClaim.new(declared.attributes.merge(wiki: claim.wiki))
+      VerificationClaim.new(declared.display_attributes.merge(wiki: claim.wiki))
     end
 
     # The round a VerificationClaim is offered in, or nil for a claim that
