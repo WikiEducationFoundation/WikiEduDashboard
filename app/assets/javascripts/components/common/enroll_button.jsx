@@ -101,6 +101,9 @@ const EnrollButton = ({ users, userRole, course, current_user, allowed, inline }
     return `/courses/${course_school}/${course_title}`;
   };
 
+  const canManageInstructors = current_user.isInstructor || current_user.admin;
+  if (userRole === INSTRUCTOR_ROLE && !canManageInstructors) { return null; }
+
   // Disable the button for:
   // - Courses controlled by Wikimedia Event Center except for the Facilitator role.
   // - Courses with metadata locked, except for adding instructors.
@@ -223,7 +226,8 @@ EnrollButton.propTypes = {
     string_prefix: PropTypes.string.isRequired
   }).isRequired,
   current_user: PropTypes.shape({
-    admin: PropTypes.bool.isRequired
+    admin: PropTypes.bool.isRequired,
+    isInstructor: PropTypes.bool
   }).isRequired,
   userRole: PropTypes.number.isRequired,
   users: PropTypes.arrayOf(PropTypes.shape({
