@@ -173,7 +173,6 @@ class AiEditAlert < Alert
     return if course&.private # Don't send emails for private courses.
 
     AiEditAlertMailer.send_emails(self)
-    update(email_sent_at: Time.zone.now)
   end
 
   def prior_alert_id_for_user

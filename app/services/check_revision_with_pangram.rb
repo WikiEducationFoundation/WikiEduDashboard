@@ -146,7 +146,7 @@ class CheckRevisionWithPangram
     details = @parser.pangram_details
     history = PangramAlert.earlier_page_alerts(@course_id, @article.id, @mw_rev_id)
     prior = history.select(:id, :type).first
-    emailed_prior = history.exists?(type: 'AiEditAlert')
+    emailed_prior = emailed_page_alert?(history)
     evidence = classify_text(emailed_prior)
     details[:preexisting_text] = evidence if evidence
     if PreexistingAiTextAlert.applicable?(evidence, emailed_prior)
@@ -158,6 +158,10 @@ class CheckRevisionWithPangram
       AiEditAlert.generate_alert_from_pangram(**alert_attrs, article_title: @article_title,
                                               pangram_details: details)
     end
+  end
+
+  def emailed_page_alert?(history)
+    history.where.not(email_sent_at: nil).exists?(type: 'AiEditAlert')
   end
 
   def alert_attrs
@@ -177,7 +181,7 @@ class CheckRevisionWithPangram
     Alert.pangram_alerts.exists?(revision_id: @mw_rev_id)
   end
 
-  # An earlier ordinary alert on the page already qualifies, so the course-start
+  # An earlier emailed alert on the page already qualifies, so the course-start
   # lookups are only needed without one.
   def classify_text(emailed_prior)
     course_start = Course.where(id: @course_id).pick(:start) unless emailed_prior

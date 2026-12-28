@@ -175,13 +175,65 @@ describe CheckRevisionWithPangram do
       expect(AiEditAlertMailer).not_to have_received(:send_emails)
     end
 
-    it 'silences a same-page match after an earlier AiEditAlert in this course' do
-      prior = AiEditAlert.create!(course:, article: live_article, revision_id: parent_id)
+    it 'silences a same-page match after an earlier emailed alert in this course' do
+      prior = AiEditAlert.create!(course:, article: live_article, revision_id: parent_id,
+                                  email_sent_at: 1.hour.ago)
       check
       expect(ClassifyPreexistingAiText).to have_received(:new)
         .with(hash_including(course_start: nil))
       expect(PreexistingAiTextAlert.last.prior_alert_id_for_page).to eq(prior.id)
       expect(AiEditAlertMailer).not_to have_received(:send_emails)
+    end
+
+    context 'when the earlier ordinary alert sent no email' do
+      let(:user) { create(:user, email: 'student@example.com') }
+      let!(:prior) do
+        create(:ai_edit_alert, course:, user:, article: live_article, revision_id: parent_id,
+                               details: { article_title: 'Lake' })
+      end
+
+      before do
+        allow(AiEditAlertMailer).to receive(:send_emails).and_call_original
+        allow(Features).to receive(:email?).and_return(true)
+      end
+
+      it 'sends the first eligible email after a private course becomes public' do
+        course.update!(private: true)
+        prior.send_alert_emails
+        expect(prior.reload.email_sent_at).to be_nil
+        course.update!(private: false)
+
+        expect { check }.to change(ActionMailer::Base.deliveries, :size).by(1)
+        expect(ClassifyPreexistingAiText).to have_received(:new)
+          .with(hash_including(course_start: course.start))
+      end
+
+      it 'sends the next alert if delivery of the earlier one failed' do
+        delivery = instance_double(ActionMailer::MessageDelivery)
+        allow(AiEditAlertMailer).to receive(:email).and_call_original
+        allow(AiEditAlertMailer).to receive(:email).with(prior).and_return(delivery)
+        allow(delivery).to receive(:deliver_now).and_raise(Net::ReadTimeout)
+        expect { prior.send_alert_emails }.to raise_error(Net::ReadTimeout)
+        expect(prior.reload.email_sent_at).to be_nil
+
+        expect { check }.to change(ActionMailer::Base.deliveries, :size).by(1)
+      end
+
+      it 'sends the first eligible email after outgoing mail is enabled' do
+        allow(Features).to receive(:email?).and_return(false)
+        prior.send_alert_emails
+        expect(prior.reload.email_sent_at).to be_nil
+        allow(Features).to receive(:email?).and_return(true)
+
+        expect { check }.to change(ActionMailer::Base.deliveries, :size).by(1)
+      end
+
+      it 'still silences text that was present at course start' do
+        evidence[:before_course] = true
+        expect { check }.to change(PreexistingAiTextAlert, :count).by(1)
+        expect(ClassifyPreexistingAiText).to have_received(:new)
+          .with(hash_including(course_start: course.start))
+      end
     end
 
     context 'when the only earlier page alert is silent' do
@@ -207,7 +259,8 @@ describe CheckRevisionWithPangram do
     end
 
     it 'silences a same-page match when an emailed alert precedes the latest silent one' do
-      AiEditAlert.create!(course:, article: live_article, revision_id: parent_id - 1)
+      AiEditAlert.create!(course:, article: live_article, revision_id: parent_id - 1,
+                          email_sent_at: 1.hour.ago)
       silent = PreexistingAiTextAlert.create!(course:, article: live_article,
                                               revision_id: parent_id)
       check
@@ -226,9 +279,10 @@ describe CheckRevisionWithPangram do
     end
 
     it 'keeps the normal email for a first same-page match during the term' do
-      create(:ai_edit_alert, article: live_article, revision_id: parent_id)
+      create(:ai_edit_alert, article: live_article, revision_id: parent_id,
+                             email_sent_at: 1.hour.ago)
       create(:ai_edit_alert, course:, article: live_article,
-                             revision_id: live_article_revision_id + 1)
+                             revision_id: live_article_revision_id + 1, email_sent_at: 1.hour.ago)
       check
       expect(AiEditAlertMailer).to have_received(:send_emails).with(AiEditAlert.last)
       expect(AiEditAlert.last.details[:preexisting_text]).to eq(evidence)
@@ -236,7 +290,8 @@ describe CheckRevisionWithPangram do
 
     it 'keeps the existing email for a copy even after a page alert' do
       evidence[:source] = 'other_article'
-      create(:ai_edit_alert, course:, article: live_article, revision_id: parent_id)
+      create(:ai_edit_alert, course:, article: live_article, revision_id: parent_id,
+                             email_sent_at: 1.hour.ago)
       check
       expect(AiEditAlertMailer).to have_received(:send_emails).with(AiEditAlert.last)
       expect(AiEditAlert.last.details[:preexisting_text]).to eq(evidence)

@@ -7,9 +7,8 @@ class PreexistingAiTextAlert < Alert
 
   # A parent match can be the student's own earlier writing that only just
   # crossed the threshold. Copies still need their own email before we route them.
-  # Only an earlier AiEditAlert counts as page history: it sent mail about AI text
-  # on this page. A silent match sent none, so it can't stand in for one, or a
-  # student's own text could be silenced on a page nobody was ever told about.
+  # Only an earlier emailed alert counts as page history. Even an AiEditAlert
+  # can be unsent, for example when the course was private.
   def self.applicable?(evidence, emailed_page_alert)
     return false unless evidence&.dig(:preexisting) && evidence[:source] == 'same_page'
 
