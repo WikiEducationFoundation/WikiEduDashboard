@@ -1,0 +1,20 @@
+id: 7121
+title: 'Heads up: Check your links!'
+content: |
+  If the AI tool points you to a source, **don’t paste that link** straight into your
+  sandbox or a Wikipedia article. AI tools often add tracking code to the end of URLs.
+
+  For example, a link to a scholarly article suggested by ChatGPT might look like this:
+
+  [https://uknowledge.uky.edu<wbr>/lin_facpub/72/<wbr>**?utm_source=chatgpt.com**][tracked]
+
+  Use the link for the source itself, without the extra part at the end from ChatGPT:
+
+  [https://uknowledge.uky.edu<wbr>/lin_facpub/72/](https://uknowledge.uky.edu/lin_facpub/72/)
+
+  This can also happen with links from libraries and other search results.
+
+  As always, read the source yourself to confirm that it directly supports the fact
+  you’re writing, and double check that the link you’ve cited works.
+
+  [tracked]: https://uknowledge.uky.edu/lin_facpub/72/?utm_source=chatgpt.com
