@@ -17,8 +17,22 @@ describe StoreTimesliceEditCounts do
   end
 
   it 'stores the edits by wiki' do
+    create(:article_course_timeslice, course:, article_id: 1)
     described_class.new(course)
     expect(stats_hash['edits_by_wiki']).to eq(1 => 9)
+  end
+
+  it 'stores an empty breakdown when the course has timeslices but no counted edits' do
+    create(:article_course_timeslice, course:, article_id: 1)
+    allow(TimesliceEditCounts).to receive(:by_wiki).with(course).and_return({})
+    described_class.new(course)
+    expect(stats_hash['edits_by_wiki']).to eq({})
+  end
+
+  it 'stores no edits by wiki when the course has no timeslices' do
+    described_class.new(course)
+    expect(stats_hash).not_to have_key('edits_by_wiki')
+    expect(stats_hash['edits_by_namespace']).to eq(0 => 7, 1 => 2)
   end
 
   describe '.clear' do

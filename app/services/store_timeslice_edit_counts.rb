@@ -28,7 +28,19 @@ class StoreTimesliceEditCounts
   def store
     course_stat = CourseStat.find_or_create_by(course_id: @course.id)
     course_stat.stats_hash[NAMESPACE_KEY] = TimesliceEditCounts.by_namespace(@course)
-    course_stat.stats_hash[WIKI_KEY] = TimesliceEditCounts.by_wiki(@course)
+    store_edits_by_wiki(course_stat)
     course_stat.save!
+  end
+
+  # A course with no article course timeslices (one never updated through the
+  # timeslice system) has no per-wiki counts to store. An empty breakdown would read
+  # as zero edits on every wiki, so the key is left out and the site-wide stats keep
+  # crediting its revision_count to the home wiki (see SystemStatUpdateWorker).
+  def store_edits_by_wiki(course_stat)
+    if @course.article_course_timeslices.exists?
+      course_stat.stats_hash[WIKI_KEY] = TimesliceEditCounts.by_wiki(@course)
+    else
+      course_stat.stats_hash.delete(WIKI_KEY)
+    end
   end
 end

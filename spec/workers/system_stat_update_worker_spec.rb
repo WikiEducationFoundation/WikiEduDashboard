@@ -227,6 +227,28 @@ describe SystemStatUpdateWorker do
       end
     end
 
+    context 'when a course is purged' do
+      it 'keeps crediting a course with no timeslices to its home wiki' do
+        StoreTimesliceEditCounts.new(archived_course)
+
+        described_class.new.perform
+        stats = SystemStat.find_by(snapshot_date: Time.zone.today).wiki_stats
+        expect(stats[wiki.domain]['edits']).to eq(800)
+      end
+
+      it 'keeps zero edits for a course whose timeslices had no counted edits' do
+        article = create(:article, wiki:, deleted: true)
+        create(:article_course_timeslice, course: archived_course, article:, revision_count: 5,
+                                          tracked: true)
+        StoreTimesliceEditCounts.new(archived_course)
+
+        described_class.new.perform
+        stats = SystemStat.find_by(snapshot_date: Time.zone.today).wiki_stats
+        expect(archived_course.reload.course_stat.stats_hash['edits_by_wiki']).to eq({})
+        expect(stats[wiki.domain]['edits']).to eq(500)
+      end
+    end
+
     it 'upserts when run twice on the same day' do
       described_class.new.perform
       described_class.new.perform
