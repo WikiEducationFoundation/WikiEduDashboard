@@ -1,6 +1,5 @@
 import URLBuilder from '@components/common/ArticleViewer/utils/URLBuilder';
-
-const WIKIWHO_DOMAIN = 'https://wikiwho-rs.wmcloud.org';
+import wikiWho from '~/config/wikiwho.json';
 
 // Builds the URLs the authorship/WhoColor feature needs: the WikiWho coloring
 // endpoint and the MediaWiki user-id query. Extends the shell's URLBuilder so it
@@ -15,8 +14,8 @@ export class AuthorshipURLBuilder extends URLBuilder {
     // Explicit /0 for the current revision keeps a trailing number in the
     // title (e.g. User:Foo/20240501) from being read as a revision id.
     const revisionId = lastRevisionId || 0;
-    const url = `${WIKIWHO_DOMAIN}/${language}/whocolor/v1.0.0-beta/${encodeURIComponent(title)}/${revisionId}/`;
-    return url;
+    const { domain, whoColorPath } = wikiWho;
+    return `${domain}/${language}/${whoColorPath}/${encodeURIComponent(title)}/${revisionId}/`;
   }
 
   wikiUserQueryURL(users = this.users) {
