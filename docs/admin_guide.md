@@ -95,6 +95,13 @@ Below is a breakdown of the key servers and their roles within the infrastructur
   passes the course start as `since` when available. [The highlighting hook](../app/assets/javascripts/components/common/ArticleViewer/hooks/useAuthorshipHighlighting.js)
   matches the returned editor IDs to course participants.
 
+  Every 15 minutes, [WikiWhoHealthCheckWorker](../app/workers/wiki_who_health_check_worker.rb)
+  requests a [fixed revision of Nancy Tuana](https://en.wikipedia.org/w/index.php?oldid=743260088)
+  using the [same endpoint as the viewer](../config/wikiwho.json). It checks for highlighted
+  text and matching editor IDs in the tokens. A failed check or more than an hour since
+  the last success triggers the warning on `/admin`. See `/admin/health` for the last error.
+  *(Health check documentation written by Codex.)*
+
   **[[Source Code](https://github.com/WikiEducationFoundation/wikiwho_rust), [Documentation](https://github.com/WikiEducationFoundation/wikiwho_rust/blob/main/API.md)]**
 
 - **[WikidataDiffAnalyzer](https://github.com/WikiEducationFoundation/wikidata-diff-analyzer)**  
