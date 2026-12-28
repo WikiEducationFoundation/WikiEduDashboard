@@ -23,10 +23,13 @@ const gateOpen = (visibleWhen, answers) => (
 
 // The questions to ask under a step right now — none at all when the step's own
 // gate is closed, which is how a whole step (the verify-the-claim one) waits on
-// an earlier answer.
+// an earlier answer. Retired steps and questions are never asked; they are only
+// there so older responses still read correctly (see answeredQuestions).
 export const visibleQuestions = (step, answers) => (
-  gateOpen(step.visible_when, answers)
-    ? step.questions.filter(question => gateOpen(question.visible_when, answers))
+  !step.retired && gateOpen(step.visible_when, answers)
+    ? step.questions.filter(question => (
+      !question.retired && gateOpen(question.visible_when, answers)
+    ))
     : []
 );
 
@@ -46,17 +49,23 @@ export const retiredOptions = question => question.retired_options || [];
 // How to show one stored answer: a choice's option label — offered or retired —
 // or the text as typed. Falls back to the raw value so an answer whose option
 // has since been renamed still displays instead of vanishing.
-const displayValue = (question, value) => {
+export const displayValue = (question, value) => {
   if (question.type !== 'choice') { return value; }
   return [...question.options, ...retiredOptions(question)]
     .find(option => option.value === value)?.label || value;
+};
+
+// The label of one answer to the question with this id, e.g. a verdict's.
+export const answerLabel = (form, questionId, value) => {
+  const question = form.steps.flatMap(step => step.questions).find(q => q.id === questionId);
+  return question ? displayValue(question, value) : value;
 };
 
 /*
   A submitted response as question-and-answer pairs, in the order the exercise
   asks them. Driven by what's actually stored rather than by the gates, so a
   response saved under an older version of the exercise still shows everything
-  the student said.
+  the student said — including answers to questions since retired.
 */
 export const answeredQuestions = (form, answers = {}) => (
   form.steps
@@ -74,10 +83,12 @@ const questionPropType = PropTypes.shape({
   // A prompt is a sentence in the flow of questions, not a question: no answer.
   type: PropTypes.oneOf(['choice', 'text', 'prompt']).isRequired,
   label: PropTypes.string,
-  // A prompt's button action, by name (see ACTIONS in VerificationForm.jsx).
+  // A prompt's button action, by name (see ACTIONS in FormSteps.jsx).
   action: PropTypes.string,
   required: PropTypes.bool,
   visible_when: PropTypes.object,
+  // No longer asked; kept to label answers recorded while it was.
+  retired: PropTypes.bool,
   options: PropTypes.arrayOf(PropTypes.shape({
     value: PropTypes.string.isRequired,
     label: PropTypes.string,
@@ -98,6 +109,8 @@ export const formPropType = PropTypes.shape({
     // Name of a component shown between the instructions and the questions.
     illustration: PropTypes.string,
     visible_when: PropTypes.object,
+    // No longer asked; kept to label answers recorded while it was.
+    retired: PropTypes.bool,
     questions: PropTypes.arrayOf(questionPropType).isRequired,
   })).isRequired,
 });
