@@ -326,15 +326,45 @@
 
   &__option
     display flex
-    align-items baseline
-    gap 8px
-    margin-bottom 8px
-    cursor pointer
+    align-items flex-start
+    gap 10px
+    margin-bottom 4px
+    padding 10px 12px
+    border-radius 4px
     max-width 44em
     line-height 1.45
+    color $text_dk
+
+    &:has(input:enabled)
+      cursor pointer
+    &:hover:has(input:enabled:not(:checked))
+      background $bg_light_gray
+    &:has(input:checked)
+      background rgba(blue-violet, .08)
+      outline 2px solid blue-violet
+      outline-offset -2px
+
     input
       flex none
-      cursor pointer
+      width 20px
+      height 20px
+      margin 1px 0 0
+      cursor inherit
+      &:focus-visible
+        outline 2px solid $text_dk
+        outline-offset 3px
+
+      // Keep the dot legible when the completed round disables its fieldsets.
+      // In forced colors, leave the radio to the browser.
+      @media (forced-colors: none)
+        appearance none
+        border 2px solid body-color
+        border-radius 50%
+        padding 3px
+        &:checked
+          border-color blue-violet
+          background-color blue-violet
+          background-clip content-box
 
   // The label and, under it, the option's description (when it has one).
   &__option-text
@@ -343,7 +373,7 @@
     gap 2px
 
   &__option-description
-    color $text_med
+    color body-color
     font-size .92em
     line-height 1.45
 
