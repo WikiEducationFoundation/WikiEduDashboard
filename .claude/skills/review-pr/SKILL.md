@@ -78,8 +78,8 @@ If there is no prior review from us, proceed to Phase 2 as normal.
 
 ## Phase 2: Quick triage
 
-The goal is to catch issues worth flagging early, before investing in a
-deep review. Check each of the following and report findings clearly.
+Check the following to identify areas that need closer attention
+during the full review.
 
 ### PR template and description
 - Does the description explain what the PR does and why?
@@ -106,14 +106,9 @@ If a large or related prior PR exists, fetch its review comments with
 that is still relevant to the current PR.
 
 ### Summary
-Present triage findings as a checklist. Ask the reviewer:
-
-> Any of these worth sending quick feedback on before continuing, or
-> should we proceed to the full review?
-
-If the reviewer wants to send early feedback, help them draft a comment
-(see "Posting review comments" below for tone/attribution rules), then
-stop or continue as directed.
+Present triage findings as a checklist and proceed directly to Phase 3
+without waiting for a reply. Complete the full review even if triage
+uncovers blockers. Include any unresolved concerns in the Phase 7 summary.
 
 ---
 
