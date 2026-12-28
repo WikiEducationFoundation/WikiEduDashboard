@@ -258,23 +258,20 @@ describe GetRevisionPlaintext do
     end
   end
 
-  context 'when the added text reuses a reference defined elsewhere' do
-    it 'excludes the Cite error the parser adds' do
-      diff_html = build_new_row('New sentence about the topic.&lt;ref name="smith" /&gt;')
+  context 'when the added text has an empty ref between two sentences' do
+    it 'removes the inline Cite error and keeps both sentences' do
+      diff_html = build_new_row('First sentence.&lt;ref&gt;&lt;/ref&gt; Second sentence.')
       stub_diff_api(diff_html)
+      # What MediaWiki's parser returns for this wikitext
       allow_any_instance_of(WikiApi::ArticleContent)
         .to receive(:parse_wikitext)
         .and_return(<<~HTML)
-          <p>New sentence about the topic.<sup class="reference"><a href="#cite_note-smith-1">[1]</a></sup></p>
-          <div class="mw-references-wrap"><ol class="references"><li id="cite_note-smith-1">
-            <span class="reference-text"><span class="error mw-ext-cite-error" lang="en" dir="ltr">Cite error: The named reference <code>smith</code> was invoked but never defined.</span></span>
-          </li></ol></div>
-          <span class="error mw-ext-cite-error" lang="en" dir="ltr">Cite error: There are <code>&lt;ref&gt;</code> tags on this page without content in them.</span>
+          <div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr"><p>First sentence.<span class="error mw-ext-cite-error" lang="en" dir="ltr">Cite error: There are <code>&lt;ref&gt;</code> tags on this page without content in them (see the <a href="/wiki/Help:Cite_errors/Cite_error_ref_no_input" title="Help:Cite errors/Cite error ref no input">help page</a>).</span> Second sentence.
+          </p></div>
         HTML
       service = described_class.new(100, en_wiki, from_rev: 99)
 
-      expect(service.plain_text).to eq('New sentence about the topic.')
-      expect(service.plain_text).not_to include('Cite error')
+      expect(service.plain_text).to eq('First sentence. Second sentence.')
     end
   end
 
