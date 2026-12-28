@@ -1,0 +1,58 @@
+%link{rel: 'stylesheet', href: '/mailer.css'}
+- dashboard_host = ENV.fetch('dashboard_url', 'dashboard.wikiedu.org')
+- course_url = "https://#{dashboard_host}/courses/#{@recap[:course][:slug]}"
+- metrics = @recap[:metrics]
+%table.row
+  %tbody
+    %tr
+      %th
+        %table
+          %tr
+            %td.main-content
+              %p.paragraph
+                = "Hi #{@recap[:student][:greeting_name]},"
+              %p.paragraph
+                [PLACEHOLDER - opening paragraph thanking the student for contributing in
+                = succeed ']' do
+                  %a.link{href: course_url}= @recap[:course][:title]
+
+              %p.paragraph
+                %strong= "Contribution snapshot (#{@recap[:course][:start_date]} to #{@recap[:course][:end_date]}):"
+
+              %ul
+                %li.paragraph
+                  = "Words added (estimated): #{number_to_human metrics[:words_added], delimiter: ','}"
+                %li.paragraph
+                  = "Live mainspace articles edited: #{number_to_human metrics[:live_article_count], delimiter: ','}"
+                - if metrics[:new_article_count].positive?
+                  %li.paragraph
+                    = "New articles created: #{number_to_human metrics[:new_article_count], delimiter: ','}"
+                - if metrics[:references_added].positive?
+                  %li.paragraph
+                    = "References added: #{number_to_human metrics[:references_added], delimiter: ','}"
+                %li.paragraph
+                  = "Revisions recorded: #{number_to_human metrics[:revisions_count], delimiter: ','}"
+
+              - if @recap[:articles].any?
+                %p.paragraph
+                  %strong Live articles from your course:
+                %ul
+                  - @recap[:articles].each do |article|
+                    %li.paragraph
+                      %a.link{href: article[:url]}= article[:title]
+                      - if article[:permalink_url] && article[:permalink_url] != article[:url]
+                        = "(#{link_to 'permanent page link', article[:permalink_url], class: 'link'})".html_safe
+                      - if article[:diff_url].present?
+                        = ' · '
+                        %a.link{href: article[:diff_url]} course diff
+                      - if article[:course_period_views].to_i.positive?
+                        = " — #{number_to_human article[:course_period_views], delimiter: ','} course-period article views"
+
+              %p.paragraph
+                [PLACEHOLDER - closing paragraph encouraging independent Wikipedia editing with community/editing guide links]
+
+              %p.paragraph
+                [PLACEHOLDER - sign-off name and role]
+
+              %p.info
+                [PLACEHOLDER - footer explaining why the student received this recap, course-period view scope note, and opt-out/feedback links]

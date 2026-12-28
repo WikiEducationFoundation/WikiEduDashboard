@@ -36,6 +36,7 @@ class MailerPreviewsController < ApplicationController
         OverdueTrainingAlertMailerPreview
         WikiEmailMailerPreview
         CourseApplicationMailerPreview
+        StudentRecapMailerPreview
       ]
     },
     {
