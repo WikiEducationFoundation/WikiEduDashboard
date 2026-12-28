@@ -12,6 +12,7 @@ slides:
   - slug: ai-detection-via-pangram #7114
   - slug: more-on-ai-detection #7117
   - slug: fact-verification-edit-emails #7118
+  - slug: help-my-edits-were-reverted #7120
   - slug: why-not-let-ai-do-the-writing #7112
   - slug: why-not-let-ai-do-the-copyediting #7115
   - slug: your-instructors-policies #7101
@@ -21,6 +22,7 @@ slides:
   - slug: hallucinating-sources #7110
   - slug: hallucinating-sources-2 #7106
   - slug: mismatching-sources-and-facts #7111
+  - slug: heads-up-check-your-links #7121
   - slug: do-not-add-ai-images #7107
   - slug: ai-quiz #7109
   - slug: interested-in-learning-more #7119
