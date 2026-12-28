@@ -21,8 +21,7 @@ describe('isWikiwhoSupported', () => {
     });
   });
 
-  it('is false for a Wikipedia language the service does not cover', () => {
-    // Norwegian Nynorsk has a Wikipedia but no WikiWho endpoint.
+  it('is false for Wikipedia editions outside the Dashboard language list', () => {
     expect(isWikiwhoSupported({ language: 'nn', project: 'wikipedia' })).toBe(false);
   });
 

@@ -54,7 +54,7 @@ const useAuthorshipHighlighting = ({
   // This takes the extended_html from the whoColor API, and replaces the span
   // annotations with ones that are more convenient to style in React.
   // The matching and replacing of spans is tightly coupled to the span format
-  // provided by the whoColor API: https://github.com/wikimedia/wikiwho_api
+  // provided by the WhoColor API: https://github.com/WikiEducationFoundation/wikiwho_rust/blob/main/API.md
   const highlightAuthors = () => {
     let html = whoColorHtml;
     if (!html) { return; }

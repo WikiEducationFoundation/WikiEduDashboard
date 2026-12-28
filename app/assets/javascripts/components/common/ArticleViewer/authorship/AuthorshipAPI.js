@@ -29,7 +29,7 @@ export class AuthorshipAPI extends ArticleViewerAPI {
 
   // `since` (an ISO 8601 time) tells the service that the authors of older text
   // aren't needed, so it doesn't have to analyze the article's whole history.
-  // wikiwho_rust uses it; wikiwho-api.wmcloud.org ignores it.
+  // WikiWho falls back to the full article history above 2,000 revisions since then.
   fetchWhocolorHtml(lastRevisionId, since) {
     let attempts = 0;
     const MAX_RETRY_ATTEMPTS = 5;

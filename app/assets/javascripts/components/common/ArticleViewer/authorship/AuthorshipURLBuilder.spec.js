@@ -13,8 +13,15 @@ describe('AuthorshipURLBuilder', () => {
   describe('#wikiwhoColorURL', () => {
     it('should create a wikiwhoColorURL when given a valid article', () => {
       const helper = new AuthorshipURLBuilder({ article: defaults.article });
-      const expected = 'https://wikiwho-api.wmcloud.org/en/whocolor/v1.0.0-beta/Brown%20Bear%2C%20Brown%20Bear%2C%20What%20Do%20You%20See%3F/0/';
+      const expected = 'https://wikiwho-rs.wmcloud.org/en/whocolor/v1.0.0-beta/Brown%20Bear%2C%20Brown%20Bear%2C%20What%20Do%20You%20See%3F/0/';
       expect(helper.wikiwhoColorURL()).toEqual(expected);
+    });
+    it('keeps the requested revision separate from a slash in the title', () => {
+      const article = { language: 'de', project: 'wikipedia', title: 'AC/DC' };
+      const helper = new AuthorshipURLBuilder({ article });
+      expect(helper.wikiwhoColorURL(1253430861)).toEqual(
+        'https://wikiwho-rs.wmcloud.org/de/whocolor/v1.0.0-beta/AC%2FDC/1253430861/'
+      );
     });
     it('should throw an error if the language is missing', () => {
       const article = { project: 'wikipedia', title: 'My Article' };

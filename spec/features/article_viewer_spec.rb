@@ -3,7 +3,8 @@
 require 'rails_helper'
 
 describe 'Article Viewer', type: :feature, js: true do
-  let(:course) { create(:course, start: '2017-01-01', end: '2020-01-01') }
+  # Include Ragesoss's 2016 edit to Nancy Tuana in the requested authorship period.
+  let(:course) { create(:course, start: '2016-01-01', end: '2020-01-01') }
   let(:user) { create(:user, username: 'Ragesoss') }
   let(:article) { create(:article, title: 'Nancy_Tuana') }
   let(:instructor) { create(:user, username: 'Instructor') }
