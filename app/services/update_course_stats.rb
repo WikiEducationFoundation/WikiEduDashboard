@@ -103,7 +103,7 @@ class UpdateCourseStats
   end
 
   def update_average_pageviews
-    AverageViewsImporter.update_outdated_average_views(@course)
+    AverageViewsImporter.update_outdated_average_views(@course, update_service: self)
     # update_caches summed the course views before these averages were fetched.
     # Reload so a rolled-back update_caches leaves no unsaved values to persist.
     CourseCacheManager.new(@course.reload).update_view_sum
