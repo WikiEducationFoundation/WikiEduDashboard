@@ -1,13 +1,25 @@
 import '../testHelper';
 import API from '../../app/assets/javascripts/utils/api';
-import { enterStudentView, exitStudentView, leaveStudentView } from '../../app/assets/javascripts/actions/student_view_actions';
-import { isStudentViewActive, readStoredStudentView, storeStudentView } from '../../app/assets/javascripts/utils/student_view';
-import { API_FAIL, ENTER_STUDENT_VIEW, RECEIVE_COURSE, RECEIVE_USERS } from '../../app/assets/javascripts/constants';
+import {
+  enterStudentView, exitStudentView, leaveStudentView, restoreStudentView
+} from '../../app/assets/javascripts/actions/student_view_actions';
+import {
+  isBlockedInStudentView, isStudentViewActive, readStoredStudentView, storeStudentView
+} from '../../app/assets/javascripts/utils/student_view';
+import {
+  API_FAIL, ENTER_STUDENT_VIEW, EXIT_STUDENT_VIEW, INSTRUCTOR_ROLE, RECEIVE_COURSE, RECEIVE_USERS, STUDENT_ROLE
+} from '../../app/assets/javascripts/constants';
 
 describe('switching student view', () => {
   const slug = 'school/title';
   const course = { course: { passcode: '****' } };
   const users = { course: { users: [] } };
+  const stateFor = role => ({
+    currentUserFromHtml: { id: 1 },
+    course: { type: 'ClassroomProgramCourse' },
+    users: { users: [{ id: 1, role }], isLoaded: true },
+    viewAsStudent: true
+  });
   let fetch;
   let dispatch;
 
@@ -63,12 +75,30 @@ describe('switching student view', () => {
 
     const error = { error: { statusText: 'Unavailable' } };
     fetch.mockResolvedValueOnce({ course: { passcode: 'pizza' } }).mockRejectedValueOnce(error);
-    await exitStudentView(slug)(dispatch);
+    await exitStudentView(slug)(dispatch, () => stateFor(INSTRUCTOR_ROLE));
 
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledWith({ type: API_FAIL, data: error });
     expect(isStudentViewActive()).toBe(true);
     expect(readStoredStudentView(slug)).toBe(true);
+  });
+
+  test('losing the instructor role clears a restored preview even if the roster refresh fails', async () => {
+    storeStudentView(slug, true);
+    restoreStudentView(slug)(dispatch);
+    const leaveCourseBlocked = () => isBlockedInStudentView('DELETE', `/courses/${slug}/user.json`);
+    expect(leaveCourseBlocked()).toBe(true);
+
+    const error = { error: { statusText: 'Unavailable' } };
+    fetch.mockResolvedValueOnce(course).mockRejectedValueOnce(error);
+    const refresh = exitStudentView(slug)(dispatch, () => stateFor(STUDENT_ROLE));
+    expect(leaveCourseBlocked()).toBe(false);
+    await refresh;
+
+    expect(leaveCourseBlocked()).toBe(false);
+    expect(readStoredStudentView(slug)).toBe(false);
+    expect(dispatch).toHaveBeenCalledWith({ type: EXIT_STUDENT_VIEW });
+    expect(dispatch).toHaveBeenCalledWith({ type: API_FAIL, data: error });
   });
 
   test('leaving the course discards pending responses', async () => {

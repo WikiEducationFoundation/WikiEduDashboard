@@ -1,5 +1,6 @@
 import { batch } from 'react-redux';
 import { API_FAIL, ENTER_STUDENT_VIEW, EXIT_STUDENT_VIEW, RECEIVE_COURSE, RECEIVE_USERS } from '../constants';
+import { getCanViewAsStudent } from '../selectors';
 import API from '../utils/api';
 import { readStoredStudentView, setStudentViewActive, storeStudentView } from '../utils/student_view';
 
@@ -26,10 +27,19 @@ export const leaveStudentView = () => (dispatch) => {
   dispatch({ type: EXIT_STUDENT_VIEW });
 };
 
-// Keep the current layout, permissions and saved preference until both
-// responses are ready. Neither request should publish a partial change.
-const switchView = (courseSlug, asStudent) => async (dispatch) => {
+const switchView = (courseSlug, asStudent) => async (dispatch, getState) => {
   const version = ++viewVersion;
+  const applyView = () => {
+    storeStudentView(courseSlug, asStudent);
+    setStudentViewActive(asStudent);
+    dispatch({ type: asStudent ? ENTER_STUDENT_VIEW : EXIT_STUDENT_VIEW });
+  };
+
+  // A former instructor has no switch to retry with. Clear the restored
+  // preview immediately so a failed refresh can't leave writes blocked.
+  const lostAccess = !asStudent && !getCanViewAsStudent(getState());
+  if (lostAccess) applyView();
+
   let responses;
   try {
     responses = await Promise.all([
@@ -43,12 +53,11 @@ const switchView = (courseSlug, asStudent) => async (dispatch) => {
   if (version !== viewVersion) return false;
 
   const [course, users] = responses;
-  storeStudentView(courseSlug, asStudent);
-  setStudentViewActive(asStudent);
+  // For a manual switch, change the view only when both responses are ready.
   batch(() => {
     dispatch({ type: RECEIVE_COURSE, data: course });
     dispatch({ type: RECEIVE_USERS, data: users });
-    dispatch({ type: asStudent ? ENTER_STUDENT_VIEW : EXIT_STUDENT_VIEW });
+    if (!lostAccess) applyView();
   });
   return true;
 };
