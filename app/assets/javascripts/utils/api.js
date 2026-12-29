@@ -185,8 +185,8 @@ const API = {
     return response.json();
   },
 
-  fetch(courseId, endpoint) {
-    return request(`/courses/${courseId}/${endpoint}.json${studentViewQuery(endpoint)}`, {
+  fetch(courseId, endpoint, asStudent) {
+    return request(`/courses/${courseId}/${endpoint}.json${studentViewQuery(endpoint, asStudent)}`, {
       credentials: "include"
     })
       .then(res => {
