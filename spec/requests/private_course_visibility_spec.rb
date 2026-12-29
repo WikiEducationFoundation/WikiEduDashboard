@@ -74,9 +74,12 @@ describe 'Private course visibility', type: :request do
     end
 
     context 'when an instructor has a non-private unsubmitted course' do
+      let(:unsubmitted) do
+        create(:course, slug: 'Draft_School/Draft_Course_(term)',
+                        title: 'Draft Course', private: false, submitted: false)
+      end
+
       before do
-        unsubmitted = create(:course, slug: 'Draft_School/Draft_Course_(term)',
-                                      title: 'Draft Course', private: false, submitted: false)
         create(:courses_user, course: unsubmitted, user: instructor,
                               role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
       end
@@ -85,6 +88,53 @@ describe 'Private course visibility', type: :request do
         login_as outsider
         get path
         expect(response.body).not_to include('Draft_Course')
+      end
+
+      it 'hides the unsubmitted course from an online volunteer enrolled in it' do
+        volunteer = create(:user, username: 'DraftVolunteer')
+        create(:courses_user, course: unsubmitted, user: volunteer,
+                              role: CoursesUsers::Roles::ONLINE_VOLUNTEER_ROLE)
+
+        login_as volunteer
+        get path
+        expect(response.body).not_to include('Draft_Course')
+      end
+
+      it 'hides a draft removed from its last campaign from an enrolled student' do
+        draft_student = create(:user, username: 'DraftStudent')
+        unsubmitted.campaigns << campaign
+        create(:courses_user, course: unsubmitted, user: draft_student,
+                              role: CoursesUsers::Roles::STUDENT_ROLE)
+        unsubmitted.campaigns.delete(campaign)
+
+        login_as draft_student
+        get path
+        expect(response.body).not_to include('Draft_Course')
+      end
+
+      it 'filters hidden drafts before running per-course role checks' do
+        5.times do |i|
+          draft = create(:course, slug: "Draft_School/Hidden_Draft_#{i}_(term)",
+                                  title: "Hidden Draft #{i}", private: false, submitted: false)
+          create(:courses_user, course: draft, user: instructor,
+                                role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
+        end
+
+        login_as outsider
+        outsider_role_queries = []
+        callback = lambda do |*, payload|
+          sql = payload[:sql]
+          if sql.include?('FROM `courses_users`') && sql.include?("= #{outsider.id}")
+            outsider_role_queries << sql
+          end
+        end
+
+        ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+          get path
+        end
+
+        # Only 1 query from private_course.visible_to?(outsider), not 1 per hidden draft.
+        expect(outsider_role_queries.size).to eq(1)
       end
 
       it 'shows the unsubmitted course to the instructor and admins' do

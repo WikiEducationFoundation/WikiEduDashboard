@@ -232,12 +232,7 @@ class User < ApplicationRecord
   end
 
   def taught_courses_with_edited_articles(viewer: nil)
-    courses = instructed_courses.includes(:campaigns, articles_courses: :article,
-                                                      courses_users: :user)
-    courses = courses.select do |course|
-      course.visible_to?(viewer) &&
-        (!course.unsubmitted? || viewer&.admin? || viewer == self || viewer&.nonvisitor?(course))
-    end
+    courses = visible_taught_courses(viewer)
 
     courses.map do |course|
       {
@@ -247,6 +242,15 @@ class User < ApplicationRecord
         users: course.users.distinct.map { |u| { username: u.username } }
       }
     end
+  end
+
+  def visible_taught_courses(viewer)
+    scope = instructed_courses
+    unless viewer&.admin? || viewer == self
+      scope = scope.merge(Course.where(private: true).or(Course.submitted_or_in_campaign))
+    end
+    scope.includes(articles_courses: :article, courses_users: :user)
+         .select { |course| course.visible_to?(viewer) }
   end
 
   SECRET_ATTRIBUTES = %w[wiki_token wiki_secret remember_token chat_password].freeze
