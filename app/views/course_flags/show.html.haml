@@ -49,3 +49,12 @@
 
       %button{type: 'submit'}
         %div.button.dark Update flags
+
+    %div#non-full-update
+      %hr
+      %h2 Enqueue non-full update
+      %form#non-full-update-form{action: '/course_flags/enqueue_non_full_update', method: 'post'}
+        %input{name: "authenticity_token", type: "hidden", value: form_authenticity_token}
+        %input{type: "hidden", name: "course_id", value: @course.id}
+        %button{type: 'submit'}
+          %div.button.dark Enqueue non-full update

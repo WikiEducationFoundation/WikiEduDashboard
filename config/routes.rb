@@ -152,6 +152,7 @@ Rails.application.routes.draw do
   get 'course_flags' => 'course_flags#index'
   get 'course_flags/show' => 'course_flags#show'
   post 'course_flags/update' => 'course_flags#update'
+  post 'course_flags/enqueue_non_full_update' => 'course_flags#enqueue_non_full_update'
 
   # Purge one course's timeslices by hand (admin only)
   get 'purge_courses' => 'purge_courses#show'
