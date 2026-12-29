@@ -43,6 +43,7 @@ const buildStore = (overrides = {}) => configureMockStore([thunk])({
       search: ''
     },
     loading: false,
+    isSearchResult: false,
     sort: { sortKey: null, key: null },
     ...overrides
   }
@@ -112,5 +113,24 @@ describe('TicketsHandler', () => {
     expect(setInitialTicketFilters).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-testid="statuses-filter"]').dataset.disabled).toBe('false');
     expect(container.querySelector('[data-testid="owners-filter"]').dataset.disabled).toBe('false');
+  });
+
+  it('reloads default tickets on dashboard mount when cached tickets came from a search', async () => {
+    await renderWithUrl('/tickets/dashboard', {
+      all: [{ id: 42, status: 0, owner: { id: 1 }, messages: [] }],
+      isSearchResult: true
+    });
+
+    expect(fetchTickets).toHaveBeenCalledWith();
+    expect(setInitialTicketFilters).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps cached default queue on dashboard mount when not from a search', async () => {
+    await renderWithUrl('/tickets/dashboard', {
+      all: [{ id: 42, status: 0, owner: { id: 1 }, messages: [] }],
+      isSearchResult: false
+    });
+
+    expect(fetchTickets).not.toHaveBeenCalled();
   });
 });

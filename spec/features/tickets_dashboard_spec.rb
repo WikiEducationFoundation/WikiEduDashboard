@@ -212,6 +212,21 @@ describe 'ticket dashboard', type: :feature, js: true do
       expect(page).to have_css('tbody tr[class^="table-row"]', count: 4)
     end
 
+    it 'restores the default queue when returning from a course search ticket' do
+      visit "/tickets/dashboard?search_by_course=#{course.slug}"
+      expect(page).to have_css('tbody tr[class^="table-row"]', count: 1)
+      expect(page).to have_content('A first subject')
+      expect(page).not_to have_content('A second subject')
+
+      within('tr', text: 'A first subject') { click_link 'Show' }
+      expect(page).to have_content 'Send a Reply'
+
+      click_link '← Ticketing Dashboard'
+      expect(page).to have_current_path('/tickets/dashboard')
+      expect(page).to have_content('A first subject')
+      expect(page).to have_content('A second subject')
+    end
+
     it 'displays tickets coming from a ticket page', :aggregate_failures do
       stub_oauth_edit
       ticket = TicketDispenser::Ticket.first

@@ -49,7 +49,7 @@ const TicketsHandler = () => {
       setSearchQuery(initialSearchQuery);
       dispatch(setInitialTicketFilters());
       runSearch(initialSearchQuery);
-    } else if (!tickets.all.length) {
+    } else if (!tickets.all.length || tickets.isSearchResult) {
       dispatch(fetchTickets());
       dispatch(setInitialTicketFilters());
     }
