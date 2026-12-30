@@ -142,7 +142,7 @@ class Replica # rubocop:disable Metrics/ClassLength
   def handle_replica_response(endpoint, response)
     parsed = parse_replica_body(response.body)
     return parsed['data'] if parsed && parsed['success']
-    return skip_replica_failure(endpoint, parsed) if replica_connection_failure?(parsed)
+    return skip_replica_failure(endpoint, parsed) if replica_connection_failure?(response, parsed)
     raise RateLimitedError, response if response.code == '429'
     raise "Replica #{endpoint} request failed (HTTP #{response.code})"
   end
@@ -218,15 +218,17 @@ class Replica # rubocop:disable Metrics/ClassLength
     nil
   end
 
-  # A replica DB *connection* failure, as opposed to a query-level failure.
-  # As of WikiEduDashboardTools PR #22 these return HTTP 502 with a JSON body
-  # carrying an "error" message — e.g. a newly created wiki whose wikireplica
-  # views don't exist yet (see Wikimedia T415977). It is a known, non-transient
-  # per-wiki condition, so we skip the wiki rather than retrying and reporting
-  # every call to Sentry. Query-level failures ({ "success": false } with no
-  # "error" key) still fall through to the hard-error path so they stay visible.
-  def replica_connection_failure?(parsed)
-    parsed.is_a?(Hash) && parsed['success'] == false && parsed['error'].present?
+  # A permanent (at least in the medium term) replica DB connection failure, which
+  # WikiEduDashboardTools returns as HTTP 502 with a JSON body carrying an "error"
+  # message — e.g. a newly created wiki whose wikireplica views don't exist yet (see
+  # Wikimedia T415977). We skip the wiki rather than retrying and reporting every
+  # call to Sentry. Any other failure falls through to the hard-error path so it gets
+  # retried and stays visible: transient connection failures and failed queries are
+  # HTTP 504 and also carry an "error", so the status code must be checked. The "error"
+  # must be checked too, since a 502 without it comes from a proxy, not from the tool.
+  def replica_connection_failure?(response, parsed)
+    response.code == '502' && parsed.is_a?(Hash) &&
+      parsed['success'] == false && parsed['error'].present?
   end
 
   def skip_replica_failure(endpoint, parsed)
