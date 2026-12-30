@@ -216,5 +216,19 @@ describe UpdateTimeslicesCourseUser do
       expect(CoursesUsers.find_by(course:, user: user3).created_at)
         .to be >= course.last_update_start_time
     end
+
+    it 'keeps the new user pending when Replica times out for only some timeslices' do
+      allow_any_instance_of(Replica).to receive(:sleep)
+      timeout = { status: 504, body: '{ "success": false, "error": "Connection timed out" }' }
+      empty = { status: 200, body: '{ "success": true, "data": [] }' }
+      # All three attempts for the first timeslice time out; the rest would succeed
+      stub_request(:get, /#{Replica::REPLICA_TOOL_URL}.*/)
+        .to_return(timeout, timeout, timeout, empty)
+
+      expect { described_class.new(course).run }.to raise_error(Replica::RequestFailedError)
+
+      expect(CoursesUsers.find_by(course:, user: user2).created_at)
+        .to be >= course.last_update_start_time
+    end
   end
 end
