@@ -2,6 +2,8 @@ import deepFreeze from 'deep-freeze';
 import tickets from '../../app/assets/javascripts/reducers/tickets';
 import {
   DELETE_TICKET,
+  EMPTY_LIST,
+  FETCH_TICKETS,
   MESSAGE_KIND_NOTE_DELETE,
   RECEIVE_TICKET,
   RECEIVE_TICKETS,
@@ -155,6 +157,21 @@ describe('tickets reducer', () => {
       });
       expect(state.all).toEqual([]);
       expect(state.loading).toBe(true);
+    });
+  });
+
+  describe('FETCH_TICKETS and EMPTY_LIST', () => {
+    test('tracks whether the fetched list is a search result', () => {
+      const searchState = tickets(loadedState(ticket(1)), { type: FETCH_TICKETS, isSearch: true });
+      expect(searchState.all).toEqual([]);
+      expect(searchState.loading).toBe(true);
+      expect(searchState.isSearchResult).toBe(true);
+
+      const defaultState = tickets(deepFreeze(searchState), { type: FETCH_TICKETS, isSearch: false });
+      expect(defaultState.isSearchResult).toBe(false);
+
+      const cleared = tickets(deepFreeze(searchState), { type: EMPTY_LIST });
+      expect(cleared.isSearchResult).toBe(false);
     });
   });
 });

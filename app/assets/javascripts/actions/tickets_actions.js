@@ -129,7 +129,8 @@ const fetchSomeTickets = async (dispatch, page, searchQuery, fetchId, batchSize 
 export const fetchTickets = (searchQuery = {}) => async (dispatch) => {
   latestFetchId += 1;
   const fetchId = latestFetchId;
-  dispatch({ type: FETCH_TICKETS });
+  const isSearch = Object.values(searchQuery).some(val => val !== '');
+  dispatch({ type: FETCH_TICKETS, isSearch });
 
   const batches = Array.from({ length: 10 }, (_el, index) => index);
   // Ensures that each promise will run sequentially

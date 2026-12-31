@@ -41,7 +41,11 @@ describe('tickets actions', () => {
       await initialLoad;
 
       const received = store.getActions().filter(action => action.type === RECEIVE_TICKETS);
-      expect(store.getActions()[0]).toEqual({ type: FETCH_TICKETS });
+      const fetches = store.getActions().filter(action => action.type === FETCH_TICKETS);
+      expect(fetches).toEqual([
+        { type: FETCH_TICKETS, isSearch: false },
+        { type: FETCH_TICKETS, isSearch: true }
+      ]);
       expect(received).toHaveLength(10);
       received.forEach(action => expect(action.data).toEqual([searchTicket]));
       // The superseded fetch stops after its in-flight batch instead of requesting the rest.

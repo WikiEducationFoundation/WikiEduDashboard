@@ -22,6 +22,7 @@ const initialState = {
     search: ''
   },
   loading: true,
+  isSearchResult: false,
   sort: {
     sortKey: null,
     key: null
@@ -75,7 +76,7 @@ export default function (state = initialState, action) {
       };
     }
     case FETCH_TICKETS:
-      return { ...state, all: [], loading: true };
+      return { ...state, all: [], loading: true, isSearchResult: Boolean(action.isSearch) };
     case FILTER_TICKETS: {
       const newFilters = { ...state.filters, ...action.filters };
       return { ...state, filters: newFilters };
@@ -83,7 +84,8 @@ export default function (state = initialState, action) {
     case EMPTY_LIST: {
       return {
         ...state,
-        all: []
+        all: [],
+        isSearchResult: false
       };
     }
     case RECEIVE_TICKET: {

@@ -204,6 +204,27 @@ describe 'ticket dashboard', type: :feature, js: true do
       expect(slug).to eq course.slug
       expect(find('input[name="tickets_search_course"]').value).to eq course.slug
       expect(find_link(course.title).visible?).to be true
+      expect(page).to have_css('tbody tr[class^="table-row"]', count: 1)
+      expect(page).to have_content('A first subject')
+      expect(page).not_to have_content('A second subject')
+
+      click_button 'clear_search'
+      expect(page).to have_css('tbody tr[class^="table-row"]', count: 4)
+    end
+
+    it 'restores the default queue when returning from a course search ticket' do
+      visit "/tickets/dashboard?search_by_course=#{course.slug}"
+      expect(page).to have_css('tbody tr[class^="table-row"]', count: 1)
+      expect(page).to have_content('A first subject')
+      expect(page).not_to have_content('A second subject')
+
+      within('tr', text: 'A first subject') { click_link 'Show' }
+      expect(page).to have_content 'Send a Reply'
+
+      click_link '← Ticketing Dashboard'
+      expect(page).to have_current_path('/tickets/dashboard')
+      expect(page).to have_content('A first subject')
+      expect(page).to have_content('A second subject')
     end
 
     it 'displays tickets coming from a ticket page', :aggregate_failures do
@@ -230,6 +251,9 @@ describe 'ticket dashboard', type: :feature, js: true do
         expect(slug).to eq course.slug
         expect(find('input[name="tickets_search_course"]').value).to eq course.slug
         expect(find_link(course.title).visible?).to be true
+        expect(page).to have_css('tbody tr[class^="table-row"]', count: 1)
+        expect(page).to have_content('A first subject')
+        expect(page).not_to have_content('A second subject')
       end
     end
 
