@@ -12,6 +12,7 @@
 # Author: Rajatkatiyar10
 # Author: Sachinkatiyar
 # Author: Sfic
+# Author: Shubhangi Shukla
 # Author: Smtchahal
 # Author: Suyash.dwivedi
 # Author: Swapnil.Karambelkar
@@ -454,9 +455,13 @@ hi:
     done: पूर्ण हुआ!
   claim_verification:
     form:
+      disagreement_label: हमारे आकलन से असहमत हैं? हमें बताएं
       submit: जमा करें
     responses:
       pending_heading: चालू
+      outcome_correct: सही
+      outcome_disagreed: असहमत
+      outcome_skipped: छोड़ा गया
   uploads:
     uploaded_at: अपलोड की गई
   users:

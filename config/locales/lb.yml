@@ -743,6 +743,7 @@ lb:
     title: Chronologie
     view_full_timeline: Kompletten Zäitplang weisen
     week_number: Woch %{number}
+    add_block: Spär derbäisetzen
     standard_block_match_unknown: Onbekannt
     sandbox_mode: Sandkaul-Modus
   training:
@@ -777,6 +778,7 @@ lb:
       submit_failed: Feeler! Är Äntwert gouf net gespäichert.
     responses:
       pending_heading: Amgaang
+      outcome_skipped: Iwwersprongen
     admin:
       status: 'Status: %{status}'
   update_username:

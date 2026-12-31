@@ -427,6 +427,8 @@ fa:
     yourcourses: دوره‌های شما
     survey:
       link: شرکت در نظرسنجی
+  course_application_forms:
+    add: افزودن
   courses_generic:
     assignment_end: پایان جدول زمانی
     assignments_none: این پروژه هیچ مقالهٔ اختصاص‌یافته‌ای ندارد.
@@ -591,6 +593,7 @@ fa:
       نیست.
     discard_all_changes: دور ریختن تمامی تغییرات
     due_default: برای هفتهٔ آینده.
+    due_date_default: پیش‌فرض
     empty_week_1: برای آغاز،
     empty_week_2: از این هفته شروع به ویرایش کنید
     empty_week_3: یا
@@ -606,6 +609,7 @@ fa:
     this_week_title_default: این هفته
     title: جدول زمانی
     week_number: هفته %{number}
+    standard_block_add: افزودن
     standard_block_match_unknown: ناشناخته
   training:
     continue: ادامه (%{progress})
