@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-#= Creates/Updates ArticleCourseTimeslice, CourseUserWikiTimeslice
-# and CourseWikiTimeslice records.
+#= Creates/Updates CourseUserWikiTimeslice and CourseWikiTimeslice records.
 class TimesliceManager
   DEFAULT_TIMESLICE_DURATION = 86400 # 1 day in seconds
 

@@ -32,10 +32,6 @@ describe UpdateTimeslicesUntrackedArticle do
     create(:article_course_user_wiki_timeslice,
            course:, article: article2, user: user2, wiki: enwiki,
            start: start + 1.day, end: start + 2.days)
-    # ACT rows for both articles
-    create(:article_course_timeslice, course:, article: article1, start:)
-    create(:article_course_timeslice, course:, article: article2, start:)
-    create(:article_course_timeslice, course:, article: article2, start: start + 1.day)
     # CUWT rows for the periods covered by article2
     create(:course_user_wiki_timeslice,
            course:, user: user1, wiki: enwiki, start:, end: start + 1.day)
@@ -51,7 +47,6 @@ describe UpdateTimeslicesUntrackedArticle do
 
     it 'sets needs_reaggregation and marks ACUWT as untracked' do
       expect(course.course_wiki_timeslices.where(needs_reaggregation: true).count).to eq(0)
-      expect(course.article_course_timeslices.count).to eq(3)
       expect(CourseUserWikiTimeslice.where(course:).count).to eq(2)
       expect(ArticleCourseUserWikiTimeslice
                .where(course:, tracked: false).count).to eq(0)
@@ -60,9 +55,8 @@ describe UpdateTimeslicesUntrackedArticle do
 
       # CWT marked for reaggregation for the two periods covered by article2's ACUWT rows
       expect(course.course_wiki_timeslices.where(needs_reaggregation: true).count).to eq(2)
-      # ACT and CUWT rows are left for the reaggregation pass to rewrite from the kept
+      # CUWT rows are left for the reaggregation pass to rewrite from the kept
       # ACUWT rows, whose tracked flag is what applies the exclusion
-      expect(course.article_course_timeslices.count).to eq(3)
       expect(CourseUserWikiTimeslice.where(course:).count).to eq(2)
       # ACUWT rows for article2 marked as untracked; article1's row unaffected
       expect(ArticleCourseUserWikiTimeslice
@@ -81,7 +75,6 @@ describe UpdateTimeslicesUntrackedArticle do
 
     it 'sets needs_reaggregation and marks ACUWT as tracked' do
       expect(course.course_wiki_timeslices.where(needs_reaggregation: true).count).to eq(0)
-      expect(course.article_course_timeslices.count).to eq(3)
       expect(ArticleCourseUserWikiTimeslice
                .where(course:, tracked: false).count).to eq(2)
 
@@ -89,9 +82,8 @@ describe UpdateTimeslicesUntrackedArticle do
 
       # CWT marked for reaggregation for the two periods covered by article2's ACUWT rows
       expect(course.course_wiki_timeslices.where(needs_reaggregation: true).count).to eq(2)
-      # ACT and CUWT rows are left for the reaggregation pass to rewrite from the kept
+      # CUWT rows are left for the reaggregation pass to rewrite from the kept
       # ACUWT rows, whose tracked flag is what applies the re-inclusion
-      expect(course.article_course_timeslices.count).to eq(3)
       expect(CourseUserWikiTimeslice.where(course:).count).to eq(2)
       # All ACUWT rows now tracked
       expect(ArticleCourseUserWikiTimeslice

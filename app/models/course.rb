@@ -462,18 +462,6 @@ class Course < ApplicationRecord
            .distinct
   end
 
-  # Retrieve articles based on the existing article course timeslices.
-  # This includes both tracked and untracked articles, such as those that
-  # don't belong to a tracked namespace.
-  # Used by cleaners that operate on article course timeslices regardless of
-  # the use_acuwt flag.
-  def articles_from_timeslices_legacy(wiki_id)
-    Article.joins(:article_course_timeslices)
-           .where(article_course_timeslices: { course_id: id })
-           .where(wiki_id:)
-           .distinct
-  end
-
   def update_until
     self.end + UPDATE_LENGTH
   end

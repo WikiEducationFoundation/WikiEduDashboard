@@ -64,7 +64,6 @@ class ArticlesCoursesCleaner
 
     to_delete.each_slice(5000) do |slice|
       ArticlesCourses.where(id: slice.map(&:id)).delete_all
-      ArticleCourseTimeslice.where(course: @course, article_id: slice.map(&:article_id)).delete_all
     end
     Rails.logger.info "Deleted #{to_delete.size} ArticlesCourses from #{@course.title}"
   end
@@ -73,22 +72,12 @@ class ArticlesCoursesCleaner
   # deleted (see TimesliceCleaner#delete_article_course_user_wiki_timeslices_prior_to_start_date).
   def remove_articles_courses_for_dates_prior_to_start_date(article_ids)
     remove_articles_courses_without_edits(article_ids)
-
-    # Delete article course timeslices for dates prior to the course start date
-    delete_in_batches(
-      ArticleCourseTimeslice.where(course: @course).where('end <= ?', @course.start)
-    )
   end
 
   # Takes the ids of the articles whose ACUWT rows after the end date were just
   # deleted (see TimesliceCleaner#delete_article_course_user_wiki_timeslices_after_end_date).
   def remove_articles_courses_for_dates_after_end_date(article_ids)
     remove_articles_courses_without_edits(article_ids)
-
-    # Delete article course timeslices for dates after the course end date
-    delete_in_batches(
-      ArticleCourseTimeslice.where(course: @course).where('start > ?', @course.end)
-    )
   end
 
   # Resets articles that should be excluded from the course stats from now on
@@ -125,7 +114,7 @@ class ArticlesCoursesCleaner
   # For ACUWT courses, the covering periods are derived from the articles' ACUWT
   # rows: those CWTs are marked needs_update (so they are fully re-fetched, and the
   # revisions re-attributed to the live copy, the next time UpdateCourseWikiTimeslices
-  # runs) and the ACUWT rows for those periods (along with the ACT/CUWT rows
+  # runs) and the ACUWT rows for those periods (along with the CUWT rows
   # derived from them) are deleted so the re-fetch regenerates them cleanly,
   # leaving no stale rows.
   # The article course records are deleted too (as in the legacy reset), since the
@@ -146,11 +135,6 @@ class ArticlesCoursesCleaner
     article_ids.each_slice(DELETE_BATCH_SIZE) do |slice|
       article_ids_to_delete = slice - article_ids_with_edits(slice)
       delete_article_course(article_ids_to_delete)
-
-      # Delete article course timeslices for deleted articles
-      delete_in_batches(
-        ArticleCourseTimeslice.where(course: @course, article_id: article_ids_to_delete)
-      )
     end
   end
 

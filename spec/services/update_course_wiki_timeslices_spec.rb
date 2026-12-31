@@ -112,25 +112,19 @@ describe UpdateCourseWikiTimeslices do
         expect(ingestion_start.to_date).to eq(Date.new(2018, 11, 24))
       end
 
-      it 'updates article course timeslices caches' do
+      it 'updates article course user wiki timeslices' do
         VCR.use_cassette 'course_wiki_timeslices_update' do
           subject
         end
 
-        # Check caches for mw_page_id 6901525
         article = Article.find_by(mw_page_id: 6901525)
-
-        article_course_timeslices = ArticleCourseTimeslice.where(course:, article:)
-        # Article course timeslice record was created for mw_page_id 6901525
-        # timeslices for 2018-11-24 was created
-        expect(article_course_timeslices.count).to eq(1)
-        expect(article_course_timeslices.first.start).to eq('2018-11-24')
-        # Article course timeslices caches were updated
-        expect(article_course_timeslices.first.character_sum).to eq(427)
-        expect(article_course_timeslices.first.references_count).to eq(-2)
-        expect(article_course_timeslices.first.user_ids).to eq([user.id])
-        expect(article_course_timeslices.first.first_revision)
-          .to eq('2018-11-24 04:49:31')
+        timeslices = ArticleCourseUserWikiTimeslice.where(course:, article:)
+        expect(timeslices.count).to eq(1)
+        expect(timeslices.first.start).to eq('2018-11-24')
+        expect(timeslices.first.user_id).to eq(user.id)
+        expect(timeslices.first.character_sum).to eq(427)
+        expect(timeslices.first.references_count).to eq(-2)
+        expect(timeslices.first.first_revision).to eq('2018-11-24 04:49:31')
       end
 
       it 'updates course user wiki timeslices caches' do
@@ -513,14 +507,7 @@ describe UpdateCourseWikiTimeslices do
         allow_any_instance_of(CourseRevisionUpdater).to receive(:fetch_scores_for_revisions)
         allow_any_instance_of(SplitTimeslice).to receive(:maybe_split).and_return([false, nil])
         allow(RevisionScanner).to receive(:schedule_revision_checks)
-        allow(ArticleCourseTimeslice).to receive(:bulk_update_from_acuwt)
         allow(CourseUserWikiTimeslice).to receive(:update_from_acuwt)
-      end
-
-      it 'calls ArticleCourseTimeslice.bulk_update_from_acuwt for revised timeslices' do
-        expect(ArticleCourseTimeslice).to receive(:bulk_update_from_acuwt)
-          .with(course, enwiki, anything, anything).at_least(:once)
-        subject
       end
 
       it 'calls CourseUserWikiTimeslice.update_from_acuwt for users in revised timeslices' do
@@ -722,7 +709,6 @@ describe UpdateCourseWikiTimeslices do
           subject
         end
         compare_course_wiki_timeslices(course, path)
-        compare_article_course_timeslices(course, path)
         compare_course_user_wiki_timeslices(course, path)
       end
     end
@@ -735,7 +721,6 @@ describe UpdateCourseWikiTimeslices do
           subject
         end
         compare_course_wiki_timeslices(course, path)
-        compare_article_course_timeslices(course, path)
         compare_course_user_wiki_timeslices(course, path)
       end
     end

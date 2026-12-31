@@ -66,9 +66,6 @@ describe UpdateTimeslicesCourseUser do
       # CUWT rows for both users in the first period
       create(:course_user_wiki_timeslice, course:, user: user1, wiki: enwiki, start:)
       create(:course_user_wiki_timeslice, course:, user: user2, wiki: enwiki, start:)
-      # ACT rows for both articles in the first period
-      create(:article_course_timeslice, course:, article: article1, start:, user_ids: [user1.id])
-      create(:article_course_timeslice, course:, article: article2, start:, user_ids: [user2.id])
       # ACUWT rows: article1/user1 and article2/user2, both in the first period
       create(:article_course_user_wiki_timeslice, course:, article: article1, user: user1,
              wiki: enwiki, start:, end: start + 1.day, revision_count: 1)
@@ -88,9 +85,6 @@ describe UpdateTimeslicesCourseUser do
       expect(course.course_wiki_timeslices.where(needs_reaggregation: true).count).to eq(1)
       expect(course.course_wiki_timeslices.find_by(needs_reaggregation: true).start).to eq(start)
       expect(course.course_wiki_timeslices.where(needs_update: true).count).to eq(0)
-      # ACT for the removed user's article/period is deleted; the other article's ACT remains
-      expect(course.article_course_timeslices.where(article: article1).count).to eq(0)
-      expect(course.article_course_timeslices.where(article: article2).count).to eq(1)
       # CUWT rows for the affected (wiki, period) are deleted for all users
       # (they are rebuilt during the reaggregation pass)
       expect(course.course_user_wiki_timeslices.where(wiki: enwiki, start:).count).to eq(0)
