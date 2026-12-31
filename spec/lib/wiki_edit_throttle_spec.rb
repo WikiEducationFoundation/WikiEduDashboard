@@ -40,6 +40,22 @@ describe WikiEditThrottle, :real_wiki_edit_throttle do
     expect(turns_within_a_minute_of_the_first).to eq(19)
   end
 
+  { false => 7, true => 19 }.each do |autoconfirmed, limit|
+    it "allows at most #{limit} edits in any rolling minute across bursts and gaps" do
+      take_turns(1, autoconfirmed:)
+      # Start a burst just before the first minute ends, then vary the gaps between bursts.
+      [59, 7, 23, 60].each do |gap|
+        travel gap.seconds, with_usec: true
+        take_turns(limit + 1, autoconfirmed:)
+      end
+
+      # A violation means limit + 1 consecutive edits fit in less than a minute.
+      turns.each_cons(limit + 1) do |window|
+        expect(window.last).to be >= window.first + 1.minute
+      end
+    end
+  end
+
   it 'does not make one user wait for another' do
     take_turns(3)
     take_turns(1, user: create(:user, username: 'OtherUser'))
