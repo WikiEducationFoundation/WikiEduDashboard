@@ -54,6 +54,8 @@ class TicketQueryObject
 
   def search_by_course(search_text)
     course = Course.find_by(slug: search_text)
+    return tickets.none unless course
+
     tickets.where(project: course)
   end
 
