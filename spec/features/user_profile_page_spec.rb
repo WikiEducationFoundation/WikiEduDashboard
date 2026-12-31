@@ -4,8 +4,8 @@ require 'rails_helper'
 
 describe 'user profile pages', type: :feature, js: true do
   let(:user) { create(:user, username: 'Sage') }
-  let(:course) { create(:course) }
-  let(:course2) { create(:course, slug: 'course/2') }
+  let(:course) { create(:course, submitted: true) }
+  let(:course2) { create(:course, slug: 'course/2', submitted: true) }
   let(:article) { create(:article) }
 
   before do
@@ -68,7 +68,7 @@ describe 'user profile pages', type: :feature, js: true do
 
   context 'when username contains special characters' do
     let(:qmark_user) { create(:user, username: 'Example?User') }
-    let(:qmark_course) { create(:course, slug: 'qmark/course') }
+    let(:qmark_course) { create(:course, slug: 'qmark/course', submitted: true) }
     let(:qmark_article) { create(:article, title: 'Special_article') }
 
     before do

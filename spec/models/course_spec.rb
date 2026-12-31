@@ -1091,4 +1091,20 @@ describe Course, type: :model do
       expect(course.flags).not_to have_key(:event_sync)
     end
   end
+
+  describe '.submitted_or_in_campaign and #unsubmitted?' do
+    it 'distinguishes unsubmitted drafts from submitted or campaign courses' do
+      draft = create(:course, slug: 'Uni/Draft_(term)', submitted: false)
+      submitted = create(:course, slug: 'Uni/Submitted_(term)', submitted: true)
+      campaign_course = create(:course, slug: 'Uni/Campaign_(term)', submitted: false)
+      campaign_course.campaigns << create(:campaign)
+
+      expect(draft).to be_unsubmitted
+      expect(submitted).not_to be_unsubmitted
+      expect(campaign_course).not_to be_unsubmitted
+
+      expect(described_class.submitted_or_in_campaign).to contain_exactly(submitted,
+                                                                          campaign_course)
+    end
+  end
 end

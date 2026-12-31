@@ -167,6 +167,19 @@ class Course < ApplicationRecord
           .where(submitted: false).references(:campaigns)
   end
 
+  # Complement of .unsubmitted: live courses either have submitted=true or belong to a campaign.
+  scope :submitted_or_in_campaign, lambda {
+    where(submitted: true).or(where(id: CampaignsCourses.select(:course_id)))
+  }
+
+  # Courses visible on a user's profile: excludes private courses, and hides
+  # unsubmitted drafts unless the viewer is an admin or the profile owner.
+  def self.visible_on_profile(user:, viewer:)
+    return nonprivate if viewer&.admin? || viewer == user
+
+    nonprivate.submitted_or_in_campaign
+  end
+
   def self.classroom_program_students
     nonprivate
       .where(type: 'ClassroomProgramCourse', withdrawn: false)
@@ -340,6 +353,10 @@ class Course < ApplicationRecord
 
   def approved?
     campaigns.any? && !withdrawn
+  end
+
+  def unsubmitted?
+    !submitted && campaigns.none?
   end
 
   # Private courses are visible only to admins and the course's participants.
