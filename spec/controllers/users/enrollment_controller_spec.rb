@@ -189,6 +189,35 @@ describe Users::EnrollmentController, type: :request do
       end
     end
 
+    context 'POST with instructor role when email is enabled and name/role are provided' do
+      let(:staff) { create(:user, username: 'Staffer', email: 'staffer@wikiedu.org') }
+      let(:post_params) do
+        { id: course.slug,
+          user: {
+            user_id: admin.id,
+            role: CoursesUsers::Roles::INSTRUCTOR_ROLE,
+            real_name: 'Alice Bob',
+            role_description: 'Teaches Wikipedia basics'
+          } }
+      end
+
+      before do
+        ActionMailer::Base.deliveries.clear
+        allow_any_instance_of(ApplicationController).to receive(:current_user).and_return(admin)
+        SpecialUsers.set_user('classroom_program_manager', staff.username)
+        allow(Features).to receive(:email?).and_return(true)
+        post "/courses/#{course.slug}/user", params: post_params
+      end
+
+      it 'includes the instructor name and role description in the staff alert email' do
+        expect(subject).to eq(200)
+        mail = ActionMailer::Base.deliveries.last
+        expect(mail).not_to be_nil
+        expect(mail.body.encoded).to include('Name: Alice Bob')
+        expect(mail.body.encoded).to include('Role: Teaches Wikipedia basics')
+      end
+    end
+
     context 'DELETE' do
       let(:delete_params) do
         { id: course.slug,

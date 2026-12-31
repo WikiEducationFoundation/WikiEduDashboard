@@ -5,7 +5,7 @@ class NewInstructorEnrollmentMailer < ApplicationMailer
     return unless Features.email?
     staffer = SpecialUsers.classroom_program_manager
     return unless staffer
-    courses_user = CoursesUsers.find_by(course: @course, user: @new_instructor,
+    courses_user = CoursesUsers.find_by(course:, user: new_instructor,
                                         role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
     email(course, staffer, adder, new_instructor, courses_user).deliver_now
   end
