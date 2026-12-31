@@ -54,6 +54,23 @@ describe 'Manage course flags admin page', type: :feature, js: true do
       expect(page).to have_content 'Manage course flags'
       expect(page).to have_content 'Course not found'
     end
+
+    it 'enqueues a non-full update on a zero-revision timeslice' do
+      wiki = Wiki.get_or_create(language: 'en', project: 'wikipedia')
+      timeslice = create(:course_wiki_timeslice, course:, wiki:,
+                         revision_count: 0, needs_update: false)
+      visit "/course_flags/show?course_id=#{course.id}"
+      click_button 'Enqueue non-full update'
+      expect(page).to have_content "Non-full update enqueued for course #{course.slug}"
+      expect(timeslice.reload.needs_update).to eq(true)
+      expect(course.reload.needs_update).to eq(false)
+    end
+
+    it 'shows an error when enqueuing a non-full update for a course with no timeslices' do
+      visit "/course_flags/show?course_id=#{course.id}"
+      click_button 'Enqueue non-full update'
+      expect(page).to have_content "No timeslices found for course #{course.slug}"
+    end
   end
 
   describe 'as a non-admin' do

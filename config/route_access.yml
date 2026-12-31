@@ -189,6 +189,7 @@ course_clone#clone: signed_in  # editor of the source course on Wiki Ed
 course_flags#index: admin
 course_flags#show: admin
 course_flags#update: admin
+course_flags#enqueue_non_full_update: admin
 
 courses#alerts: public
 courses#articles: public
