@@ -56,11 +56,15 @@ const Sidebar = ({ createdAt, currentUser, ticket }) => {
             : 'Course Unknown'
         }
       </section>
-      <section className="related-tickets">
-        <Link target="_blank" to={`/tickets/dashboard?search_by_course=${ticket.project.slug}`}>
-          Search all tickets for: {ticket.project.title}
-        </Link>
-      </section>
+      {
+        ticket.project?.id && (
+          <section className="related-tickets">
+            <Link target="_blank" to={`/tickets/dashboard?search_by_course=${ticket.project.slug}`}>
+              Search all tickets for: {ticket.project.title}
+            </Link>
+          </section>
+        )
+      }
       <section className="course-user-details">
         {
           ticket.project.id && ticket.sender.username

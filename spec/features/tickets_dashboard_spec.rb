@@ -185,11 +185,32 @@ describe 'ticket dashboard', type: :feature, js: true do
       expect(page).to have_css('tbody tr[class^="table-row"]', count: 1)
     end
 
-    it 'finds no match with an unknown slug' do
+    it 'finds no match with an unknown slug even when a ticket has no course' do
+      TicketDispenser::Dispenser.call(
+        content: 'Unlinked ticket',
+        owner_id: admin.id,
+        project_id: nil,
+        details: { subject: 'Unlinked subject' }
+      )
       fill_in 'tickets_search_course', with: 'Unknown_School/school_is_closed'
       click_button 'search_tickets'
 
       expect(page).to have_css('tbody tr[class^="table-row"]', count: 0)
+    end
+
+    it 'hides the search-by-course sidebar link for a ticket with no course' do
+      TicketDispenser::Dispenser.call(
+        content: 'Unlinked ticket',
+        owner_id: admin.id,
+        project_id: nil,
+        details: { subject: 'Unlinked subject' }
+      )
+      visit '/tickets/dashboard'
+      within('tr', text: 'Unlinked subject') { click_link 'Show' }
+
+      expect(page).to have_content('Course Unknown')
+      expect(page).to have_no_css('.related-tickets')
+      expect(page).to have_no_link('Search all tickets for:')
     end
 
     it 'displays tickets coming from course page', :aggregate_failures do
