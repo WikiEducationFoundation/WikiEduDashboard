@@ -15,6 +15,10 @@
 
 .survey-nav
   background white
+  // Below the desktop width, the main nav is the fixed hamburger menu,
+  // so leave room for it, like the course and campaign navs do.
+  +below(desktop - 1)
+    margin-top $nav_height
 
 .survey-nav strong
   color $text_dk
