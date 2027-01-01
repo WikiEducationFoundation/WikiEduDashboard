@@ -20,4 +20,12 @@ describe VerificationClaimAssignment do
     second = described_class.new(user:, course: other_course, verification_claim: claim)
     expect(second).to be_valid
   end
+
+  it 'is complete once the last round is done' do
+    assignment = described_class.create!(user:, course:, verification_claim: claim)
+    expect(assignment).not_to be_complete
+    assignment.update!(completed_at: Time.zone.now, comments: 'Hard but useful.')
+    expect(assignment.reload).to be_complete
+    expect(assignment.comments).to eq('Hard but useful.')
+  end
 end

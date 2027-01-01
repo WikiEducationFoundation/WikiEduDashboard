@@ -87,8 +87,9 @@ class UpdateWikidataStatsTimeslice
     'changed_lexical_category' => 'lexical category changed'
   }.freeze
 
-  def initialize(course)
+  def initialize(course, update_service: nil)
     @course = course
+    @update_service = update_service
   end
 
   # Updates the summary field of each revision with its wikidata diff stats,
@@ -184,7 +185,7 @@ class UpdateWikidataStatsTimeslice
   rescue StandardError => e
     tries -= 1
     retry unless tries.zero?
-    log_error(e, sentry_extra: { revision_ids: })
+    log_error(e, update_service: @update_service, sentry_extra: { revision_ids: })
     raise WikidataDiffAnalyzerError
   end
 

@@ -66,7 +66,8 @@ class ReprocessArticleCourseUserWikiTimeslices
 
   def update_wikidata_stats(revisions)
     live_revisions = revisions.reject(&:deleted)
-    UpdateWikidataStatsTimeslice.new(@course).update_revisions_with_stats(live_revisions)
+    UpdateWikidataStatsTimeslice.new(@course, update_service: @update_service)
+                                .update_revisions_with_stats(live_revisions)
   end
 
   # Marks the CWT for the period as needing reaggregation, so that the re-scored ACUWT rows

@@ -125,15 +125,29 @@ class CourseStatistics
   end
 
   # Deleted articles have no articles_courses records (see ArticleNamespacesManager),
-  # so they are found through their article course timeslices, which the purge keeps
-  # for deleted articles. 'revision_count > 0' skips timeslices with only system
-  # revisions.
+  # so they are found through their timeslices (ACUWT for ACUWT courses, ACT
+  # otherwise), which the purge keeps for deleted articles.
   def deleted_new_article_ids
-    new_article_ids = ArticleCourseTimeslice.where(course_id: @course_ids, tracked: true,
-                                                   new_article: true)
-                                            .where('revision_count > 0')
-                                            .select(:article_id)
+    acuwt_ids = acuwt_course_ids
+    (deleted_new_article_ids_from(ArticleCourseUserWikiTimeslice, acuwt_ids) +
+      deleted_new_article_ids_from(ArticleCourseTimeslice, @course_ids - acuwt_ids)).uniq
+  end
+
+  # 'revision_count > 0' skips timeslices with only system revisions.
+  def deleted_new_article_ids_from(timeslice_class, course_ids)
+    return [] if course_ids.empty?
+
+    new_article_ids = timeslice_class.where(course_id: course_ids, tracked: true,
+                                            new_article: true)
+                                     .where('revision_count > 0')
+                                     .select(:article_id)
     Article.where(namespace: Article::Namespaces::MAINSPACE, deleted: true,
                   id: new_article_ids).pluck(:id)
+  end
+
+  # The SQL filter narrows the candidates down, so only those get their flags deserialized.
+  def acuwt_course_ids
+    Course.where(id: @course_ids).where('flags LIKE ?', '%use_acuwt%')
+          .select(&:use_acuwt?).map(&:id)
   end
 end

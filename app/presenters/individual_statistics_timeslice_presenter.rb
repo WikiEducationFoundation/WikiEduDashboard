@@ -5,15 +5,16 @@ require_dependency "#{Rails.root}/lib/word_count"
 # Presenter to provide statistics about a user's individual contributions during
 # courses in which the user was a student.
 class IndividualStatisticsTimeslicePresenter
-  def initialize(user:)
+  def initialize(user:, courses: nil)
     @user = user
+    @base_courses = courses || @user.courses.nonprivate
     set_data_from_course_user
     set_data_from_article_course
     set_upload_usage_counts
   end
 
   def individual_courses
-    @individual_courses ||= @user.courses.nonprivate.where(courses_users: { role: CoursesUsers::Roles::STUDENT_ROLE }) # rubocop:disable Layout/LineLength
+    @individual_courses ||= @base_courses.where(courses_users: { role: CoursesUsers::Roles::STUDENT_ROLE }) # rubocop:disable Layout/LineLength
   end
 
   def course_string_prefix

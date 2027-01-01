@@ -11,6 +11,12 @@ schedule_course_updates:
   class: "ScheduleCourseUpdatesWorker"
   queue: default # Schedule course updates is a quick process, and default queue is usually empty.
 
+# Check the Article Viewer's authorship service independently of course updates.
+wiki_who_health_check:
+  cron: "*/15 * * * *"
+  class: "WikiWhoHealthCheckWorker"
+  queue: default
+
 # Constant updates are independent of the main course stats, pulling in revision
 # metadata, generating alerts, and doing other data and network-intensive tasks,
 # for all current courses.

@@ -450,6 +450,20 @@ describe CoursesController, type: :request do
       expect(course.course_wiki_namespaces.count).to eq(2)
     end
 
+    it 'adds namespaces for wikis whose language code contains a hyphen' do
+      course_params[:wikis] = [
+        { language: 'en', project: 'wikipedia' },
+        { language: 'cbk-zam', project: 'wikipedia' }
+      ]
+      course_params[:namespaces] =
+        ['en.wikipedia.org-namespace-0', 'cbk-zam.wikipedia.org-namespace-2']
+      params = { id: course.slug, course: course_params }
+      put "/courses/#{course.slug}", params: params, as: :json
+      saved = course.course_wiki_namespaces.includes(courses_wikis: :wiki)
+                    .map { |cwn| [cwn.courses_wikis.wiki.domain, cwn.namespace] }
+      expect(saved).to contain_exactly(['en.wikipedia.org', 0], ['cbk-zam.wikipedia.org', 2])
+    end
+
     it 'deletes namespaces if corresponding wiki is deleted' do
       course_params[:wikis] = [
         { language: 'en', project: 'wikipedia' },
@@ -1002,10 +1016,17 @@ describe CoursesController, type: :request do
       expect(course.reload.needs_update).to eq(true)
     end
 
+    it 'also sets the use_acuwt flag' do
+      login_as student
+      put path, params: { id: course.slug }
+      expect(course.reload.use_acuwt?).to eq(true)
+    end
+
     it 'refuses a logged-out visitor' do
       put path, params: { id: course.slug }
       expect(response.status).to eq(401)
       expect(course.reload.needs_update).to eq(false)
+      expect(course.use_acuwt?).to eq(false)
     end
 
     it 'refuses a signed-in user who is not in the course' do
@@ -1016,6 +1037,8 @@ describe CoursesController, type: :request do
     end
 
     it 'refuses a participant while the course is still running' do
+      # An ACUWT course, so that the date change doesn't set needs_update by itself.
+      course.flags[:use_acuwt] = true
       course.update(end: 1.month.from_now)
       login_as student
       put path, params: { id: course.slug }
@@ -1024,6 +1047,7 @@ describe CoursesController, type: :request do
     end
 
     it 'lets an admin schedule an update for a running course' do
+      course.flags[:use_acuwt] = true
       course.update(end: 1.month.from_now)
       login_as create(:admin)
       put path, params: { id: course.slug }

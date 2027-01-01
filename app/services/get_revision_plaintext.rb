@@ -95,8 +95,11 @@ class GetRevisionPlaintext
     # Remove inline citation leftovers
     @plain_text = @plain_text.gsub(/\[\d+\]/, '')
     # Drop lines that aren't the editor's prose: bibliography entries, exercise
-    # template instructions and bare signatures.
-    @plain_text = NonProseLineFilter.new(@plain_text).text.strip
+    # template instructions and bare signatures. Then strip whitespace from the
+    # ends, including Unicode spaces such as the non-breaking space, which
+    # String#strip leaves.
+    @plain_text = NonProseLineFilter.new(@plain_text).text
+                                    .gsub(/\A[[:space:]]+|[[:space:]]+\z/, '')
   end
 
   def remove_non_prose_html_elements(html)

@@ -1,5 +1,5 @@
 import '../testHelper';
-import { formatOption, toWikiDomain, trackedWikisMaker, wikiNamespaceLabel } from '../../app/assets/javascripts/utils/wiki_utils';
+import { formatOption, toWikiDomain, trackedWikisMaker, parseWikiNamespaceKey, wikiNamespaceLabel } from '../../app/assets/javascripts/utils/wiki_utils';
 
 
 describe('formatOption', () => {
@@ -89,4 +89,41 @@ describe('wikiNamespaceLabel', () => {
       const expected = 'en.wikibooks.org - Cookbook';
       expect(result).toBe(expected);
     });
+  test(
+    'returns the wiki and namespace id for an unrecognised namespace',
+    () => {
+      expect(wikiNamespaceLabel('en.wikipedia.org', 9999)).toBe('en.wikipedia.org - 9999');
+      expect(wikiNamespaceLabel('en.wikipedia.org', 102)).toBe('en.wikipedia.org - 102');
+    });
+  test(
+    'labels project-specific namespaces for wikis whose domain has no language part',
+    () => {
+      expect(wikiNamespaceLabel('wikisource.org', 102)).toBe('wikisource.org - Author');
+    });
+  test(
+    'labels namespaces for wikis whose language code contains a hyphen',
+    () => {
+      expect(wikiNamespaceLabel('zh-min-nan.wikisource.org', 102)).toBe('zh-min-nan.wikisource.org - Author');
+    });
+});
+
+describe('parseWikiNamespaceKey', () => {
+  test('splits a key into wiki domain and namespace id', () => {
+    expect(parseWikiNamespaceKey('en.wikibooks.org-namespace-102'))
+      .toStrictEqual({ wiki: 'en.wikibooks.org', namespace: '102' });
+  });
+  test('keeps hyphens that are part of the wiki domain', () => {
+    expect(parseWikiNamespaceKey('cbk-zam.wikipedia.org-namespace-0'))
+      .toStrictEqual({ wiki: 'cbk-zam.wikipedia.org', namespace: '0' });
+    expect(parseWikiNamespaceKey('zh-min-nan.wikipedia.org-namespace-2'))
+      .toStrictEqual({ wiki: 'zh-min-nan.wikipedia.org', namespace: '2' });
+  });
+  test('works for multilingual wiki domains', () => {
+    expect(parseWikiNamespaceKey('www.wikidata.org-namespace-146'))
+      .toStrictEqual({ wiki: 'www.wikidata.org', namespace: '146' });
+  });
+  test('returns the whole key as the wiki when there is no namespace part', () => {
+    expect(parseWikiNamespaceKey('www.wikidata.org'))
+      .toStrictEqual({ wiki: 'www.wikidata.org', namespace: undefined });
+  });
 });

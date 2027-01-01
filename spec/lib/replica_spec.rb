@@ -295,6 +295,23 @@ describe Replica do
       expect(subject).to be_empty
     end
 
+    it 'retries and then raises on a 504, even with an error message' do
+      request = stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
+                .to_return(status: 504,
+                           body: '{ "success": false, "error": "Connection timed out" }',
+                           headers: {})
+      expect_any_instance_of(described_class).to receive(:log_error).once
+      expect { subject }.to raise_error(Replica::RequestFailedError)
+      expect(request).to have_been_requested.times(3)
+    end
+
+    it 'raises on a 502 without a JSON error, such as a proxy error page' do
+      stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
+        .to_return(status: 502, body: '<html>Bad Gateway</html>', headers: {})
+      expect_any_instance_of(described_class).to receive(:log_error).once
+      expect { subject }.to raise_error(Replica::RequestFailedError)
+    end
+
     it 'raises after logging server errors' do
       stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
         .to_return(status: 500, body: '', headers: {})
@@ -537,6 +554,17 @@ describe Replica do
       expect_any_instance_of(described_class).not_to receive(:log_error)
       expect(Rails.logger).to receive(:warn).at_least(:once)
       expect(result).to be_nil
+    end
+
+    it 'retries and logs a 504, even with an error message' do
+      allow_any_instance_of(described_class).to receive(:sleep)
+      request = stub_request(:any, %r{#{Replica::REPLICA_TOOL_URL}.*})
+                .to_return(status: 504,
+                           body: '{ "success": false, "error": "Connection timed out" }',
+                           headers: {})
+      expect_any_instance_of(described_class).to receive(:log_error).once
+      expect(result).to be_nil
+      expect(request).to have_been_requested.times(3)
     end
 
     it 'handles server errors' do

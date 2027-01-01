@@ -36,23 +36,9 @@ class ArticlesCoursesCacheManager
     ArticlesCourses.upsert_all(rows, update_only: UPDATED_FIELDS)
   end
 
-  # Returns { article_id => cache values }.
+  # Returns { article_id => cache values }: the same values ArticleCourseTimeslice
+  # would hold, read straight from the per-user rows it is reaggregated from.
   def timeslice_stats(article_ids)
-    return legacy_stats(article_ids) unless @course.use_acuwt?
-    acuwt_stats(article_ids)
-  end
-
-  # The query fixes course_id so that the article_course_timeslices unique index applies.
-  def legacy_stats(article_ids)
-    timeslices = ArticleCourseTimeslice.where(course_id: @course.id, article_id: article_ids)
-    stats = aggregated_stats(timeslices)
-    legacy_user_ids_by_article(timeslices).each { |id, ids| stats[id][:user_ids] = ids }
-    stats
-  end
-
-  # The same values ArticleCourseTimeslice would hold, read straight from the
-  # per-user rows it is reaggregated from.
-  def acuwt_stats(article_ids)
     timeslices = ArticleCourseUserWikiTimeslice.where(course_id: @course.id,
                                                       article_id: article_ids)
     stats = aggregated_stats(timeslices)
@@ -71,13 +57,6 @@ class ArticlesCoursesCacheManager
                    new_article: new_article.to_i.positive?, first_revision:,
                    user_ids: [] }]
               end
-  end
-
-  # user_ids is a serialized array, so it cannot be aggregated in SQL.
-  def legacy_user_ids_by_article(timeslices)
-    timeslices.pluck(:article_id, :user_ids)
-              .group_by(&:first)
-              .transform_values { |pairs| pairs.flat_map(&:last).uniq }
   end
 
   # ACUWT has a row per user, and only users who actually edited are cached.

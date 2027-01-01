@@ -1,0 +1,22 @@
+id: 732
+title: 'Don’t forget: Check your links!'
+content: |
+  You saw this tip already in the training *Using AI tools with Wikipedia*, but it’s
+  worth repeating here: If an AI tool points you to a source, don’t paste that link
+  straight into your sandbox or Wikipedia article.
+
+  **Look for extra tracking code at the end of the URL**, like this:
+
+  [https://uknowledge.uky.edu<wbr>/lin_facpub/72/<wbr>**?utm_source=chatgpt.com**][tracked]
+
+  **Use the link for the source itself, without the extra part**:
+
+  [https://uknowledge.uky.edu<wbr>/lin_facpub/72/](https://uknowledge.uky.edu/lin_facpub/72/)
+
+  Links from libraries and other search results can have this problem, too.
+
+  As you add citations, be sure the URL contains only the source link itself, open each
+  link to make sure it works, and always read the source yourself to make sure it directly
+  supports the fact you’re writing.
+
+  [tracked]: https://uknowledge.uky.edu/lin_facpub/72/?utm_source=chatgpt.com

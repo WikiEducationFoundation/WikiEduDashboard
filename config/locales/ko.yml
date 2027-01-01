@@ -93,6 +93,7 @@ ko:
     change: 수정
     details: 세부 정보
     confirm: 확인
+    confirm_generic: 정말 이 작업을 진행하시겠습니까?
     opt_yes: 예
     opt_no: 아니오
     print: 인쇄

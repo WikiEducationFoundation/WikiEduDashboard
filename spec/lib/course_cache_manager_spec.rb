@@ -111,4 +111,13 @@ describe CourseCacheManager do
       expect(course.upload_usages_count).to eq(7)
     end
   end
+
+  describe '#update_view_sum' do
+    it 'saves the view sum without updating the other caches' do
+      described_class.new(course).update_view_sum
+      course.reload
+      expect(course.view_sum).to eq(140)
+      expect(course.article_count).to eq(0)
+    end
+  end
 end

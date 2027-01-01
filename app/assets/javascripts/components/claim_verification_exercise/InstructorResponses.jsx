@@ -6,6 +6,7 @@ import { format } from 'date-fns';
 import Loading from '@components/common/loading.jsx';
 import ClaimVerificationAPI from '@components/common/ArticleViewer/claim_verification/ClaimVerificationAPI';
 import ClaimResponse from './ClaimResponse.jsx';
+import { ExerciseComments } from './RoundOutcome.jsx';
 
 const formatDate = isoDate => format(new Date(isoDate), 'MMM do, yyyy');
 
@@ -40,8 +41,9 @@ PendingClaim.propTypes = {
   response as a card — the student, then their claim
   and its cited source exactly as the student saw them (so each answer can be
   checked against the citation and the source itself), then their answers
-  rendered with the same question wording the student saw — followed by
-  students who have taken a claim but not yet submitted. A
+  rendered with the same question wording the student saw — then the
+  students' end-of-exercise comments, then students who have taken a claim
+  but not yet answered. A
   `?student=<username>` param narrows the page to one student — that's the
   per-student deep link — with a back link to the full list. The preview link
   opens the exercise itself, which instructors can do (and even complete) like
@@ -70,6 +72,7 @@ const InstructorResponses = ({ course }) => {
   const byStudent = entry => !studentFilter || entry.username === studentFilter;
   const responses = data.responses.filter(byStudent);
   const pending = data.pending.filter(byStudent);
+  const comments = (data.comments || []).filter(byStudent);
 
   return (
     <div className="container narrow claim-verification-responses">
@@ -107,7 +110,21 @@ const InstructorResponses = ({ course }) => {
                       { date: formatDate(response.created_at) })}
             </span>
           </header>
-          <ClaimResponse form={data.form} response={response} headingLevel={3} />
+          <ClaimResponse
+            form={data.form}
+            response={response}
+            headingLevel={3}
+            roundCount={data.round_count}
+          />
+        </article>
+      ))}
+
+      {comments.map(entry => (
+        <article className="cv-response-card" key={`comments-${entry.username}`}>
+          <header className="cv-response-card__header">
+            <h2>{studentName(entry)}</h2>
+          </header>
+          <ExerciseComments comments={entry} headingLevel={3} />
         </article>
       ))}
 

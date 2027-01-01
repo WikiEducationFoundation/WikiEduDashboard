@@ -4,7 +4,7 @@ module UserProfileAnalytics
   extend ActiveSupport::Concern
 
   def max_project
-    ids_array = public_courses.map(&:home_wiki_id)
+    ids_array = visible_courses.map(&:home_wiki_id)
     max_ids = ids_array.tally.select { |_k, v| v == ids_array.tally.values.max }.keys
     projects = Wiki.where(id: max_ids).map(&:project)
     projects.include?('wikipedia') ? 'wikipedia' : projects[0]
@@ -62,9 +62,6 @@ module UserProfileAnalytics
       .to_set
   end
 
-  def public_courses
-    @user.courses.nonprivate
-  end
 
   private
 
@@ -73,10 +70,9 @@ module UserProfileAnalytics
   end
 
   def student_courses_users
-    @user.courses_users
-         .includes(course: :home_wiki)
-         .joins(:course)
-         .where(courses: { private: false }, role: CoursesUsers::Roles::STUDENT_ROLE)
+    visible_courses_users
+      .includes(course: :home_wiki)
+      .where(role: CoursesUsers::Roles::STUDENT_ROLE)
   end
 
   def student_articles_count_by_course(course_ids)

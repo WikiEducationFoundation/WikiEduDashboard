@@ -5,6 +5,7 @@
 # Author: Bencemac
 # Author: Csega
 # Author: Hanna Tardos
+# Author: Koko1998
 # Author: Lois131
 # Author: Misibacsi
 # Author: Notramo
@@ -30,7 +31,11 @@ hu:
     number_field: Ez egy számmező. A legtöbb böngésző által megjelenített gombok növelik
       vagy csökkentik a bevitt értéket.
   application:
+    back: Vissza
     cancel: Mégse
+    close: Bezárás
+    next: Következő
+    skip_to_main_content: Ugrás a fő tartalomhoz
     cookie_consent: Ez az oldal sütiket használ, hogy Ön bejelentkezve maradjon, és
       tárolja a Wikipédia-fiókjával kapcsolatos információkat.
     cookie_consent_acknowledge: Értem
@@ -54,6 +59,8 @@ hu:
     log_in: Bejelentkezés
     log_out: Kijelentkezés
     my_dashboard: Kezelőpult
+    navigation_menu: Navigációs menü
+    okay: Rendben
     recent_activity: Legutóbbi tevékenységek
     report_problem: Probléma jelentése
     request_account: Igényelj fiókot

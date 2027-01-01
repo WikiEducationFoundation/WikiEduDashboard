@@ -36,6 +36,7 @@ class ProcessHealthRegistry
 
   SCHEDULED = [
     ['ScheduleCourseUpdatesWorker', 1.hour],
+    ['WikiWhoHealthCheckWorker', 1.hour],
     ['ConstantUpdateWorker', CONSTANT_UPDATE],
     ['DailyUpdateWorker', DAILY],
     ['SurveyUpdateWorker', 5.days], # Monday to Thursday

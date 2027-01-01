@@ -2,9 +2,10 @@ import request from '~/app/assets/javascripts/utils/request';
 
 // The claim-verification side of the article viewer. Unlike authorship (which
 // hits cross-site Wikimedia APIs), these hit our own course-scoped Rails
-// endpoints: the exercise state (taken claim + pickable articles), an article's
-// parsed HTML with cited claims tagged, and taking a claim on. The shell never
-// imports this; only the claim feature does.
+// endpoints: the exercise state (the rounds and the student's progress through
+// them), taking a claim on, checking verdicts, and an article's parsed HTML
+// with cited claims tagged. The shell never imports this; only the claim
+// feature does.
 export class ClaimVerificationAPI {
   constructor({ courseSlug }) {
     this.courseSlug = courseSlug;
@@ -36,11 +37,38 @@ export class ClaimVerificationAPI {
       .then(response => this.__json(response, 'Take claim request failed'));
   }
 
-  // The student's verification form answers (an upsert; submitting completes
-  // the exercise).
-  submitResponse(answers) {
-    return request(`${this.basePath()}/response`, { method: 'POST', body: JSON.stringify(answers) })
-      .then(response => this.__json(response, 'Submit response request failed'));
+  // Check a verdict on the claim taken in the current round, along with the
+  // find-the-source answers. Resolves to { response, exercise_complete }, the
+  // response carrying whether the verdict was correct and its feedback.
+  check(claimId, answers) {
+    const body = { ...answers, verification_claim_id: claimId };
+    return this.__post('check', body, 'Check verdict request failed');
+  }
+
+  // Say why the student disagrees with the feedback on a wrong verdict, which
+  // finishes the round. Resolves like check().
+  disagree(claimId, disagreement) {
+    const body = { verification_claim_id: claimId, disagreement };
+    return this.__post('disagree', body, 'Disagree request failed');
+  }
+
+  // Leave the claim taken in the current round for another, keeping what the
+  // student found about its source (the find-the-source answers). The
+  // server answers with no content, so this resolves to nothing.
+  skip(claimId, answers) {
+    const body = JSON.stringify({ ...answers, verification_claim_id: claimId });
+    return request(`${this.basePath()}/skip`, { method: 'POST', body })
+      .then((response) => {
+        if (response.ok) { return; }
+        const error = new Error(`Skip claim request failed [${response.status}]`);
+        error.status = response.status;
+        throw error;
+      });
+  }
+
+  // The end-of-exercise comments box.
+  saveComments(comments) {
+    return this.__post('comments', { comments }, 'Save comments request failed');
   }
 
   // Everyone's responses, for the instructor view. The explicit .json matters:
@@ -48,6 +76,11 @@ export class ClaimVerificationAPI {
   fetchResponses() {
     return request(`${this.basePath()}/responses.json`)
       .then(response => this.__json(response, 'Responses request failed'));
+  }
+
+  __post(path, payload, message) {
+    return request(`${this.basePath()}/${path}`, { method: 'POST', body: JSON.stringify(payload) })
+      .then(response => this.__json(response, message));
   }
 
   __json(response, message) {

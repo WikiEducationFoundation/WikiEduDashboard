@@ -1,46 +1,41 @@
 import Scroll from 'react-scroll';
 
 export class ArticleScroll {
-    constructor() {
+    constructor(scrollBox) {
         this.scroller = Scroll.scroller;
         this.animateScroll = Scroll.animateScroll;
-        this.scrollObject = {};
+        this.scrollObject = Object.create(null);
         this.currentPosition = -Infinity;
         this.currentCoordinate = null;
         this.currentName = null;
         this.scrollTop = true;
         this.nextPosition = null;
         this.bump = false;
-    }
-    // Stores highlighted paragraphs and position with users name as key
-    createScrollObject(titles, users) {
-        const paragraphs = Array.from(titles);
-        // Adds paragraph containing highlighting along with position and index values to scrollObject
-        paragraphs.forEach((paragraph, index = 0) => {
-            users.forEach((user) => {
-                if (this.scrollObject[user.name] === undefined) {
-                    const userInfo = {
-                        filteredParagraphs: [],
-                        index: 0,
-                    };
-                    this.scrollObject[user.name] = userInfo;
-                }
-                if (paragraph.querySelector(`span.token-editor-${user.userid}`) !== null) {
-                    const resObj = {
-                        paragraph,
-                        position: index,
-                        coordinates: paragraph.getBoundingClientRect()
-                    };
-                    this.scrollObject[user.name].filteredParagraphs.push(resObj);
-                }
-            });
+
+        // WhoColor can annotate anything from an infobox to a hidden short description.
+        // Keep one stop per editor per paragraph or cell, at its first visible run.
+        scrollBox?.querySelectorAll('.authorship-run[data-editor]').forEach((run, position) => {
+            if (!run.getClientRects().length || window.getComputedStyle(run).visibility !== 'visible') return;
+
+            const name = run.dataset.editor;
+            if (!this.scrollObject[name]) this.scrollObject[name] = { filteredParagraphs: [], index: 0 };
+            const paragraphs = this.scrollObject[name].filteredParagraphs;
+            const paragraph = run.closest('p, li, h2, h3, td, th') || run;
+            if (paragraphs[paragraphs.length - 1]?.paragraph === paragraph) return;
+
+            paragraphs.push({ paragraph, run, position, coordinates: run.getBoundingClientRect() });
         });
+    }
+
+    hasTarget(name) {
+        return Boolean(this.scrollObject[name]?.filteredParagraphs.length);
     }
 
     // Scrolling Logic, Scrolls to paragraph that contains revision by user
     scrollTo(name, scrollBox) {
+        if (!this.hasTarget(name)) return;
         this.bump = false;
-        const paragraphs = this.scrollObject[name]?.filteredParagraphs || [];
+        const paragraphs = this.scrollObject[name].filteredParagraphs;
         const length = paragraphs.length;
         this.nextPosition = paragraphs[this.scrollObject[name]?.index]?.coordinates ?? null;
 
@@ -59,13 +54,16 @@ export class ArticleScroll {
         }
 
         const index = this.scrollObject[name].index;
-        const id = this.findId(paragraphs[index].paragraph);
+        const { run } = paragraphs[index];
+        const id = run.querySelector('.editor-token[id]')?.id;
 
         this.currentName = name;
         this.currentCoordinate = this.nextPosition;
         this.currentPosition = paragraphs[index].position;
 
-        if (this.bump === true || length === 1) {
+        if (!id) {
+            run.scrollIntoView({ block: 'nearest' });
+        } else if (this.bump === true || length === 1) {
             this.scrollBump(id);
             this.scrollTop = true;
         } else {
@@ -84,7 +82,7 @@ export class ArticleScroll {
         } else {
             this.scrollObject[name].index += 1;
         }
-        return paragraphs[index].paragraph;
+        return run;
     }
 
     findClosestEdit(name, paragraphs) {
@@ -155,18 +153,6 @@ export class ArticleScroll {
         if (curr.top + window.clientHeight - 50 > next.bottom && curr.bottom < next.top) return true;
 
         return false;
-    }
-
-    // Finds id for scroll distination
-    findId(element) {
-        if (element.id) return element.id;
-
-        const children = Array.from(element.children);
-
-        for (let i = 0; i < children.length; i += 1) {
-            const child = children[i];
-            if (child.id) return child.id;
-        }
     }
 
     // Quickly bumps the scroll window down to show the are now relevant edits below

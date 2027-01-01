@@ -73,9 +73,9 @@ const conclusionHtml = (key, href) => I18n.t(
 
 const t = key => I18n.t(`claim_verification.form.verification_example.${key}`);
 
-const VerificationExample = () => (
-  <div className="cv-example">
-    <p className="cv-example__lead">{t('lead')}</p>
+const VerificationExample = ({ expanded }) => (
+  <details className="cv-example" open={expanded}>
+    <summary className="cv-example__lead">{t('lead')}</summary>
 
     <section className="cv-example__case">
       <h3 className="cv-example__case-heading">{t('verified_heading')}</h3>
@@ -113,7 +113,11 @@ const VerificationExample = () => (
         dangerouslySetInnerHTML={{ __html: conclusionHtml('failed', LINKS.failedSource) }}
       />
     </section>
-  </div>
+  </details>
 );
+
+VerificationExample.propTypes = {
+  expanded: PropTypes.bool.isRequired,
+};
 
 export default VerificationExample;

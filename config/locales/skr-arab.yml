@@ -49,6 +49,7 @@ skr-arab:
     log_in: لاگ ان تھیوو
     log_out: لاگ آؤٹ
     my_dashboard: میݙا ڈیش بورڈ
+    navigation_menu: نیویگیشن مینو
     okay: ٹھیک ہے
     recent_activity: حالیہ سرگرمی
     report_problem: مسئلے دی رپورٹ کرو
@@ -79,50 +80,86 @@ skr-arab:
     print: چھاپو
     sort: چھانٹ
   article_audit:
+    heading: مضمون آڈٹ
+    url_label: مضمون URL
+    run_audit: آڈٹ چلاؤ
+    recent_audits: حالیہ آڈٹ
     loading: لوڈ تھین٘دا پئے۔۔۔
     article: مضمون
     wiki: وکی
     status: حیثیت
     requested: ارداس تھی ڳئی
+    requester: درخواست گزار
     check: پڑتال
+    view_revision: نظر ثانی ݙیکھو
+    rerun: دوبارہ چلاؤ
+    no_findings: کوئی نتیجہ کائنی
     quote: اقتباس
     suggestion: صلاح
+    engine: انجن
     tokens: ٹوکن
     duration: دورانیہ
+    runs: چلاؤݨ
     version: ورژن
     error: نقص
+    findings_count:
+      one: '%{count} نتیجہ'
+      other: '%{count} نتائج'
+    whole_article: پورا مضمون
     tabs:
       article: مضمون
       details: تفصیلاں
       checks: پڑتال
+    ai_notice: AI نال نشان زد حصے AI ماڈل لکھے ہن تے غلط تھی سڳدن۔ انہاں تے عمل کرݨ
+      توں پہلے جانچو۔
     ai_label: اے آئی
     statuses:
       queued: قطار وچ ہے
+      running: چلدا پیا ہے
       complete: مکمل
       partial: جزوی
       failed: ناکام تھیا
     severities:
+      must_fix: لازمی ٹھیک کرو
+      should_fix: ٹھیک کرݨا چاہیدا ہے
       suggestion: صلاح
       info: معلومات
     categories:
+      flags: صفحے دی حالت
+      sourcing: حوالے
+      tone: لہجہ
       structure: بݨاوٹ
+      mos: اسلوب دا دستور
+      infobox: معلوماتی خانہ
       links: لنک
       policy: پالیسی
       new_article: نواں مضمون
       external: ٻاہر آلا
     citation_verdicts:
+      partially_supported: جزوی طور تے — دعوے دے کجھ حصے ایں ماخذ توں آندن، پر وݙا
+        حصہ کائنی۔
       not_supported: نئیں — ماخذ اوں ڳالھ دا احاطہ نئیں کریندا جیہڑا دعویٰ آکھدا اے۔
       contradicted: الٹا — ماخذ اصل وچ دعوے دی تردید کریندا اے۔
+    email:
+      view_report: رپورٹ ݙیکھو
     feedback:
+      heading: نتیجے بارے رائے
+      accurate_question: کیا ایہ نتیجہ درست ہے؟
       accurate_options:
         "yes": جیا
         partly: جزوی
         "no": کو
+      show_to_participants_question: کیا ایہ پروگرام دے شراکت داراں کوں ݙکھایا ونڄے؟
       show_to_participants_options:
         "yes": جیا
+        maybe: شاید
         "no": کو
       comment: تبصرہ
       save: بچاؤ
+      saved: محفوظ تھی ڳیا
+      responses: جوابات
+      finding: نتیجہ
+      severity: شدت
       user: ورتکار
   article_statuses:
     not_yet_started: شروعات
@@ -382,6 +419,7 @@ skr-arab:
     see_more_tooltip: شروع وچ صرف پہلے 500 تدوین کیتے ڳئے مضامین لوڈ تھیندن۔ ٻئے مضامین
       لوڈ کرݨ کیتے کلک کرو۔
     search: ہک مضمون کیتے وکپیڈیا تلاش کرو
+    added_by: '%{author} شامل کیتا'
     show_cumulative_changes: مجموعی تبدیلیاں وکھاؤ
     show_current_version: موجودہ نسخہ ݙیکھو
     show_current_version_with_authorship_highlighting: تصنیف نگاری دی نمایاں کاری
@@ -395,9 +433,8 @@ skr-arab:
     tools: جائزے دے اوزار
     view: مضمون ݙیکھو
     view_all: سارے ݙیکھو
-    view_doc: پہلی تدوین توں تازہ ترین شماریاتی اپڈیٹ تئیں ہر مضمون دے اندازے مطابق
-      نظارے۔ بالکل درست تعداد ݙیکھݨ کیتے تساں pageviews.toolforge.org استعمال کر سکدے
-      ہو۔
+    view_doc: پہلے طالب علم دی پہلی ترمیم توں اج تئیں اندازے مطابق نظارے۔ بالکل درست
+      صفحہ نظارے دے اعداد و شمار کیتے pageviews.toolforge.org ورتو۔
     view_on_wiki: وکی تے ݙکھالا
     views_added: '%{title} کیتے %{count} نویں نظارے شامل کیتے ڳئے'
     article_size: مضمون دا حجم
@@ -451,9 +488,8 @@ skr-arab:
     tracked_doc: صرف ٹریک کیتے ڳئے آئٹم ایں پروگرام دے شماریات وچ شامل تھیندے ہن۔
       جڈاں آئٹم کوں ٹریک نہ کیتا ڳیا نشان لایا ویندا اے، تاں اڳلی تازہ کاری دے دوران
       اونہاں کوں شماریات توں کڈھ ݙتا ویندا اے۔
-    view_doc: ہر آئٹم دے ݙٹھے ونڄݨ دا تخمینہ، جداں توں اونکوں پہلی واری تدوین کیتا
-      ڳیا، تازہ ترین شماریاتی تازہ کاری تئیں۔ تساں درست اعداد ویکھݨ کیتے پیج ویوز
-      ٹول فورج ورت سڳدے ہو۔
+    view_doc: پہلے طالب علم دی پہلی ترمیم توں اج تئیں اندازے مطابق نظارے۔ بالکل درست
+      صفحہ نظارے دے اعداد و شمار کیتے pageviews.toolforge.org ورتو۔
     title_example: آئٹم دا عنوان
   articles_wikidata:
     articles_short: آئٹم
@@ -481,6 +517,11 @@ skr-arab:
     add_placeholder: ہک مضمون دا عنوان یا URL درج کرو
     assign_self: خود کوں ہک مضمون تفویض کرو
     invalid_mainspace_article: ایں ہک جائز مین اسپیس مضمون ہوݨا چاہیدے۔
+    invalid_title_format: «%{title}» درست عنوان فارمیٹ کائنی۔
+    not_mainspace_article: '%{title} مین اسپیس مضمون کائنی (صرف عام مضمون صفحے اجازت
+      ہن)'
+    unable_to_verify_article: مضمون دی تصدیق کائنی تھی سڳی
+    wiki_api_unreachable: وکی API تئیں کائنی پُڄ سڳے۔
     assign_self_wikidata: خود کوں ہک آئٹم تفویض کرو
     assign_tooltip: خود کوں ہک آئٹم تفویض کرو
     assign_tooltip_wikidata: ہک تفویض کیتا ڳیا آئٹم او اے جیہڑا تساں بنڑاوݨ یا بہتر
@@ -518,7 +559,13 @@ skr-arab:
         تفویض کرو/ہٹاؤ' بٹن ورت تے اپݨے جائزے آپ چݨن۔ OK ہر منتخب طالب علم آستے ودھ
         توں ودھ %{maximum} دے نال کل %{count} اضافی پیئر ریویوز شامل کریسی، جیہڑے
         ہم جماعتاں دے مضموناں وچوں چݨے ڳئے ہوسن۔
-      confirm_addition_wikidata: بے ترتیب پیئر ریویو تفویض کرو
+      confirm_addition_wikidata: اکثر صورتاں اِچ تساں کوں ایہ اوں ویلے استعمال کرݨا
+        چاہیدا ہے جݙاں سارے طالب علماں کوں انہاں دیاں اصل شئیاں تفویض تھی ونڄݨ۔ متبادل
+        طور تے تساں طالب علماں کوں اپݨے پیئر ریویو چُݨݨ کیتے آکھ سڳدے ہو یا طالب علم
+        دی قطار تے کلک کرکے تے ول "پیئر ریویو تفویض/ہٹاؤ" بٹن ورت کے دستی طور تے پیئر
+        ریویو تفویض کر سڳدے ہو۔ "OK" تے کلک کرݨ نال ہر طالب علم کیتے کل %{count} اضافی
+        پیئر ریویو تفویض تھی ویسن، ہر طالب علم کیتے ودھ توں ودھ %{maximum}، جیہڑے
+        انہاں دے جماعتیاں دیاں شئیاں وچوں چُݨے ویسن۔
       heading: بے ترتیب پیئر ریویو تفویض کرو
       tooltip_message: ہر طالب علم کوں بے ترتیب مضمون تفویض کریندا اے (پیئر ریویو
         ڳݨتری کوں ودھ توں ودھ تعداد دے طور تے)۔
@@ -530,7 +577,9 @@ skr-arab:
         جائزہ گھن پیا اے۔
     remove: ہٹاؤ
     reviewers: جائزہ گھنݨ آلے
+    review_classmate_draft: (%{username} دا سینڈ باکس مسودہ)
     review_other: ہک پیئر ریویو تفویض کرو/ہٹاؤ
+    review_sandbox_not_found: '%{title} جماعتی دے تفویض شدہ مضمون کیتے کائنی۔'
     review_self: مضمون تے نظرثانی کرو
     review_self_wikidata: ہک آئٹم دا جائزہ گھنو
     review_tooltip: ایہ انہاں مضموناں آستے اے جیہڑے تساں پیئر ریویو کرݨ یا رائے ݙیوݨ
@@ -638,7 +687,8 @@ skr-arab:
     data_editor_usernames_info: ترمیم کاراں دے صارف ناواں دی فہرست، ہک لائن تے ہک
       ناں
     data_wikidata: ویکی ڈیٹا اعداد و شمار
-    data_wikidata_info: ترمیم دے خلاصیاں دی بنیاد تے ویکی ڈیٹا سرگرمی دی تفصیلی ٹوٹ
+    data_wikidata_info: ویکی ڈیٹا سرگرمی دی تفصیلی تقسیم
+    data_include_private_courses: نجی کورس شامل کرو
     default_course_type: ڈیفالٹ کورس دی قسم
     default_passcode: ڈیفالٹ پاس کوڈ
     default_passcode_explanation: 'بنیادی طور تے، ایں مہم وچ نوویں پروگراماں وچ ایہ
@@ -676,6 +726,10 @@ skr-arab:
     student_course: کورس دے حساب نال شاگرد
     title: عنوان
     too_large: ایہ مہم درخواست کیتے ڳئے ڈیٹا کوں ظاہر کرݨ آستے ٻہوں وݙی اے۔
+    articles_truncated: صرف پہلے %{count} مضمون ݙکھائے ویندن۔
+    articles_truncated_html: صرف پہلے %{count} مضمون ݙکھائے ویندن۔ %{csv_link} دے
+      ذریعے پوری لسٹ تئیں رسائی کیتے لاگ ان کرو۔
+    articles_truncated_csv: CSV برآمد
     too_many_articles: ایں مہم دی ترمیم کیتے ڳئے مضامین دی لسٹ ظاہر کرݨ آستے ٻہوں
       لمبی اے۔ ترمیم کیتے ڳئے مضامین ݙیکھݨ آستے وکھرے وکھرے کورساں/پروگراماں/ایونٹاں
       ݙیکھو۔
@@ -689,7 +743,7 @@ skr-arab:
     add_psid: PetScan PSID شامل کرو
     add_pileid: PagePile id شامل کرو
     add_template: سانچہ شامل کرو
-    add_this_category: ایہ ونکی شامل کرو
+    add_this_category: ونکیاں شامل کرو
     add_this_psid: PetScan PSIDs شامل کرو
     add_this_pileid: PagePile ids شامل کرو
     add_this_template: سان٘چے شامل کرو
@@ -700,6 +754,7 @@ skr-arab:
     articles_count: مضامین دی ڳݨتری
     name: ناں
     category_name: ونکی دا ناں
+    psid_name: PSID
     psid_description: PetScan دے query ڈیش بورڈ دے نال ہک ویلے صرف ہک وکی تے کم کریندن۔
       ایہ یقینی بݨاؤ جو تہاݙے PetScan query وچ صرف ہک وکی دے مضامین شامل ہوون، تے
       ایہ ہیٹھ ݙتے ڳئے وکی سیٹ نال ملدا ہووے۔
@@ -828,11 +883,16 @@ skr-arab:
         تے کیا کریسن؟ اتنی تفصیل ضرور شامل کرو جو ٻئے وکیپیڈیا ایڈیٹرز کوں تہاݙے طلبہ
         دے تعاون دا تناظر سمجھ آ سڳے۔
       course_private: نجی پروگرام (صرف منتظمین تے سہولت کاراں کوں ݙسݨ دے قابل)
+      course_confidential: ادارہ، عنوان تے استاد کوں خفیہ رکھو
+      course_confidential_info: ایہ اختیار ورتو جے تساں کائنی چاہندے جو Wiki Education
+        نال تہاݙی شراکت آسانی نال تلاش تھی سڳے۔ تہاݙے کورس URL اِچ تہاݙا ادارہ یا
+        کورس عنوان شامل کائنی ہوسی، پر کورس صفحہ تے تہاݙا صارف ناں ہُݨ وی عوامی ہوسی؛
+        کورس تفصیل اِچ شناخت آلا مواد شامل کرݨ توں بچو۔
       course_ta_support: کورس وچ ٻئے انسٹرکٹرز یا TAs ہوؤسن
       course_school: کورس اسکول
       course_subject: کورس مضمون
       course_term: کورس ٹرم
-      course_term_placeholder: ٹرم
+      course_term_placeholder: ٹرم (سال سمیت)
       course_title: کورس دا عنوان
       course_types:
         basic_course_name: بنیادی پروگرام
@@ -899,6 +959,8 @@ skr-arab:
     data_revisions_info: ترامیم دے ڈیٹے وچ کورس دیاں ترامیم دی تعداد، ترامیم دی id،
       مضمون دی id، کونجھے صفحے نویں ہن تے صفحہ نظریاں دے کل شامل ہن۔
     data_download_info: CSV فارمیٹ وچ ڈیٹا ڈاؤن لوڈ کرو۔
+    data_download_generating: فائل بݨدی پئی ہے۔ جݙاں ایہ ڈاؤن لوڈ کیتے تیار ہوسی تاں
+      تساں کوں اطلاع ملسی۔
     data_overview: جائزہ ڈیٹا
     data_overview_info: جائزہ ڈیٹا پورے منصوبے کیتے مجموعی شماریات فراہم کریندا اے۔
     data_edits: ترامیم دا ڈیٹا
@@ -912,7 +974,7 @@ skr-arab:
     data_uploads_info: Commons اپلوڈز دا ڈیٹا ہر میڈیا اپلوڈ دا ناں تے استعمال دی
       تعداد ݙکھیندا اے۔
     data_wikidata: ویکی ڈیٹا اعداد و شمار
-    data_wikidata_info: ترمیم دے خلاصیاں دی بنیاد تے ویکی ڈیٹا سرگرمی دی تفصیلی ٹوٹ
+    data_wikidata_info: ویکی ڈیٹا سرگرمی دی تفصیلی تقسیم
     dates_too_long: زیادہ توں زیادہ مدت ہک سال اے۔
     delete_course: کورس مٹاؤ
     delete_suggestion: مٹاؤ
@@ -962,12 +1024,23 @@ skr-arab:
         حذف ناہیں تھی سگدا۔
       event_sync_rename: ایہ ورقہ Wikimedia Event Registration نال جوڑیا ہویا اے تے
         ایندا ناں تبدیل ناہیں کیتا ونڄ سگدا۔
+      confidential_rename: صرف منتظم ایں کورس دا ناں بدل سڳدے۔
+      invalid_grant_id: '%{grant_id} تسلیم شدہ گرانٹ ID کائنی۔ مہربانی کرکے Grantee
+        Portal (Fluxx) اِچ یا گرانٹ دے Meta صفحے تے ID جانچو۔'
+      grant_ids_unavailable: گرانٹ ID ہُݨ کائنی جانچے ونڄ سڳدے۔ مہربانی کرکے بعد اِچ
+        ول کوشش کرو۔
     expected_students: متوقع طالب علم
     features_feedback: 'خود کار تجویزاں:'
     feedback: تہاڈی رائے
     feedback_loading: مہربانی کرکے انتظار کرو جڈاں تجویزاں لوڈ تھیندیاں پئین۔
+    finalized_notice: ایہ کورس حتمی تھی ڳیا ہے۔ ایندا ڈیٹا ہُݨ خودکار طور تے اپ ڈیٹ
+      کائنی ہوسی، تے ایہ ہُݨ بدلیا کائنی ونڄ سڳدا۔ شراکت دار ہُݨ وی نویں اپ ڈیٹ شیڈول
+      کر سڳدن۔
     grant_id: گرانٹ آئی ڈی
     grant_id_checking: جانچ تھیندی پئی ہے...
+    grant_id_help: جے ایں پروگرام یا تقریب کوں Wikimedia Foundation دی گرانٹ دی مدد
+      حاصل ہے تاں مہربانی کرکے اپݨی Grant ID ݙیو، جیہڑی تساں کوں Grantee Portal (Fluxx)
+      یا گرانٹ Meta صفحے تے مل سڳدی ہے۔
     gradeables_none: ایں کورس وچ کوئی گریڈ کرݨ آلیاں تفویضاں ناہیں۔
     home_wiki: ہوم وکی
     multi_wiki: کھوج کرݨ آلیاں وکیاں
@@ -1013,6 +1086,7 @@ skr-arab:
     leave_course: کورس چھوڑو
     loading: لوڈ تھین٘دا پئے۔۔۔
     milestones_none: ایں کورس وچ ہݨے کوئی سنگ میل ناہیں۔
+    missing_expected_modules: ٹائم لائن توں غائب
     my_articles: میݙے مقالے
     my_articles_wikidata: میݙیاں شئواں
     needs_update: ڈیٹا اپڈیٹ شیڈول کرو
@@ -1074,6 +1148,14 @@ skr-arab:
     private: ذاتی
     published: 'تہاݙا کورس شائع تھی ڳیا اے! طالب علم درج ذیل URL تے ونج تے کورس وچ
       داخل تھی سڳدن:'
+    purgeable_notice: ایہ کورس جلد حتمی تھی ویسی۔ ایندے اِچ ہُݨ تبدیلی کائنی تھی سڳدی،
+      تے ایندا ڈیٹا خودکار طور تے ول اپ ڈیٹ کائنی ہوسی۔ شراکت دار ہُݨ وی نویں اپ ڈیٹ
+      شیڈول کر سڳدن۔ جے تہاݙے کوئی سوال ہن تاں مہربانی کرکے اساں کوں ݙسݨ کیتے 'مسئلہ
+      رپورٹ کرو' لنک ورتو۔
+    purgeable_notice_wiki_ed: ایہ کورس جلد حتمی تھی ویسی۔ ایندے اِچ ہُݨ تبدیلی کائنی
+      تھی سڳدی، تے ایندا ڈیٹا خودکار طور تے ول اپ ڈیٹ کائنی ہوسی۔ شراکت دار ہُݨ وی
+      نویں اپ ڈیٹ شیڈول کر سڳدن۔ جے تہاݙے کوئی سوال ہن تاں مہربانی کرکے اساں کوں ݙسݨ
+      کیتے 'مدد گھنو' بٹن ورتو۔
     rating_feedback: 'مضمون کیتے پیشگوئی کردہ درجہ بندی ایہ اے:'
     requested_accounts: اکاؤنٹ دی درخواست
     requested_accounts_alert:
@@ -1175,8 +1257,8 @@ skr-arab:
     user_suggestions_prompt: مضمون دے ایڈیٹرز کیتے تہاݙیاں تجویزاں
     view_other: ٻیاں مہماں ݙیکھو
     view: کورس ݙیکھو
-    view_doc: ہر مضمون تے ایڈیٹر دی پہلی ترمیم توں بعد، اندراج کیتے ڳئے ایڈیٹرز ولوں
-      ترمیم کیتے ڳئے مضامین کوں ݙیکھݨ دی تخمینی تعداد۔
+    view_doc: ترمیم شدہ مضامین دے اندازے مطابق نظارے، ہر مضمون دی پہلی ٹریک شدہ ترمیم
+      دی تریخ توں
     view_page: کورس ورقہ ݙیکھو
     view_as_student: '"View as student"'
     view_wiki: وکی پیڈیا تے ݙیکھو
@@ -1210,7 +1292,11 @@ skr-arab:
       notification_message: این کورس کیتے ساݙا سروے کرو۔
       link: سروے ݙیو
   course_application_forms:
+    title: درخواست فارم
+    open: درخواستیں قبول کریندا پیا ہے
     intro: تعارف
+    question_groups: سوال گروپ
+    question_group: سوال گروپ
     edit_question_group: لکھو
     move_up: اُتے ونڄو
     move_down: ہیٹھاں گھن آؤ
@@ -1218,22 +1304,44 @@ skr-arab:
     add: شامل کرو
     save: بچاؤ
     saved: محفوظ
+    question_groups_help: ترتیب بدلݨ کیتے گھسیٹو
+    acceptance_email: قبولی ای میل
+    acceptance_email_help: 'ایہ قبولی تے درخواست گزار کوں ای میل تھیسی۔ بھیجݨ آلا:
+      %{sender}'
   course_applications:
     apply: لاگو کرو
+    accepting: ایہ کورس ہُݨ درخواستیں قبول کریندا پیا ہے۔
+    account_needed: درخواست کیتے، پہلے اپݨے ویکیپیڈیا اکاؤنٹ نال لاگ ان کرو یا ہُݨ
+      ہک بݨاؤ۔
+    oauth_note: تساں ایتھے لاگ ان کرݨ کیتے اپݨا ویکیپیڈیا اکاؤنٹ ورتیسو، OAuth دے
+      ذریعے۔
+    submit: درخواست جمع کرو
     optional: (اختیاری)
+    submitted: تہاݙی درخواست جمع تھی ڳئی ہے۔ شکریہ!
+    closed: ایہ کورس درخواستاں کیتے کھلا کائنی۔
   course_application_reviews:
     title: ایپلیکیشن
     statuses:
       submitted: جمع تھی ڳیا
       accepted: منظور تھیا
       declined: انکار تھی ڳیا
+    applicant: درخواست گزار
     real_name: اصلی ناں
     email: ای میل
     status: حیثیت
     submitted_at: جمع تھی ڳیا
+    decided_by: فیصلہ کرݨ آلا
+    accept: قبول کرو تے داخل کرو
     decline: انکار کرو
     delete: مٹاؤ
+    answers: جواب
+    staff_notes: عملے دے نوٹ
+    save_notes: نوٹ محفوظ کرو
+    notes_saved: محفوظ تھی ڳیا
     download_csv: CSV ڈاؤن لوڈ کرو
+    accept_confirm: '%{username} کوں قبول کرو تے داخل کرو، تے قبولی ای میل بھیجو؟'
+    decline_confirm: '%{username} کوں رد کرو، تے رد کرݨ دی ای میل بھیجو؟'
+    acceptance_email_missing: قبولی ای میل غائب ہے
   course_instructor_notification:
     notify_instructors: انسٹرکٹرز کوں ای میل کرو
     notify_instructors_feature_description: انسٹرکٹرز کوں ای میل دے ذریعے پیغام بھیجو
@@ -1379,6 +1487,13 @@ skr-arab:
     leave_course: پروگرام چھوڑو
     milestones_none: این پروجیکٹ وچ فی الحال کوئی سنگ میل کائنی۔
     not_permitted: تساں این پروگرام وچ ترمیم کرݨ دی اجازت نائیں رکھیندے۔
+    finalized_notice: ایہ پروگرام یا تقریب حتمی تھی ڳئی ہے۔ ایندا ڈیٹا ہُݨ خودکار
+      طور تے اپ ڈیٹ کائنی ہوسی، تے ایہ ہُݨ بدلیا کائنی ونڄ سڳدا۔ شراکت دار ہُݨ وی
+      نویں اپ ڈیٹ شیڈول کر سڳدن۔
+    purgeable_notice: ایہ پروگرام یا تقریب جلد حتمی تھی ویسی۔ ایندے اِچ ہُݨ تبدیلی
+      کائنی تھی سڳدی، تے ایندا ڈیٹا خودکار طور تے ول اپ ڈیٹ کائنی ہوسی۔ شراکت دار
+      ہُݨ وی نویں اپ ڈیٹ شیڈول کر سڳدن۔ جے تہاݙے کوئی سوال ہن تاں مہربانی کرکے اساں
+      کوں ݙسݨ کیتے 'مسئلہ رپورٹ کرو' لنک ورتو۔
     published: 'ایہ پروجیکٹ شائع تھی ڳیا اے! ایڈیٹرز ہݨ ہیٹھ درج URL تے جا کے اندراج
       کر سڳدن:'
     request_accounts: اکاؤنٹ دیاں درخواستاں
@@ -1452,7 +1567,9 @@ skr-arab:
       content: مضمون تفویضاں تفویض کرݨ تے ݙیکھݨ کیتے
       content_wikidata: آئٹم تفویضاں تفویض کرݨ تے ݙیکھݨ کیتے
   metrics:
-    editors_doc: ایہ این کورس وچ مضامین وچ ترمیم کرݨ آلاں منفرد یوزراں دی تعداد اے۔
+    active_editors: سرگرم ایڈیٹر
+    edits: ترمیماں
+    editors_doc: داخل شدہ منفرد ایڈیٹراں دی تعداد
     program_date_doc: ایہ پروگرام دی تاریخ اے۔
     label: کورس سرگرمی
     last_update: آخری اعداد و شمار دی اپڈیٹ
@@ -1506,12 +1623,12 @@ skr-arab:
       تے %{error_count} وچ خرابیاں آئیاں۔
     revisions: حالیہ تبدیلیاں
     references_count: شامل کیتے ڳئے حوالے
-    references_doc: ایہ مضامین وچ شامل کیتے ڳئے حوالہ ٹیگز تے مختصر فٹ نوٹ Template
-      دی تعداد اے، تے ہک ای منبع دے متعدد حوالے وی شامل تھی سڳدن۔ ڈیٹا reference-counter
-      Toolforge API توں آندا اے۔
-    references_doc_wikidata: ایہ آئٹماں وچ شامل کیتے ڳئے حوالہ ٹیگز دی تعداد اے، تے
-      ہک ای منبع دے متعدد حوالے وی شامل تھی سڳدن۔ ڈیٹا ORES آئٹم کوالٹی ماڈل توں آندا
-      اے، تے صرف کجھ زباناں کیتے دستیاب اے۔
+    references_doc: مین اسپیس اِچ شامل/ہٹائے ڳئے حوالہ ٹیگز تے مختصر فٹ نوٹ ٹیمپلیٹاں
+      دی خالص تعداد (جیندے اِچ ہک ای ماخذ دے متعدد حوالے شامل تھی سڳدن)۔ ڈیٹا reference-counter
+      Toolforge API توں آندے۔
+    references_doc_wikidata: شئیاں اِچ شامل حوالے منہا ہٹائے ڳئے حوالے۔
+    wikidata_stats_info: ہر ترمیم جو کیتا اوندے اعداد۔ بݨائے ڳئے اِچ بعد اِچ حذف شدہ
+      شئیاں شامل ہن، تے شامل حوالے ہٹائے ڳئے حوالے منہا کائنی کریندے۔
     replag_info: Dashboard WMF Cloud replica databases توں ترامیم دا ڈیٹا حاصل کریندا
       اے۔ کݙیں اے databases replication lag (replag) دی وجہ توں حالیہ ترامیم کوں ڳواھ
       چھڑیندن۔ جݙاں ایہ صورتحال ہووے، ڳواچیاں ترامیم بعد وچ ݙکھاݙے ویندن۔
@@ -1651,7 +1768,7 @@ skr-arab:
       survivors_returning: …جنہاں وچوں پہلاں ہک کورس کیتا اے
   recent_activity:
     active_courses: مضمون فعال اے
-    article_title: مضمون دا عنوان
+    article_title: عنوان
     datetime: تریخ/ویلا
     did_you_know_eligible: Did You Know اہل
     image: تصویر
@@ -1916,7 +2033,13 @@ skr-arab:
     delete_timeline_and_start_over: ٹائم لائن مٹاؤ
     done: تھی ڳیا
     due_default: اگلے ہفتے تک
+    due_date: آخری تریخ
     due_date_default: پہلے کنوں طے تھیا
+    due_date_default_explanation: طے شدہ آخری تریخاں ٹائم لائن اِچ بلاک دے ہفتے دا
+      اختتام (ہفتہ) ہوندیاں ہن۔
+    due_date_modules_note: مشقاں تے تربیتاں کیتے طے شدہ یا دستی آخری تریخ ضروری ہے۔
+    due_date_none: کوئی آخری تریخ کائنی
+    due_date_specific: تریخ مقرر کرو
     edit_titles: ہفتے دے عنوانات تبدیل کرو
     edit_titles_info: ٹائم لائن وچ ہفتے دے عنوانات تبدیل کرو۔ صرف انہاں ہفتیاں کوں
       کسٹم عنوانات ݙتے ونج سڳدے ہن جنہاں وچ شیڈول شدہ ملاقاتاں ہون۔ اگر کوئی کسٹم
@@ -2228,7 +2351,8 @@ skr-arab:
     uploaded_by: اپلوڈ کرن آلا
     uploaded_on: اپلوڈ دی تریخ
     usage_count: استعمال دی تعداد
-    usage_doc: جیہڑے وکیپیڈیا مضموناں وچ ایں تصویر دا استعمال تھیا اے، انہاں دی تعداد
+    usage_doc: کہیں وی Wikimedia منصوبے تے مین اسپیس صفحیاں دی تعداد، جیہڑے ایہ فائل
+      ورتیندن
     usage_count_gallery_tile:
       one: 1 مضمون وچ استعمال تھیا اے
       other: '%{count} مضموناں وچ استعمال تھیا اے'
@@ -2383,7 +2507,7 @@ skr-arab:
     ungreeted: غیر سلام شدہ
     username: ورتݨ آلا ناں
     username_placeholder: ورتݨ آلا ناں
-    useremail_placeholder: ای میل
+    useremail_placeholder: ای میل پتہ لکھو
     userpasscode_placeholder: پاس کوڈ
     words_added: شامل کیتے ڳئے لفظ<br>(مضمون | یوزر | مسودہ)
     word_count_doc: ہک یوزر نے لائیو مضموناں، یوزر سپیس صفحات (سینڈ باکسز) تے ڈرافٹ
@@ -2578,6 +2702,8 @@ skr-arab:
     supplementary:
       header: تساں ساݙے بارے کتھوں سݨیا؟
       where_did_you_hear: تساں پہلی وار وکی ایجوکیشن بارے کتھوں یا کیندے توں سݨیا؟
+      primary_reason: تساں ویکیپیڈیا اسائنمنٹ چلاوݨ دا فیصلہ کیوں کیتا، اوندی بنیادی
+        وجہ کیا ہے؟
       why_are_you_here: تساں کیا کرݨ چاہندے او؟
   article_finder:
     add_available_article: دستیاب مضمون دے طور تے شامل کرو
@@ -2654,6 +2780,7 @@ skr-arab:
         link_text: وکیمیڈیا
         footer_text: خبراں تے حالیہ تبدیلیاں پڑھو
       wiki_education_dashboard:
+        link_text: wikiedu.org/blog
         footer_text: وکی ایجوکیشن توں ٻیاں خبراں
     options:
       news_content:
@@ -2746,6 +2873,8 @@ skr-arab:
       weekday_unselected: '{{weekday}} ناں منتخب'
   question_groups:
     edit_question_group: سوال گروپ وچ ترمیم کرو
+    none: کوئی سوال گروپ کائنی۔
+    create_one: ہک بݨاؤ
   form_search:
     search: ڳولو
     advanced_search: اضافی ڳول
@@ -2783,11 +2912,34 @@ skr-arab:
     roster: کینوس روسٹر
     not_applicable: —
   process_health:
+    title: سسٹم دی صحت
+    summary: سسٹم دی صحت
+    needs_attention: توجہ چاہیدی ہے
+    process: عمل
     status: حیثیت
+    failing_since: ناکام تھیندے ہوئے کݙاں توں
+    last_success: آخری کامیابی
+    failures: ناکامیاں
+    last_error: آخری غلطی
+    stale_after: پرانا تھی ویسی بعد
     never: کݙاہیں وی کائناں
+    courses_checked: جانچے ڳئے کورس
+    overdue: مقررہ وقت توں ودھ
+    overdue_since: سب توں پرانی اپ ڈیٹ
     course: کورس
+    last_update: آخری اپ ڈیٹ
+    groups:
+      scheduled: شیڈول شدہ کم
+      constant_update: مستقل اپ ڈیٹ
+      daily_update: روزانہ اپ ڈیٹ
+      inbound_email: آن آلی ای میل
+      course_updates: کورس اپ ڈیٹ
     statuses:
+      failing: ناکام تھیندا پیا ہے
+      skipped: چھوڑیا ڳیا
+      stale: پرانا
       ok: ٹھیک ہے
+      no_record: کوئی ریکارڈ کائنی
   lti:
     beta_feedback:
       message: اساں ساݙے کینوس انضمام دے ایں بیٹا ورژن بارے تہاݙی رائے دا خیر مقدم

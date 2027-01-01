@@ -100,6 +100,24 @@ describe CourseStatistics do
       expect(subject[:articles_deleted]).to eq(1)
     end
 
+    context 'when a course with a deleted new article uses ACUWT' do
+      before do
+        Course.find(1).update(flags: { use_acuwt: true })
+        Article.find(1).update(deleted: true)
+        ArticlesCourses.where(article_id: 1).delete_all
+      end
+
+      it 'counts the deleted article from its ACUWT records' do
+        create(:article_course_user_wiki_timeslice, course_id: 1, article_id: 1, user_id: 1,
+               wiki:, revision_count: 1, new_article: true)
+        expect(subject[:articles_deleted]).to eq(1)
+      end
+
+      it 'ignores its ACT records' do
+        expect(subject[:articles_deleted]).to eq(0)
+      end
+    end
+
     it 'counts edited and created articles once the timeslices are purged' do
       ArticleCourseTimeslice.delete_all
       expect(subject[:articles_edited]).to eq(course_ids.count)

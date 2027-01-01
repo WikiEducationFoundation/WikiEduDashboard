@@ -23,7 +23,9 @@ class PetScanApi
     # {"error":"some error message"}.
     # We don't want to fail gracefully in these cases, as we risk
     # emptying a category that was previously updated correctly.
-    raise PetscanResponseError if titles_response.key? 'error'
+    if titles_response.key? 'error'
+      raise PetscanResponseError, "psid #{psid}: #{titles_response['error']}"
+    end
 
     page_data = titles_response['*'][0]['a']['*']
     page_data.each { |page| titles << page['title'] }

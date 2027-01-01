@@ -44,24 +44,13 @@ class UpdateTimeslicesCourseUser
     Rails.logger.info "UpdateTimeslicesCourseUser: Course: #{@course.slug}\
     Adding new users: #{user_ids}"
 
-    if @course.use_acuwt?
-      add_user_ids_acuwt(user_ids)
-    else
-      add_user_ids_legacy(user_ids)
-      update_created_at_for_users(user_ids)
-    end
+    add_user_ids_acuwt(user_ids)
   end
 
   # Update created_at field for courses users to prevent re-marking them as newly added
   def update_created_at_for_users(user_ids)
     @course.courses_users.where(user_id: user_ids)
            .update_all(created_at: @course_update_start - 1.second) # rubocop:disable Rails/SkipsModelValidations
-  end
-
-  def add_user_ids_legacy(user_ids)
-    @course.wikis.each do |wiki|
-      fetch_users_revisions_for_wiki(wiki, user_ids)
-    end
   end
 
   # Process new users one at a time, marking each as no-longer-new as soon as all their
@@ -132,42 +121,13 @@ class UpdateTimeslicesCourseUser
     )
   end
 
-  def fetch_users_revisions_for_wiki(wiki, user_ids)
-    users = User.find(user_ids)
-
-    manager = RevisionDataManager.new(wiki, @course, update_service: @update_service)
-    # Fetch the revisions for users for the complete period
-    revisions = manager.fetch_revision_data_for_users(users,
-                                                      @course.start.strftime('%Y%m%d%H%M%S'),
-                                                      @course.end.strftime('%Y%m%d%H%M%S'))
-    @timeslice_manager.update_timeslices_that_need_update_from_revisions(revisions, wiki)
-  end
-
   def remove_courses_users(user_ids)
     return if user_ids.empty?
 
     Rails.logger.info "UpdateTimeslicesCourseUser: Course: #{@course.slug}\
     Removing old users: #{user_ids}"
 
-    if @course.use_acuwt?
-      remove_courses_users_acuwt(user_ids)
-    else
-      remove_courses_users_legacy(user_ids)
-    end
-  end
-
-  def remove_courses_users_legacy(user_ids)
-    # Delete course user wiki timeslices for the deleted users
-    @timeslice_cleaner.delete_course_user_timeslices_for_deleted_course_users user_ids
-
-    # Do this to avoid running the query twice
-    @article_course_timeslices_for_users = get_article_course_timeslices_for_users(user_ids)
-    # Mark course wiki timeslices that needs to be re-processed
-    @timeslice_cleaner.reset_timeslices_that_need_update_from_article_timeslices(
-      @article_course_timeslices_for_users
-    )
-    # Delete articles courses that were updated only for removed users
-    ArticlesCoursesCleaner.clean_articles_courses_for_user_ids(@course, user_ids)
+    remove_courses_users_acuwt(user_ids)
   end
 
   def remove_courses_users_acuwt(user_ids)
@@ -178,14 +138,5 @@ class UpdateTimeslicesCourseUser
     @timeslice_cleaner.delete_acuwt_for_deleted_course_users(user_ids)
     # Delete articles courses that were updated only for removed users
     ArticlesCoursesCleaner.clean_articles_courses_for_user_ids(@course, user_ids)
-  end
-
-  # Returns an ArticleCourseTimeslice relation with edits from the given users
-  def get_article_course_timeslices_for_users(user_ids)
-    return ArticleCourseTimeslice.none if user_ids.empty?
-
-    # These are the ArticleCourseTimeslice records that were updated by users
-    user_ids.map { |user_id| ArticleCourseTimeslice.search_by_course_and_user(@course, user_id) }
-            .reduce(:or)
   end
 end

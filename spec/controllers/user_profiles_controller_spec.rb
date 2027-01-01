@@ -51,7 +51,7 @@ describe UserProfilesController, type: :request do
     end
 
     context 'when user is an instructor' do
-      let(:course) { create(:course) }
+      let(:course) { create(:course, submitted: true) }
       let(:user) { create(:user) }
       let!(:courses_user) do
         create(:courses_user, course_id: course.id,
@@ -67,7 +67,7 @@ describe UserProfilesController, type: :request do
     end
 
     context 'when user is a student' do
-      let(:course) { create(:course) }
+      let(:course) { create(:course, submitted: true) }
       let(:user) { create(:user) }
       let!(:courses_user) do
         create(:courses_user, course_id: course.id,
@@ -370,6 +370,104 @@ describe UserProfilesController, type: :request do
       it 'returns 404 not found' do
         get '/users/non%20existing%20user/stats.json'
         expect(response.status).to eq(404)
+      end
+    end
+  end
+
+  describe 'unsubmitted course visibility on profiles' do
+    let(:instructor) { create(:user, username: 'DraftInstructor') }
+    let(:other_user) { create(:user, username: 'OtherVisitor') }
+    let(:admin) { create(:admin) }
+    let(:submitted_course) do
+      create(:course, title: 'Submitted Course', slug: 'Uni/Submitted_(2026)',
+                      submitted: true, user_count: 5)
+    end
+    let(:campaign_course) do
+      course = create(:course, title: 'Campaign Course', slug: 'Uni/Campaign_(2026)',
+                               submitted: false, user_count: 4)
+      course.campaigns << create(:campaign)
+      course
+    end
+    let(:unsubmitted_course) do
+      create(:course, title: 'Draft Course', slug: 'Uni/Draft_(2026)',
+                      submitted: false, user_count: 2)
+    end
+
+    def attach_instructor(course)
+      create(:courses_user, user: instructor, course:,
+                            role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
+    end
+
+    describe '#show' do
+      before { attach_instructor(unsubmitted_course) }
+
+      it 'hides unsubmitted-only profiles from outsiders' do
+        get "/users/#{instructor.username}/"
+        expect(response.body).not_to include("id='react_root'")
+        expect(response.body).to include(I18n.t('courses.nocourse'))
+
+        allow_any_instance_of(ApplicationController)
+          .to receive(:current_user).and_return(other_user)
+        get "/users/#{instructor.username}/"
+        expect(response.body).not_to include("id='react_root'")
+      end
+
+      it 'shows unsubmitted courses on #show to the instructor and admins' do
+        [instructor, admin].each do |viewer|
+          allow_any_instance_of(ApplicationController)
+            .to receive(:current_user).and_return(viewer)
+          get "/users/#{instructor.username}/"
+          expect(response.body).to include("id='react_root'")
+          expect(response.body).to include('&quot;instructor&quot;: true')
+        end
+      end
+
+      it 'omits instructor flag for outsiders when only unsubmitted taught courses exist' do
+        create(:courses_user, user: instructor, course: submitted_course,
+                              role: CoursesUsers::Roles::STUDENT_ROLE)
+        get "/users/#{instructor.username}/"
+        expect(response.body).to include('&quot;student&quot;: true')
+        expect(response.body).to include('&quot;instructor&quot;: false')
+      end
+    end
+
+    describe '#stats and #stats_graphs' do
+      before do
+        attach_instructor(submitted_course)
+        attach_instructor(campaign_course)
+        attach_instructor(unsubmitted_course)
+      end
+
+      it 'excludes unsubmitted courses for logged-out visitors and other signed-in users' do
+        [nil, other_user].each do |viewer|
+          allow_any_instance_of(ApplicationController).to receive(:current_user).and_return(viewer)
+          get "/users/#{instructor.username}/stats.json"
+          stats = JSON.parse(response.body)
+          expect(stats['courses_details'].pluck('course_slug'))
+            .to contain_exactly('Uni/Submitted_(2026)', 'Uni/Campaign_(2026)')
+          expect(stats.dig('as_instructor', 'courses_count')).to eq(2)
+
+          get "/users/#{instructor.username}/stats_graphs.json"
+          graphs = JSON.parse(response.body)
+          expect(graphs['instructor_stats'].pluck('course_title'))
+            .to contain_exactly('Submitted Course', 'Campaign Course')
+        end
+      end
+
+      it 'includes unsubmitted courses for the instructor and admins' do
+        [instructor, admin].each do |viewer|
+          allow_any_instance_of(ApplicationController).to receive(:current_user).and_return(viewer)
+          get "/users/#{instructor.username}/stats.json"
+          stats = JSON.parse(response.body)
+          expect(stats['courses_details'].pluck('course_slug'))
+            .to contain_exactly('Uni/Submitted_(2026)', 'Uni/Campaign_(2026)', 'Uni/Draft_(2026)')
+          expect(stats.dig('as_instructor', 'courses_count')).to eq(3)
+
+          get "/users/#{instructor.username}/stats_graphs.json"
+          graphs = JSON.parse(response.body)
+          expect(graphs['instructor_stats'].pluck('course_title'))
+            .to contain_exactly('Submitted Course', 'Campaign Course', 'Draft Course')
+        end
       end
     end
   end

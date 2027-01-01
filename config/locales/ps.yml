@@ -42,7 +42,7 @@ ps:
     greeting: سلام!
     help: لارښود
     home: کور
-    log_in_extended: د ويکيپېډيا له لارې ورننوتل
+    log_in_extended: ويکي‌پېډيا سره ورننوتل
     log_in: ننوتل
     log_out: وتل
     my_dashboard: زما ټينگدړه
@@ -100,7 +100,7 @@ ps:
     blog_headline: له ويکي زده کړې څخه وروستي خبرونه
   home:
     explore: سپړل
-    log_in: د ويکيپېډيا له لارې ورننوتل
+    log_in: ويکي‌پېډيا سره ورننوتل
     sign_up: د ويکيپېډيا له لارې نومليکنه
     registration_advice:
       username_rules:
