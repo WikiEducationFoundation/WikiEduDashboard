@@ -1,4 +1,18 @@
 const { List } = window;
+
+const tagTable = document.getElementById('course-tags');
+if (tagTable) {
+  const tags = new List(tagTable, {
+    page: tagTable.tBodies[0].rows.length,
+    valueNames: [{ data: ['tag', 'count', 'start'] }]
+  });
+  tags.on('sortComplete', () => {
+    tagTable.querySelector('th[aria-sort]')?.removeAttribute('aria-sort');
+    const active = tagTable.querySelector('.sort.asc, .sort.desc');
+    active.closest('th').setAttribute('aria-sort', active.classList.contains('asc') ? 'ascending' : 'descending');
+  });
+}
+
 document.onreadystatechange = () => {
   if (document.readyState === 'complete') {
     // Find tables with rows with data-link attribute, then make them clickable

@@ -1,4 +1,22 @@
 .tagged-courses-index
+  button.sort
+    background transparent
+    border 0
+    color inherit
+    font inherit
+    padding 0
+    cursor pointer
+
+    &:hover, &:focus
+      text-decoration underline
+
+    &::after
+      content ' ↕'
+    &.asc::after
+      content ' ↑'
+    &.desc::after
+      content ' ↓'
+
   &__search
     display flex
     flex-wrap wrap

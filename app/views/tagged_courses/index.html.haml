@@ -13,15 +13,19 @@
     - if @query.present?
       %p= t('application.no_results', query: @query)
   - else
-    %table.table.table--hoverable
+    %table#course-tags.table.table--hoverable
       %thead
         %tr
-          %th Tag
-          %th Courses
-          %th Latest start
-      %tbody
+          %th{scope: 'col'}
+            %button.sort{type: 'button', data: {sort: 'tag'}} Tag
+          %th{scope: 'col', 'aria-sort': 'descending'}
+            %button.sort.desc{type: 'button', data: {sort: 'count', default_order: 'desc'}} Courses
+          %th{scope: 'col'}
+            %button.sort{type: 'button', data: {sort: 'start', default_order: 'desc'}} Latest start
+      %tbody.list
         - @tags.each do |summary|
-          %tr
+          - start_date = summary.latest_start&.to_date
+          %tr{data: {tag: summary.tag, count: summary.course_count, start: start_date&.iso8601 || '0'}}
             %td= link_to summary.tag, programs_tagged_course_path(summary.tag)
             %td= number_with_delimiter summary.course_count
-            %td= summary.latest_start ? l(summary.latest_start.to_date) : '—'
+            %td= start_date ? l(start_date) : '—'
