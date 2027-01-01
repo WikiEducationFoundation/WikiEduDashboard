@@ -88,18 +88,43 @@ describe AiEditAlertMailer do
   end
 
   describe '.send_emails' do
+    let(:alert) { build_alert('Artwork title').tap(&:save!) }
+
     it 'returns early when email feature is disabled' do
       allow(Features).to receive(:email?).and_return(false)
-      alert = build_alert('Artwork title')
       expect { described_class.send_emails(alert) }
         .not_to change { ActionMailer::Base.deliveries.count }
     end
 
     it 'sends the regular email and calls send_instructor_advice' do
-      alert = build_alert('Artwork title')
       expect(described_class).to receive(:send_instructor_advice).with(alert)
       expect { described_class.send_emails(alert) }
         .to change { ActionMailer::Base.deliveries.count }.by(1)
+      expect(alert.reload.email_sent_at).to be_present
+    end
+
+    it 'leaves the alert unsent when Action Mailer skips delivery' do
+      allow(described_class).to receive(:perform_deliveries).and_return(false)
+
+      expect { described_class.send_emails(alert) }
+        .not_to change(ActionMailer::Base.deliveries, :size)
+      expect(alert.reload.email_sent_at).to be_nil
+    end
+
+    it 'leaves the alert unsent when nobody has an email address' do
+      student.update!(email: nil)
+      instructor.update!(email: nil)
+
+      expect { described_class.send_emails(alert) }
+        .not_to change(ActionMailer::Base.deliveries, :size)
+      expect(alert.reload.email_sent_at).to be_nil
+    end
+
+    it 'records the main alert even if instructor advice fails' do
+      allow(described_class).to receive(:send_instructor_advice).and_raise(Net::ReadTimeout)
+
+      expect { described_class.send_emails(alert) }.to raise_error(Net::ReadTimeout)
+      expect(alert.reload.email_sent_at).to be_present
     end
   end
 

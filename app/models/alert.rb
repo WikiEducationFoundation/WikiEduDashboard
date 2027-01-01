@@ -60,6 +60,7 @@ class Alert < ApplicationRecord
     OverdueTrainingAlert
     OverEnrollmentAlert
     PossiblePlagiarismAlert
+    PreexistingAiTextAlert
     ProductiveCourseAlert
     ProtectedArticleAssignmentAlert
     ReviewRequestAlert
@@ -108,6 +109,7 @@ class Alert < ApplicationRecord
     SandboxedCourseMainspaceAlert
   ].freeze
 
+  scope :pangram_alerts, -> { where(type: %w[AiEditAlert PreexistingAiTextAlert]) }
   scope :nonprivate, -> { where(type: PUBLIC_ALERT_TYPES) }
 
   def course_url

@@ -23,9 +23,19 @@ const Alert = ({ alert, adminAlert, resolveAlert }) => {
     resolveCell = (
       <td className="desktop-only-tc">{resolveText} {resolveButton}</td>
     );
+    const evidence = alert.details?.preexisting_text;
     alertTypeCell = (
       <td className="alert-type">
         <a href={`/alerts_list/${alert.id}`}>{alert.type}</a>
+        {evidence?.source && (
+          <div>
+            {I18n.t(`alerts.preexisting_text.${evidence.source}`)}
+            {' · '}
+            {evidence.windows.map(({ coverage }) => (
+              coverage === null ? '—' : `${Math.round(coverage * 100)}%`
+            )).join(', ')}
+          </div>
+        )}
       </td>
     );
   } else {

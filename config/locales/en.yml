@@ -241,6 +241,13 @@ en:
   alerts:
     alert_label: Alerts
     no_data: No data found.
+    preexisting_text:
+      same_page: Same page
+      other_article: Other article
+      assigned_article: Assigned article
+      references: References
+      coverage: Coverage
+      course_start: Course start
     ai_stats:
       timestamp: Timestamp
       title: AI Edit Alerts Stats for %{campaign_name}

@@ -4,7 +4,11 @@ class AiEditAlertMailer < ApplicationMailer
   def self.send_emails(alert)
     return unless Features.email?
 
-    email(alert).deliver_now
+    message = email(alert).deliver_now
+    return unless message&.perform_deliveries
+
+    # The main alert counts as sent even if the separate advice email fails.
+    alert.update!(email_sent_at: Time.zone.now)
     send_instructor_advice(alert)
   end
 

@@ -200,6 +200,13 @@ describe AiEditAlert do
         allow(Features).to receive(:email?).and_return(true)
       end
 
+      it 'does not label the first email after a silent match as a repeat' do
+        PreexistingAiTextAlert.create!(course:, article:, user:, revision_id: revision_id - 1)
+        call_generate
+        email = ActionMailer::Base.deliveries.find { |mail| mail.subject.include?('Page:') }
+        expect(email.subject).not_to include('(again)')
+      end
+
       it 'sends appropriate emails' do
         # First AI alert, this one is a mainspace page. Triggers two emails.
         call_generate

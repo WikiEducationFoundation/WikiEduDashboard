@@ -6,6 +6,21 @@ require "#{Rails.root}/lib/wiki_api"
 class UnexpectedError < StandardError; end
 
 describe WikiApi do
+  describe '#query' do
+    it 'omits search excerpts from Sentry while retaining query diagnostics' do
+      allow(Sentry).to receive(:capture_exception)
+      allow_any_instance_of(MediawikiApi::Client).to receive(:query)
+        .with(hash_including(srsearch: 'words from a flagged window'))
+        .and_raise(Faraday::TimeoutError)
+
+      described_class.new.query(list: 'search', srsearch: 'words from a flagged window')
+      expect(Sentry).to have_received(:capture_exception).with(
+        anything,
+        hash_including(extra: hash_including(query: [{ list: 'search', http_method: :get }]))
+      )
+    end
+  end
+
   describe '#action' do
     it 'routes an arbitrary action through the API client and returns the response' do
       response = double('response')

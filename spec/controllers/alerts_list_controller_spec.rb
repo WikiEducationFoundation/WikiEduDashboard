@@ -121,6 +121,24 @@ describe AlertsListController, type: :request do
         expect(response.body).to include(alert.type)
       end
 
+      it 'shows the matched revisions and window coverage without a student followup' do
+        evidence = {
+          source: 'same_page', preexisting: true, before_course: true,
+          references: [{ title: 'River', kind: 'same_page', rev_id: 23 }],
+          course_start_revisions: { 'River' => 12 },
+          windows: [{ coverage: 0.95 }, { coverage: nil }]
+        }
+        silent = PreexistingAiTextAlert.create!(
+          course:, user:, article:, revision_id: 24,
+          details: { article_title: 'River', preexisting_text: evidence }
+        )
+        get "/alerts_list/#{silent.id}"
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Same page', '95%, —', 'oldid=23', 'oldid=12')
+        expect(response.body).not_to include('Student followup')
+      end
+
       it 'renders the alert with resolve button' do
         get "/alerts_list/#{articles_for_deletion_alert.id}"
 
