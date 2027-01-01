@@ -9,6 +9,7 @@ const Confirm = () => {
   const dispatch = useDispatch();
 
   const confirmationActive = useSelector(state => state.confirm.confirmationActive);
+  const destructive = useSelector(state => state.confirm.destructive);
   const confirmMessage = useSelector(state => state.confirm.confirmMessage);
   const explanation = useSelector(state => state.confirm.explanation);
   const onConfirm = useSelector(state => state.confirm.onConfirm);
@@ -17,13 +18,29 @@ const Confirm = () => {
 
   const [userInput, setUserInput] = useState('');
 
-  const confirmButtonRef = useRef(null);
+  const cancelButton = useRef(null);
+  const confirmButton = useRef(null);
+  const trigger = useRef(null);
 
   useEffect(() => {
     if (confirmationActive) {
-      confirmButtonRef.current?.focus();
+      if (destructive) trigger.current = document.activeElement;
+      const initialFocus = destructive ? cancelButton : confirmButton;
+      initialFocus.current?.focus();
+    } else {
+      trigger.current = null;
     }
-  }, [confirmationActive]);
+  }, [confirmationActive, destructive]);
+
+  const keepFocusInDialog = (event) => {
+    if (!destructive || showInput || event.key !== 'Tab') return;
+    const first = cancelButton.current;
+    const last = confirmButton.current;
+    if (event.currentTarget === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  };
 
   const onConfirmClick = () => {
     onConfirm(userInput);
@@ -31,6 +48,7 @@ const Confirm = () => {
   };
 
   const onCancel = () => {
+    if (destructive) trigger.current?.focus();
     dispatch(cancelAction());
   };
 
@@ -41,7 +59,11 @@ const Confirm = () => {
   if (!confirmationActive) { return <div />; }
 
   return (
-    <Modal modalClass="confirm-modal-overlay" ariaLabelledBy="confirm-message">
+    <Modal
+      modalClass="confirm-modal-overlay"
+      ariaLabelledBy="confirm-message"
+      onClose={destructive ? onCancel : undefined}
+    >
       <div className="confirm-modal">
         {explanation && (
           <div className="confirm-explanation">
@@ -75,8 +97,12 @@ const Confirm = () => {
         )}
         {!showInput && <br />}
         <div className="pop_container pull-right">
-          <button className="button ghost-button" onClick={onCancel}>{I18n.t('application.cancel')}</button>
-          <button ref={confirmButtonRef} className="button dark" onClick={onConfirmClick}>{I18n.t('application.confirm')}</button>
+          <button ref={cancelButton} className="button ghost-button" onClick={onCancel} onKeyDown={keepFocusInDialog}>
+            {I18n.t('application.cancel')}
+          </button>
+          <button ref={confirmButton} className="button dark" onClick={onConfirmClick} onKeyDown={keepFocusInDialog}>
+            {I18n.t('application.confirm')}
+          </button>
         </div>
       </div>
     </Modal>
