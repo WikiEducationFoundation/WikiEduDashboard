@@ -3,6 +3,8 @@
 class UnsubmittedCoursesController < ApplicationController
   respond_to :html
 
+  before_action :require_admin_permissions
+
   # Drafts whose start date is further in the past than this are unlikely to
   # ever be submitted, so the default view hides them. `?all=true` shows them.
   START_DATE_CUTOFF = 3.months
@@ -15,7 +17,7 @@ class UnsubmittedCoursesController < ApplicationController
   private
 
   def scoped_courses
-    courses = current_user&.admin? ? Course.unsubmitted : Course.unsubmitted.nonprivate
+    courses = Course.unsubmitted
     return courses if @show_all
     courses.where(start: START_DATE_CUTOFF.ago..)
   end
