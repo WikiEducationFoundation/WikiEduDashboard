@@ -259,10 +259,10 @@ describe 'New course creation and editing', type: :feature do
       sleep 1
       expect(Course.last.weekdays).to eq('0001100')
 
-      within('.week-1 .week__week-add-delete') do
-        accept_confirm do
-          find('.week__delete-week').click
-        end
+      find('.week-1 .week__delete-week').click
+      within('[role="dialog"]') do
+        expect(page).to have_text 'delete this week?'
+        click_button 'OK'
       end
 
       # There should now be 4 weeks
