@@ -52,7 +52,7 @@ module.exports = (env) => {
     mode,
     output: {
       path: outputPath,
-      filename: env.development ? 'javascripts/[name].js' : 'javascripts/[name].[chunkhash].js',
+      filename: env.development ? 'javascripts/[name].js' : 'javascripts/[name].[contenthash].js',
       publicPath: '/assets/',
     },
     entry: entries,
