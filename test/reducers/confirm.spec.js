@@ -6,6 +6,7 @@ import '../testHelper';
 const initialState = {
     explanation: null,
     confirmationActive: false,
+    destructive: false,
     confirmMessage: null,
     onConfirm: null,
     showInput: false,
@@ -18,6 +19,7 @@ describe('article_details reducer', () => {
             type: CONFIRMATION_INITIATED,
             explanation: 'Test explanation',
             confirmationActive: true,
+            destructive: true,
             confirmMessage: 'Test confirm message',
             onConfirm: jest.fn(),
             showInput: true,
@@ -27,6 +29,7 @@ describe('article_details reducer', () => {
      const expectedState = {
     explanation: 'Test explanation',
     confirmationActive: true,
+    destructive: true,
     confirmMessage: 'Test confirm message',
     onConfirm: expect.any(Function), // You can use expect.any(Function) for functions
     showInput: true,

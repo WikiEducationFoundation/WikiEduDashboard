@@ -3,6 +3,7 @@ import { CONFIRMATION_INITIATED, ACTION_CONFIRMED, ACTION_CANCELLED } from '../c
 const initialState = {
   explanation: null,
   confirmationActive: false,
+  destructive: false,
   confirmMessage: null,
   onConfirm: null,
   showInput: false,
@@ -15,6 +16,7 @@ export default function ui(state = initialState, action) {
       return {
         explanation: action.explanation,
         confirmationActive: true,
+        destructive: action.destructive,
         confirmMessage: action.confirmMessage,
         onConfirm: action.onConfirm,
         showInput: action.showInput,

@@ -11,6 +11,7 @@ import Wizard from '../wizard/wizard.jsx';
 import Meetings from './meetings.jsx';
 
 import { fetchAllTrainingModules } from '../../actions/training_actions';
+import { initiateConfirm } from '../../actions/confirm_actions';
 
 import {
   addWeek, deleteWeek, persistTimeline, setBlockEditable, cancelBlockEditable,
@@ -60,12 +61,23 @@ const TimelineHandler = (props) => {
     setEditableTitles(true);
   };
 
-  const _resetTitles = () => {
-    if (confirm(I18n.t('timeline.reset_titles_confirmation'))) {
-      props.resetTitles();
-      resetWeekTitles.current = true;
-    }
+  const confirmChange = (confirmMessage, onConfirm) => {
+    props.initiateConfirm({ confirmMessage, onConfirm, destructive: true });
   };
+
+  const confirmDeleteWeek = weekId => confirmChange(
+    I18n.t('timeline.delete_week_confirmation'), () => props.deleteWeek(weekId)
+  );
+
+  const confirmDeleteTimeline = () => confirmChange(
+    I18n.t('timeline.delete_weeks_confirmation'),
+    () => props.deleteAllWeeks(props.course.slug).then(() => window.location.reload())
+  );
+
+  const confirmResetTitles = () => confirmChange(I18n.t('timeline.reset_titles_confirmation'), () => {
+    resetWeekTitles.current = true;
+    props.resetTitles();
+  });
 
   const saveTimeline = () => {
     setReorderable(false);
@@ -117,7 +129,7 @@ const TimelineHandler = (props) => {
         cancelBlockEditable={_cancelBlockEditable}
         cancelGlobalChanges={_cancelGlobalChanges}
         updateTitle={props.updateTitle}
-        resetTitles={_resetTitles}
+        resetTitles={confirmResetTitles}
         updateBlock={props.updateBlock}
         enableReorderable={_enableReorderable}
         enableEditTitles={_enableEditTitles}
@@ -126,8 +138,8 @@ const TimelineHandler = (props) => {
         addBlock={props.addBlock}
         deleteBlock={props.deleteBlock}
         insertBlock={props.insertBlock}
-        deleteWeek={props.deleteWeek}
-        deleteAllWeeks={props.deleteAllWeeks}
+        deleteWeek={confirmDeleteWeek}
+        deleteAllWeeks={confirmDeleteTimeline}
         setBlockEditable={props.setBlockEditable}
         nameHasChanged={() => false}
         edit_permissions={props.editPermissions}
@@ -149,6 +161,7 @@ TimelineHandler.propTypes = {
   editableBlockIds: PropTypes.array,
   all_training_modules: PropTypes.array,
   fetchAllTrainingModules: PropTypes.func.isRequired,
+  initiateConfirm: PropTypes.func.isRequired,
   editPermissions: PropTypes.bool.isRequired
 };
 
@@ -163,6 +176,7 @@ const mapStateToProps = state => ({
 });
 
 const mapDispatchToProps = {
+  initiateConfirm,
   addWeek,
   deleteWeek,
   addBlock,

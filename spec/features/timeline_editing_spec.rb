@@ -100,12 +100,24 @@ describe 'timeline editing', type: :feature, js: true do
 
   it 'lets users delete a week' do
     visit "/courses/#{course_with_timeline.slug}/timeline"
-    expect(page).not_to have_content 'Add Assignment'
-    accept_confirm do
-      find('button.week__delete-week').click
+    expect(page).to have_content 'Block Title'
+    find('button.week__delete-week').send_keys(:enter)
+    within('[role="dialog"]') do
+      expect(page).to have_text 'delete this week?'
+      expect(page).to have_css('button:focus', text: 'Cancel')
+      find('button:focus').send_keys([:shift, :tab])
+      expect(page).to have_css('button:focus', text: 'OK')
+      find('button:focus').send_keys(:tab)
+      expect(page).to have_css('button:focus', text: 'Cancel')
+      find('button:focus').send_keys(:escape)
     end
+    expect(page).to have_css('button.week__delete-week:focus')
+    expect(page).to have_content 'Block Title'
+
+    find('button.week__delete-week').click
+    within('[role="dialog"]') { click_button 'OK' }
     expect(page).to have_content 'Add Assignment'
-    sleep 1
+    expect(course_with_timeline.weeks.reload).to be_empty
   end
 
   it 'lets users rename and reset week titles' do
@@ -122,11 +134,17 @@ describe 'timeline editing', type: :feature, js: true do
     expect(page).not_to have_content 'Week 1'
     # Reset to default titles
     click_button 'Edit Week Titles'
-    accept_confirm { click_button 'Reset to Default' }
+    click_button 'Reset to Default'
+    within('[role="dialog"]') do
+      expect(page).to have_text 'reset all week titles?'
+      click_button 'Cancel'
+    end
+    expect(find('input.week-title-input').value).to eq('Intro and Icebreaker')
 
-    expect(page).not_to have_content 'Intro and Icebreaker'
+    click_button 'Reset to Default'
+    within('[role="dialog"]') { click_button 'OK' }
     expect(page).to have_content 'Week 1'
-    sleep 1
+    expect(page).not_to have_content 'Intro and Icebreaker'
   end
 
   it 'lets users delete a block' do
@@ -254,8 +272,17 @@ describe 'timeline editing', type: :feature, js: true do
 
     it 'lets users delete the whole timeline' do
       visit "/courses/#{course_with_timeline.slug}/timeline"
-      accept_confirm { click_button 'Delete Timeline' }
+      click_button 'Delete Timeline'
+      within('[role="dialog"]') do
+        expect(page).to have_text 'delete this entire timeline'
+        click_button 'Cancel'
+      end
+      expect(page).to have_content 'Block Title'
+
+      click_button 'Delete Timeline'
+      within('[role="dialog"]') { click_button 'OK' }
       expect(page).to have_content 'Add Assignment'
+      expect(course_with_timeline.weeks.reload).to be_empty
     end
   end
 

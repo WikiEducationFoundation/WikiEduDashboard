@@ -85,19 +85,6 @@ const Timeline = createReactClass({
     return this.props.addWeek();
   },
 
-  deleteWeek(weekId) {
-    if (confirm(I18n.t('timeline.delete_week_confirmation'))) {
-      return this.props.deleteWeek(weekId);
-    }
-  },
-
-  deleteAllWeeks() {
-    if (confirm(I18n.t('timeline.delete_weeks_confirmation'))) {
-      return this.props.deleteAllWeeks(this.props.course.slug)
-               .then(() => { return window.location.reload(); });
-    }
-  },
-
   _handleBlockDrag(targetIndex, block, target) {
     const originalIndexCheck = this.getBlocksInWeek(block.week_id).indexOf(block);
     if (originalIndexCheck !== targetIndex || block.week_id !== target.week_id) {
@@ -240,7 +227,7 @@ const Timeline = createReactClass({
               usingCustomTitles={usingCustomTitles}
               updateTitle={this.props.updateTitle}
               blocks={week.blocks}
-              deleteWeek={this.deleteWeek.bind(this, week.id)}
+              deleteWeek={() => this.props.deleteWeek(week.id)}
               meetings={week.meetings}
               timeline_start={effectiveTimelineStart}
               timeline_end={this.props.course.timeline_end}
@@ -424,7 +411,7 @@ const Timeline = createReactClass({
     // and the timeline is not already empty.
     if (this.props.edit_permissions && !this.props.course.submitted && this.hasTimeline()) {
       restartTimeline = (
-        <button type="button" className="button border danger button--block" onClick={this.deleteAllWeeks}>
+        <button type="button" className="button border danger button--block" onClick={this.props.deleteAllWeeks}>
           {I18n.t('timeline.delete_timeline_and_start_over')}
         </button>
       );
