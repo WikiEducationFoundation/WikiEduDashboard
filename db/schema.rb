@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_120000) do
   create_table "admin_course_notes", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
     t.integer "courses_id"
     t.string "title"
@@ -864,7 +864,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.integer "retained_new_editors_count", default: 0
     t.integer "active_facilitators_count", default: 0
     t.bigint "total_characters_added", default: 0
-    t.text "wiki_stats"
+    t.text "wiki_stats", size: :medium
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["snapshot_date"], name: "index_system_stats_on_snapshot_date", unique: true

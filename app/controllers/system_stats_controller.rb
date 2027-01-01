@@ -134,24 +134,32 @@ class SystemStatsController < ApplicationController
     trend_snapshots_range(snapshots).each do |i|
       curr_stats = snapshots[i].wiki_stats || {}
       prev_stats = (i.zero? ? {} : snapshots[i - 1].wiki_stats) || {}
+      comparable = i.zero? || per_wiki?(curr_stats) == per_wiki?(prev_stats)
 
       wiki_domains.each do |domain|
         append_wiki_trend_metrics(wiki_trends_data[domain], curr_stats[domain] || {},
-                                  prev_stats[domain] || {}, i.zero?)
+                                  prev_stats[domain] || {}, comparable)
       end
     end
   end
 
-  def append_wiki_trend_metrics(trends, curr_data, prev_data, is_first)
-    append_wiki_delta_metrics(trends, curr_data, prev_data, is_first)
+  # Snapshots from before #7314 credited every edit and article created to the
+  # course's home wiki; newer ones credit the wiki where they were made, and also
+  # have tracked_programs. Between one of each, the change in edits and articles
+  # created would count the moved totals as new activity, so it is left out (nil).
+  def per_wiki?(wiki_stats)
+    wiki_stats.values.any? { |stats| stats.key?('tracked_programs') }
+  end
+
+  def append_wiki_trend_metrics(trends, curr_data, prev_data, comparable)
+    append_wiki_delta_metrics(trends, curr_data, prev_data, comparable)
     trends[:programs] << (curr_data['programs'] || 0)
   end
 
-  def append_wiki_delta_metrics(trends, curr_data, prev_data, is_first)
-    prev = is_first ? {} : prev_data
-    trends[:edits] << calculate_delta(curr_data['edits'], prev['edits'])
-    trends[:articles_created] << calculate_delta(curr_data['articles_created'],
-                                                 prev['articles_created'])
+  def append_wiki_delta_metrics(trends, curr_data, prev, comparable)
+    trends[:edits] << (comparable ? calculate_delta(curr_data['edits'], prev['edits']) : nil)
+    trends[:articles_created] << (comparable ? calculate_delta(curr_data['articles_created'],
+                                                               prev['articles_created']) : nil)
     trends[:new_editors] << calculate_delta(curr_data['new_editors_with_preregistration'],
                                             prev['new_editors_with_preregistration'])
     trends[:retained_editors] << calculate_delta(curr_data['retained_editors'],
@@ -163,6 +171,7 @@ class SystemStatsController < ApplicationController
 
     (latest_snapshot.wiki_stats || {}).map do |domain, stats|
       { name: domain, edits: stats['edits'] || 0, programs: stats['programs'] || 0,
+        tracked_programs: stats['tracked_programs'] || 0,
         articles_created: stats['articles_created'] || 0,
         new_editors: stats['new_editors_with_preregistration'] || 0,
         retained_editors: stats['retained_editors'] || 0 }

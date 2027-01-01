@@ -41,11 +41,12 @@ const WikiTrendsChart = ({ wikiTrends, loading }) => {
     }
 
     const ctx = chartRef.current.getContext('2d');
-    // Limit to top 5 wikis (by latest value of selected metric)
+    // Limit to top 5 wikis (by latest value of selected metric). A month can have
+    // no value (null) when the counting rules changed, so skip back past those.
     const wikiEntries = Object.entries(wikiTrends.wiki_trends);
     const top5Wikis = wikiEntries
       .map(([domain, metrics]) => {
-        const values = metrics[selectedWikiMetric] || [];
+        const values = (metrics[selectedWikiMetric] || []).filter(value => value !== null);
         const latest = values.length > 0 ? values[values.length - 1] : 0;
         return { domain, metrics, latest };
       })

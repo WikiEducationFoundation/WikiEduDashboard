@@ -76,7 +76,7 @@ describe SystemStatsController, type: :request do
       it 'returns JSON with expected structure' do
         wiki_stats = {
           'en.wikipedia.org' => {
-            'edits' => 10, 'programs' => 1, 'articles_created' => 2,
+            'edits' => 10, 'programs' => 1, 'tracked_programs' => 2, 'articles_created' => 2,
             'new_editors_with_preregistration' => 3, 'retained_editors' => 1
           }
         }
@@ -92,6 +92,46 @@ describe SystemStatsController, type: :request do
         expect(json).to have_key('wiki_stats')
         expect(json['wiki_trends']['en.wikipedia.org']).to have_key('retained_editors')
         expect(json['wiki_stats'].first).to have_key('retained_editors')
+        expect(json['wiki_stats'].first['tracked_programs']).to eq(2)
+      end
+
+      context 'when monthly snapshots credit edits to different wikis' do
+        let(:old_rules) do
+          { 'en.wikipedia.org' => { 'edits' => 800, 'programs' => 1, 'articles_created' => 1 } }
+        end
+        let(:new_rules) do
+          { 'en.wikipedia.org' => { 'edits' => 700, 'programs' => 1, 'tracked_programs' => 1,
+                                    'articles_created' => 0 },
+            'www.wikidata.org' => { 'edits' => 100, 'programs' => 0, 'tracked_programs' => 1,
+                                    'articles_created' => 1 } }
+        end
+
+        def wiki_trends
+          get '/system_stats/wiki_trends.json'
+          JSON.parse(response.body)['wiki_trends']
+        end
+
+        it 'leaves out the edit and article changes across the switch to per-wiki rules' do
+          create(:system_stat, snapshot_date: 1.month.ago.end_of_month, wiki_stats: old_rules)
+          create(:system_stat, snapshot_date: Time.zone.today, wiki_stats: new_rules)
+
+          trends = wiki_trends
+          expect(trends['www.wikidata.org']['edits']).to eq([nil])
+          expect(trends['www.wikidata.org']['articles_created']).to eq([nil])
+          expect(trends['en.wikipedia.org']['edits']).to eq([nil])
+          expect(trends['www.wikidata.org']['programs']).to eq([0])
+        end
+
+        it 'reports the changes between two snapshots that use the per-wiki rules' do
+          create(:system_stat, snapshot_date: 1.month.ago.end_of_month, wiki_stats: new_rules)
+          newer = new_rules.deep_dup
+          newer['www.wikidata.org']['edits'] = 130
+          create(:system_stat, snapshot_date: Time.zone.today, wiki_stats: newer)
+
+          trends = wiki_trends
+          expect(trends['www.wikidata.org']['edits']).to eq([30])
+          expect(trends['www.wikidata.org']['articles_created']).to eq([0])
+        end
       end
     end
   end
