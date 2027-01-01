@@ -11,15 +11,16 @@ describe 'View as student', type: :feature, js: true do
 
   before do
     ActionController::Base.allow_forgery_protection = true
-    stub_info_query # for the query that checks whether an article exists
-
     create(:courses_user, course:, user: instructor, role: CoursesUsers::Roles::INSTRUCTOR_ROLE)
     create(:courses_user, course:, user: student, real_name: 'Sam Student',
                           role: CoursesUsers::Roles::STUDENT_ROLE)
-    create(:assignment, course:, article_title: 'Border_Collie', user: nil, role: assigned,
-                        flags: { available_article: true })
-    create(:assignment, course:, article_title: 'Poodle', user: student, role: assigned,
-                        flags: { available_article: false })
+    # Keep choosing and reviewing articles independent of Wikipedia lookups.
+    available = create(:article, title: 'Border_Collie', rating_updated_at: Time.current)
+    assigned_article = create(:article, title: 'Poodle', rating_updated_at: Time.current)
+    create(:assignment, course:, article: available, article_title: available.title,
+                        user: nil, role: assigned, flags: { available_article: true })
+    create(:assignment, course:, article: assigned_article, article_title: assigned_article.title,
+                        user: student, role: assigned, flags: { available_article: false })
   end
 
   after do
@@ -29,13 +30,27 @@ describe 'View as student', type: :feature, js: true do
   context 'as an instructor' do
     before { login_as(instructor) }
 
-    # The page switches to a student's layout at once, but with the
-    # instructor's course data until the student-view refetch lands. That
-    # drops the passcode row from Details, which moves the Actions panel below
-    # it and, when the page is scrolled down, shortens it enough to scroll
-    # everything else. A click that straddles the move is lost, so wait first.
-    def switch_on_student_view
+    it 'waits for student data before switching layouts' do
+      visit "/courses/#{course.slug}"
+      expect(page).to have_button 'Delete course'
+      page.execute_script(<<~JS)
+        const realFetch = window.fetch;
+        const pending = new Promise(resolve => { window.releaseCourse = resolve; });
+        window.fetch = (url, options) => {
+          const response = realFetch(url, options);
+          if (String(url).includes('/course.json?view_as=student')) {
+            return pending.then(() => response);
+          }
+          return response;
+        };
+      JS
+
       click_button 'View as student'
+      expect(page).not_to have_button 'Leave course', wait: 0
+      expect(page).to have_css '.module.actions [role="switch"][aria-busy="true"]'
+
+      page.execute_script('window.releaseCourse()')
+      expect(page).to have_css 'nav [role="switch"][aria-checked="true"]:focus'
       within('.course-details') { expect(page).not_to have_content I18n.t('courses.passcode') }
     end
 
@@ -86,7 +101,7 @@ describe 'View as student', type: :feature, js: true do
 
     it 'blocks a change that a student could make' do
       visit "/courses/#{course.slug}"
-      switch_on_student_view
+      click_button 'View as student'
       click_button 'Leave course'
       click_button 'OK'
 
@@ -96,10 +111,8 @@ describe 'View as student', type: :feature, js: true do
 
     it 'lets the instructor choose an article and one to review' do
       visit "/courses/#{course.slug}"
-      switch_on_student_view
+      click_button 'View as student'
 
-      # Reviewing first: stub_info_query gives every article the same id, so
-      # after choosing Border Collie, Poodle would count as already assigned.
       click_button 'Review an article'
       click_button 'Review'
       click_button 'OK'

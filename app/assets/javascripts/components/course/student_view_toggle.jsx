@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useDispatch, useSelector } from 'react-redux';
 import { getIsViewingAsStudent } from '../../selectors';
@@ -9,6 +9,8 @@ import { enterStudentView, exitStudentView } from '../../actions/student_view_ac
 // the current tab's link in the course nav.
 const refocusAfterMove = () => {
   setTimeout(() => {
+    // Don't steal focus if the instructor moved on during the request.
+    if (document.activeElement !== document.body) return;
     const target = document.querySelector('.student-view-toggle')
       || document.querySelector('.course_navigation nav a.active');
     if (target) { target.focus(); }
@@ -22,9 +24,14 @@ const StudentViewToggle = ({ courseSlug }) => {
   const dispatch = useDispatch();
   const active = useSelector(getIsViewingAsStudent);
 
-  const toggle = () => {
-    dispatch(active ? exitStudentView(courseSlug) : enterStudentView(courseSlug));
-    refocusAfterMove();
+  const [pending, setPending] = useState(false);
+
+  const toggle = async () => {
+    if (pending) return;
+    setPending(true);
+    const changed = await dispatch(active ? exitStudentView(courseSlug) : enterStudentView(courseSlug));
+    setPending(false);
+    if (changed) refocusAfterMove();
   };
 
   return (
@@ -32,6 +39,8 @@ const StudentViewToggle = ({ courseSlug }) => {
       type="button"
       role="switch"
       aria-checked={active}
+      aria-busy={pending}
+      aria-disabled={pending}
       className="student-view-toggle"
       onClick={toggle}
     >

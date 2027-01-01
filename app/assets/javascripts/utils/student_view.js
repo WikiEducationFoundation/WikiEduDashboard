@@ -42,8 +42,8 @@ export const STUDENT_VIEW_PARAM = 'view_as=student';
 // Course data endpoints whose JSON depends on the viewer's role.
 const VIEWER_DEPENDENT_ENDPOINTS = ['course', 'users'];
 
-export const studentViewQuery = (endpoint) => {
-  if (!active || !VIEWER_DEPENDENT_ENDPOINTS.includes(endpoint)) { return ''; }
+export const studentViewQuery = (endpoint, asStudent = active) => {
+  if (!asStudent || !VIEWER_DEPENDENT_ENDPOINTS.includes(endpoint)) { return ''; }
   return `?${STUDENT_VIEW_PARAM}`;
 };
 
