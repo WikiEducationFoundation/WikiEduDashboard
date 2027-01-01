@@ -47,6 +47,28 @@ describe ArticleAuditing::Context do
     end
   end
 
+  describe 'text of a page with a Cite error' do
+    let(:cite_error) do
+      'Cite error: There are <ref> tags on this page without content in them (see the help page).'
+    end
+    let(:html) do
+      <<~HTML
+        <div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr"><p>First sentence.<span class="error mw-ext-cite-error" lang="en" dir="ltr">Cite error: There are <code>&lt;ref&gt;</code> tags on this page without content in them (see the <a href="/wiki/Help:Cite_errors/Cite_error_ref_no_input" title="Help:Cite errors/Cite error ref no input">help page</a>).</span> Second sentence.
+        </p></div>
+      HTML
+    end
+
+    before { allow(context).to receive(:html).and_return(html) }
+
+    it 'leaves the message out of #prose_text and keeps the sentences around it' do
+      expect(context.prose_text).to eq('First sentence. Second sentence.')
+    end
+
+    it 'keeps the message in #plaintext, since a finding may quote it' do
+      expect(context.plaintext).to eq("First sentence.#{cite_error} Second sentence.")
+    end
+  end
+
   describe '#llm_system_blocks' do
     it 'puts the article, with its target, in a cached block after the instructions' do
       instructions, article = context.llm_system_blocks
