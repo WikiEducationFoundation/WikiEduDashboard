@@ -93,10 +93,13 @@ module ArticleAuditing
       @plaintext ||= html_to_plaintext(html)
     end
 
-    # Running prose only, without infoboxes, tables, figures or citations:
-    # the text AI detectors score, matching GetRevisionPlaintext.
+    # Running prose only, without infoboxes, tables, figures, citations or
+    # Cite error messages: the text AI detectors score, matching
+    # GetRevisionPlaintext.
     def prose_text
-      @prose_text ||= html_to_plaintext(html, extra_selectors: 'table, figure, img, cite')
+      @prose_text ||= html_to_plaintext(
+        html, extra_selectors: 'table, figure, img, cite, .mw-ext-cite-error'
+      )
     end
 
     # The system prompt blocks shared by every LLM check for this revision:
