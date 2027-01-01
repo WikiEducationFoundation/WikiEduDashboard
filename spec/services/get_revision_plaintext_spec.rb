@@ -97,6 +97,14 @@ describe GetRevisionPlaintext do
       expect(service.plain_text).to eq('Article prose.')
     end
 
+    it 'excludes Cite error messages from broken references' do
+      stub_revision_html(<<~HTML)
+        <p>Student prose.<span class="error mw-ext-cite-error" lang="en" dir="ltr">Cite error: There are <code>&lt;ref&gt;</code> tags on this page without content in them (see the <a href="/wiki/Help:Cite_errors/Cite_error_ref_no_input">help page</a>).</span></p>
+      HTML
+      service = described_class.new(12345, en_wiki, diff_mode: false)
+      expect(service.plain_text).to eq('Student prose.')
+    end
+
     it 'excludes the talk page section metadata that DiscussionTools adds' do
       stub_revision_html(<<~HTML)
         <div class="mw-heading mw-heading2 ext-discussiontools-init-section"><h2>Feedback</h2>
@@ -253,6 +261,23 @@ describe GetRevisionPlaintext do
       expect(service.plain_text).not_to include(
         'Urbanization drives'
       )
+    end
+  end
+
+  context 'when the added text has an empty ref between two sentences' do
+    it 'removes the inline Cite error and keeps both sentences' do
+      diff_html = build_new_row('First sentence.&lt;ref&gt;&lt;/ref&gt; Second sentence.')
+      stub_diff_api(diff_html)
+      # What MediaWiki's parser returns for this wikitext
+      allow_any_instance_of(WikiApi::ArticleContent)
+        .to receive(:parse_wikitext)
+        .and_return(<<~HTML)
+          <div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr"><p>First sentence.<span class="error mw-ext-cite-error" lang="en" dir="ltr">Cite error: There are <code>&lt;ref&gt;</code> tags on this page without content in them (see the <a href="/wiki/Help:Cite_errors/Cite_error_ref_no_input" title="Help:Cite errors/Cite error ref no input">help page</a>).</span> Second sentence.
+          </p></div>
+        HTML
+      service = described_class.new(100, en_wiki, from_rev: 99)
+
+      expect(service.plain_text).to eq('First sentence. Second sentence.')
     end
   end
 
