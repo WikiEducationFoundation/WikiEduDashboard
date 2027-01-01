@@ -48,6 +48,7 @@ class Assignment < ApplicationRecord
 
   before_validation :set_defaults_and_normalize
   before_save :set_sandbox_url
+  after_commit :reassign_sandbox, if: :editing?
 
   serialize :flags, type: Hash
 
@@ -98,6 +99,12 @@ class Assignment < ApplicationRecord
     role == Roles::REVIEWING_ROLE
   end
 
+  # MySQL may match titles that differ only by case. They can be different wiki pages.
+  def other_article_assignments
+    Assignment.where(course_id:, wiki_id:, article_title:).where.not(user_id: nil)
+              .where.not(id:).order(:id).select { |other| other.article_title == article_title }
+  end
+
   def sandbox_pagename
     URI.decode_www_form_component sandbox_url.gsub("#{wiki.base_url}/wiki/", '')
   # Fallback for cases where the URL doesn't match URI's requirements
@@ -123,6 +130,7 @@ class Assignment < ApplicationRecord
   def update_sandbox_url(new_url)
     return unless new_url
     return unless user
+    flags.delete(:former_editor_sandbox)
     update(sandbox_url: new_url)
   end
 
@@ -163,10 +171,17 @@ class Assignment < ApplicationRecord
   def set_sandbox_url
     return unless user
     return if sandbox_url.present?
-    # If the sandbox already exists, use that URL instead
-    existing = Assignment.where(course:, article_title:, wiki:)
-                         .where.not(user:).first
-
+    # Keep sharing with legacy assignments that have no role, never with a review.
+    existing = other_article_assignments.find { |other| !other.reviewing? }
     self.sandbox_url = existing&.sandbox_url || default_sandbox_url
+    flags.delete(:former_editor_sandbox)
+    if existing && existing.flags[:former_editor_sandbox] == sandbox_url
+      flags[:former_editor_sandbox] = sandbox_url
+    end
+  end
+
+  def reassign_sandbox
+    return unless destroyed? || saved_change_to_user_id?
+    ReassignSandbox.new(self)
   end
 end

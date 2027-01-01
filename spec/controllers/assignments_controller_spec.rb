@@ -550,6 +550,27 @@ describe AssignmentsController, type: :request do
         expect(assignment.reload.user_id).to eq(user.id)
       end
 
+      it 'does not restore an unused sandbox through a remaining peer review' do
+        original = create(:user, username: 'Original')
+        assignment.update!(user: original, flags: { available_article: true })
+        review = create(:assignment, course:, user: create(:user, username: 'Peer'), role: 1)
+        expect(review.sandbox_url).to eq(assignment.sandbox_url)
+        allow_any_instance_of(WikiCourseEdits).to receive(:remove_assignment)
+        allow_any_instance_of(WikiApi).to receive(:get_page_info) do |_, titles|
+          { 'pages' => titles.to_h { |title| [title, { 'title' => title, 'missing' => '' }] } }
+        end
+        allow_any_instance_of(ApplicationController).to receive(:current_user).and_return(original)
+        delete "/assignments/#{assignment.id}", params: { course_slug: course.slug,
+          assignment_id: assignment.id, user_id: original.id, format: :json }
+        expect(assignment.reload.user_id).to be_nil
+
+        allow_any_instance_of(ApplicationController).to receive(:current_user).and_return(user)
+        put "/assignments/#{assignment.id}/claim", params: request_params
+        expect(response).to have_http_status(:ok)
+        expect(assignment.reload.sandbox_url).to eq(assignment.default_sandbox_url(user.username))
+        expect(review.reload.sandbox_url).to eq(assignment.sandbox_url)
+      end
+
       it 'gives the claiming user their own sandbox url' do
         # An earlier claimant's sandbox url, left behind by an unclaim
         assignment.update_column(:sandbox_url,
