@@ -74,13 +74,22 @@ const ArticleViewerShell = ({ showOnMount, users, showArticleFinder, showButtonL
   const dialogRef = useRef();
   const openerRef = useRef(null);
   const restoreFocusRef = useRef(false);
+  const titleVerificationAttemptedRef = useRef(false);
 
   // The shell owns parsed/visibility/revision/title state; the highlight feature
   // is told to (re)run via `parsedSettle` and can ask the shell to re-verify the
   // article title. `article` is passed BY REFERENCE: the parsed fetch resolves
   // redirects by mutating `article.title` in place, and the feature's fetches read
   // that resolved title — do not spread/clone `article` on this path.
-  const requestTitleVerification = verify => setCheckArticleTitle(verify);
+  const requestTitleVerification = (verify) => {
+    if (!verify) {
+      setCheckArticleTitle(false);
+      return;
+    }
+    if (!titleVerificationAttemptedRef.current && article.mw_page_id) {
+      setCheckArticleTitle(true);
+    }
+  };
   const feature = useHighlightFeature({
     article, course, users, assignedUsers, showArticleFinder,
     isOpen: showArticle, revisionId, parsedSettle,
@@ -140,18 +149,22 @@ const ArticleViewerShell = ({ showOnMount, users, showArticleFinder, showButtonL
   // finder, showPermalink=false) must leave the page's own query string intact.
   const addParamToURL = (urlParam) => {
     if (showArticleFinder || !showPermalink) { return; }
-    window.history.pushState({}, '', `?showArticle=${urlParam}`);
+    const params = new URLSearchParams(window.location.search);
+    params.set('showArticle', urlParam);
+    window.history.pushState({}, '', `${window.location.pathname}?${params.toString()}${window.location.hash}`);
   };
 
-  // It takes a synthetic event to check if it exists
-  // It checks if the node(viewer) doesn't exist
-  // if either case is true, it removes all parameters from the URL(starting from the ?)
+  // Removes ?showArticle= when closing the viewer while preserving unrelated query parameters.
   const removeParamFromURL = (event) => {
     if (showArticleFinder || !showPermalink) { return; }
     const viewer = document.getElementsByClassName('article-viewer')[0];
     if (!viewer || event) {
-      if (window.location.search) {
-        window.history.replaceState(null, null, window.location.pathname);
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('showArticle')) {
+        params.delete('showArticle');
+        const search = params.toString();
+        const nextUrl = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
+        window.history.replaceState(null, null, nextUrl);
       }
     }
   };
@@ -168,6 +181,8 @@ const ArticleViewerShell = ({ showOnMount, users, showArticleFinder, showButtonL
   const hideArticle = (e) => {
     if (!showArticle) { return; }
     restoreFocusRef.current = e?.type !== 'mousedown';
+    titleVerificationAttemptedRef.current = false;
+    setCheckArticleTitle(false);
     setShowBadArticleAlert(false);
     setShowArticle(false);
     dispatch(resetBadWorkAlert());
@@ -175,12 +190,18 @@ const ArticleViewerShell = ({ showOnMount, users, showArticleFinder, showButtonL
     removeParamFromURL(e);
   };
 
-  const fetchParsedArticle = () => {
-    const builder = new URLBuilder({ article });
+  const fetchParsedArticle = (titleOverride) => {
+    const targetArticle = (titleOverride && titleOverride !== article.title)
+      ? { ...article, title: titleOverride }
+      : article;
+    const builder = new URLBuilder({ article: targetArticle });
     const api = new ArticleViewerAPI({ builder });
     setParsedPending(true);
     api.fetchParsedArticle(revisionId)
       .then((response) => {
+        if (targetArticle !== article && Object.isExtensible(article) && !Object.isFrozen(article)) {
+          article.title = targetArticle.title;
+        }
         setParsedArticle(response.parsedArticle.html);
         setFetched(response.fetched);
         setParsedPending(false);
@@ -190,32 +211,43 @@ const ArticleViewerShell = ({ showOnMount, users, showArticleFinder, showButtonL
       }).catch((error) => {
         setFetched(true);
         setParsedPending(false);
-        // Set flag to verify and fetch the article title if the fetch failed, possibly due to the article being moved
-        setCheckArticleTitle(true);
+        // Verify the title once via mw_page_id if the article may have moved.
+        if (!titleVerificationAttemptedRef.current && article.mw_page_id) {
+          setCheckArticleTitle(true);
+        }
         bumpParsedSettle(false, error.message);
       });
   };
 
-  // Function to verify if the article title has changed and fetch updated data accordingly
+  // Function to verify once whether a failed article moved to a new title
   const verifyAndFetchArticle = async () => {
-    // Dispatch an action to cross-check the current article title using its ID and MediaWiki page ID
-    const crossCheckedArticleTitle = await dispatch(crossCheckArticleTitle(article.id, article.title, article.mw_page_id));
+    setCheckArticleTitle(false);
+    titleVerificationAttemptedRef.current = true;
+    const crossCheckedArticleTitle = await dispatch(
+      crossCheckArticleTitle(article.id, article.title, article.mw_page_id, {
+        language: article.language,
+        project: article.project,
+      })
+    );
 
-    if (crossCheckedArticleTitle === article.title) {
-      setCheckArticleTitle(false); // Stop further title verification checks
-      fetchParsedArticle(); // Re-fetch; success bumps parsedSettle so the feature re-fetches too
-    } else {
-      setFetched(false); // Indicate a loading state until the Redux store updates the new article title and the component re-renders
+    if (crossCheckedArticleTitle && crossCheckedArticleTitle.replace(/ /g, '_') !== article.title?.replace(/ /g, '_')) {
+      if (Object.isExtensible(article) && !Object.isFrozen(article)) {
+        article.title = crossCheckedArticleTitle;
+      }
+      setFetched(false);
+      fetchParsedArticle(crossCheckedArticleTitle);
     }
   };
 
-  // Trigger title verification when a fetch fails; re-runs once the Redux store
-  // updates `article.title` (so a moved article recovers on the next render).
+  useEffect(() => {
+    titleVerificationAttemptedRef.current = false;
+  }, [article.id, revisionId]);
+
   useEffect(() => {
     if (checkArticleTitle) {
       verifyAndFetchArticle();
     }
-  }, [checkArticleTitle, article.title]);
+  }, [checkArticleTitle]);
 
   const handleClickOutside = (event) => {
     const element = ref.current;
