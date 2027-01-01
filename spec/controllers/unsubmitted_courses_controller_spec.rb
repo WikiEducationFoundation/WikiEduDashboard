@@ -70,6 +70,7 @@ describe UnsubmittedCoursesController, type: :request do
 
       it 'includes private unsubmitted courses' do
         private_course = create(:course, title: 'Private draft', private: true,
+                                         slug: 'foo/private-draft',
                                          start: 1.month.ago, end: 1.year.from_now)
         get '/unsubmitted_courses'
         expect(response.body).to include(private_course.title)
