@@ -5,7 +5,7 @@
 ### "What's Changed"
 We would like to present users with a summary of important items that have changed in the last week and, if possible, since they last signed in. This is not feasible without a robust caching layer.
 
-Redis can provide a [low-level key/value caching implementation](http://aurelien-herve.com/blog/2015/01/21/awesome-low-level-caching-for-your-rails-app/) for this feature and would allow us to remove the caching columns from our MySQL database.
+Redis can provide a [low-level key/value caching implementation](https://guides.rubyonrails.org/caching_with_rails.html) for this feature and would allow us to remove the caching columns from our MySQL database.
 
 #### Updating
 - Whenever a `revision` is saved the corresponding `user` is `touched`.
