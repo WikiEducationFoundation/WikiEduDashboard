@@ -31,23 +31,25 @@ describe StudentRecapMailer do
     mail = described_class.email(course, student)
 
     expect(mail.to).to eq(['student@example.edu'])
-    expect(mail.subject).to eq('Botany Fall 2026: Your Wikipedia Contributions Made a Difference!')
+    expect(mail.subject).to eq('A semester of writing, learning, and making an impact')
 
     body = mail.body.encoded
     expect(body).to include('Hi Alex Rivera,')
-    expect(body).to include('Your Wikipedia contributions made a difference.')
-    expect(body).to include('Articles improved')
+    expect(body).to include('You made your mark on Wikipedia.')
+    expect(body).to include('Your contributions, at a glance')
+    expect(body).to include('Articles edited')
     expect(body).to include('Words added')
     expect(body).to include('483')
     expect(body).to include('Article views')
     expect(body).to include('1.4K')
     expect(body).to include('5 references added')
     expect(body).to include('9 revisions')
+    expect(body).to include('Words worth revisiting')
     expect(body).to include('Photosynthesis')
     expect(body).to include('curid=25001')
-    expect(body).to include('Explore editing tasks')
+    expect(body).to include('Make Your Next Edit')
     expect(body).to include('Wikipedia:Task_Center')
-    expect(body).to include('Share feedback about this recap')
+    expect(body).to include("Have a thought to share? We'd love your feedback.")
     expect(body).not_to include('Deleted Entry')
   end
 end

@@ -1,117 +1,177 @@
-%link{rel: 'stylesheet', href: '/mailer.css'}
 - dashboard_host = ENV.fetch('dashboard_url', 'dashboard.wikiedu.org')
 - course_url = "https://#{dashboard_host}/courses/#{@recap[:course][:slug]}"
 - metrics = @recap[:metrics]
-%table.row
-  %tbody
-    %tr
-      %th
-        %table{width: '100%', style: 'width: 100%; border-collapse: collapse;'}
-          %tr
-            %td{style: 'padding: 10px 0 6px 0;'}
-              %span{style: 'display: inline-block; background: #EDEBF9; color: #4639A8; font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; padding: 5px 12px; border-radius: 999px; text-transform: uppercase;'}
-                Student Course Recap
-          %tr
-            %td{style: 'padding: 6px 0 10px 0;'}
-              %h1{style: 'font-family: Helvetica, Arial, sans-serif; color: #111827; font-size: 30px; font-weight: 700; line-height: 1.2; margin: 0;'}
-                Your Wikipedia contributions made a difference.
-          %tr
-            %td{style: 'padding: 2px 0 18px 0; border-bottom: 1px solid #E5E7EB;'}
-              %p.paragraph{style: 'font-size: 15px; line-height: 1.55; color: #374151; margin: 0 0 8px 0;'}
-                = "Hi #{@recap[:student][:greeting_name]},"
-              %p.paragraph{style: 'font-size: 15px; line-height: 1.55; color: #374151; margin: 0;'}
-                Congratulations on completing
-                = succeed '.' do
-                  %a.link{href: course_url, style: 'color: #4639A8; font-weight: 600;'}= @recap[:course][:title]
-                Thank you for helping make knowledge more accessible. Here's a look at your course contributions.
-
-          %tr
-            %td{style: 'padding: 20px 0 10px 0;'}
-              %h2{style: 'font-family: Helvetica, Arial, sans-serif; color: #111827; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;'}
-                Your impact, at a glance
-              %table{width: '100%', style: 'width: 100%; border-collapse: separate; border-spacing: 0;'}
-                %tr
-                  %td.small-12{width: '32%', style: 'width: 32%; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 16px 14px; vertical-align: top;'}
-                    %div{style: 'font-family: Helvetica, Arial, sans-serif; font-size: 30px; font-weight: 800; color: #111827; line-height: 1.1;'}
-                      %span{style: 'color: #4639A8; font-size: 18px; font-weight: 700; margin-right: 4px; vertical-align: 2px;'} &#9776;
-                      = number_to_human metrics[:live_article_count], delimiter: ','
-                    %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #4B5563; margin-top: 6px;'}
-                      Articles improved
-                  %td.show-for-large{width: '2%', style: 'width: 2%;'}
-                  %td.small-12{width: '32%', style: 'width: 32%; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 16px 14px; vertical-align: top;'}
-                    %div{style: 'font-family: Helvetica, Arial, sans-serif; font-size: 30px; font-weight: 800; color: #111827; line-height: 1.1;'}
-                      %span{style: 'color: #4639A8; font-size: 18px; font-weight: 700; margin-right: 4px; vertical-align: 2px;'} &#9998;
-                      = number_to_human metrics[:words_added], delimiter: ','
-                    %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #4B5563; margin-top: 6px;'}
-                      Words added
-                  %td.show-for-large{width: '2%', style: 'width: 2%;'}
-                  %td.small-12{width: '32%', style: 'width: 32%; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 16px 14px; vertical-align: top;'}
-                    %div{style: 'font-family: Helvetica, Arial, sans-serif; font-size: 30px; font-weight: 800; color: #111827; line-height: 1.1;'}
-                      %span{style: 'color: #4639A8; font-size: 18px; font-weight: 700; margin-right: 4px; vertical-align: 2px;'} &#9673;
-                      = number_to_human metrics[:total_course_period_views], delimiter: ','
-                    %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #4B5563; margin-top: 6px;'}
-                      Article views
-              %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #4B5563; background: #F9FAFB; border-radius: 6px; padding: 8px 12px; margin-top: 10px;'}
-                = "Course period (#{@recap[:course][:start_date]} to #{@recap[:course][:end_date]}): #{number_to_human metrics[:references_added], delimiter: ','} references added · #{number_to_human metrics[:revisions_count], delimiter: ','} revisions"
-
-          - if @recap[:articles].any?
+!!! Strict
+%html{xmlns: 'http://www.w3.org/1999/xhtml', lang: I18n.locale, 'xml:lang': I18n.locale}
+  %head
+    %meta{'http-equiv': 'Content-Type', content: 'text/html; charset=utf-8'}
+    %meta{name: 'viewport', content: 'width=device-width, initial-scale=1.0'}
+    %title= message.subject
+    %link{rel: 'stylesheet', href: 'https://fonts.googleapis.com/css?family=Open+Sans:400,600,700|Source+Sans+Pro:600,700', type: 'text/css'}
+    :css
+      body { margin: 0; padding: 0; background-color: #F0F1F3; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+      table { border-collapse: collapse; }
+      @media only screen and (max-width: 620px) {
+        .email-card { width: 100% !important; border-radius: 0 !important; }
+        .pad-x { padding-left: 20px !important; padding-right: 20px !important; }
+        .kpi-cell { display: block !important; width: 100% !important; box-sizing: border-box !important; margin-bottom: 10px !important; }
+        .kpi-spacer { display: none !important; }
+        .badge-col { display: block !important; text-align: left !important; padding-top: 8px !important; padding-left: 0 !important; }
+        .cta-emblem-col { display: none !important; }
+      }
+  %body{style: 'margin: 0; padding: 0; background-color: #F0F1F3; font-family: "Open Sans", Helvetica, Arial, sans-serif; color: #2C2C2C;'}
+    %table{width: '100%', role: 'presentation', style: 'width: 100%; background-color: #F0F1F3;'}
+      %tr
+        %td{align: 'center', style: 'padding: 28px 12px;'}
+          %table.email-card{width: '600', role: 'presentation', style: 'width: 600px; max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #CED1DD; border-top: 4px solid #676EB4; border-radius: 10px; overflow: hidden;'}
+            -# Top Brand Bar (light tinted WikiEduDashboard strip)
             %tr
-              %td{style: 'padding: 14px 0 8px 0;'}
-                %h2{style: 'font-family: Helvetica, Arial, sans-serif; color: #111827; font-size: 18px; font-weight: 700; margin: 0 0 12px 0;'}
-                  Contribution preview
-                - @recap[:articles].each do |article|
-                  %table{width: '100%', style: 'width: 100%; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; margin-bottom: 10px;'}
-                    %tr
-                      %td{style: 'padding: 13px 15px; vertical-align: middle;'}
-                        %div{style: 'margin-bottom: 6px;'}
-                          %span{style: 'display: inline-block; background: #F3F4F6; color: #6B7280; font-size: 12px; padding: 2px 6px; border-radius: 4px; margin-right: 8px;'} &#9776;
-                          %a.link{href: article[:url], style: 'color: #111827; font-size: 15px; font-weight: 600; text-decoration: none;'}= article[:title]
-                        %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; line-height: 1.4; color: #4B5563; padding-left: 28px;'}
-                          %a.link{href: article[:url], style: 'color: #4639A8;'} View article
-                          - if article[:permalink_url] && article[:permalink_url] != article[:url]
-                            = ' · '
-                            %a.link{href: article[:permalink_url], style: 'color: #4639A8;'} Permanent link
-                          - if article[:diff_url].present?
-                            = ' · '
-                            %a.link{href: article[:diff_url], style: 'color: #4639A8;'} Course diff
-                          - if article[:course_period_views].to_i.positive?
-                            = " · #{number_to_human article[:course_period_views], delimiter: ','} views"
-                      %td{align: 'right', style: 'padding: 13px 15px; vertical-align: middle; text-align: right; white-space: nowrap;'}
-                        %span{style: 'display: inline-block; background: #EDEBF9; color: #4639A8; font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;'}
-                          = article[:new_article] ? 'New article' : 'Mainspace contribution'
+              %td.pad-x{style: 'background-color: #F7F7FC; border-bottom: 1px solid #E5E7F0; padding: 18px 32px;'}
+                %table{width: '100%', role: 'presentation', style: 'width: 100%;'}
+                  %tr
+                    %td{style: 'vertical-align: middle;'}
+                      %table{role: 'presentation'}
+                        %tr
+                          %td{style: 'vertical-align: middle; padding-right: 12px;'}
+                            %img{src: "https://#{dashboard_host}/assets/images/wiki-logo.png", alt: 'Wiki Education', width: '36', height: '36', style: 'display: block; border-radius: 4px;'}
+                          %td{style: 'vertical-align: middle;'}
+                            %div{style: 'font-family: "Source Sans Pro", Helvetica, Arial, sans-serif; color: #2C2C2C; font-size: 14.5px; font-weight: 700; line-height: 1.2;'}
+                              Wiki Education Dashboard
+                            %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; color: #6B7280; font-size: 12px; line-height: 1.3;'}
+                              Wikipedia Student Program
+                    %td{align: 'right', style: 'vertical-align: middle; text-align: right;'}
+                      %span{style: 'display: inline-block; background-color: #EDEBF9; color: #4639A8; border: 1px solid #D8D4F2; font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: 0.7px; padding: 4px 10px; border-radius: 999px; text-transform: uppercase;'}
+                        Student Course Recap
 
-          %tr
-            %td{style: 'padding: 14px 0 18px 0;'}
-              %table{width: '100%', style: 'width: 100%; background: #EFEFF9; border-radius: 10px;'}
-                %tr
-                  %td.show-for-large{width: '88', align: 'center', style: 'width: 88px; padding: 20px 14px; vertical-align: middle; text-align: center; border-right: 1px solid #D8D4F2;'}
-                    %div{style: 'display: inline-block; width: 54px; height: 54px; line-height: 54px; border-radius: 27px; background: #FFFFFF; border: 1px solid #D8D4F2; color: #374151; font-family: Georgia, serif; font-size: 26px; font-weight: 700; text-align: center;'}
-                      W
-                  %td.small-12{style: 'padding: 20px 20px; vertical-align: middle;'}
-                    %h2{style: 'font-family: Helvetica, Arial, sans-serif; color: #111827; font-size: 17px; font-weight: 700; margin: 0 0 6px 0;'}
-                      Keep your Wikipedia journey going
-                    %p{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; color: #374151; font-size: 14px; line-height: 1.5; margin: 0 0 14px 0;'}
-                      Your account is still active. Explore topics you care about and keep improving Wikipedia, even after the course ends.
-                    %a{href: 'https://en.wikipedia.org/wiki/Wikipedia:Task_Center', style: 'display: inline-block; background: #4639A8; color: #FFFFFF; font-family: Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 600; padding: 10px 18px; border-radius: 6px; text-decoration: none;'}
-                      Explore editing tasks
+            -# Intro Letter Block
+            %tr
+              %td.pad-x{style: 'padding: 26px 32px 20px 32px; border-bottom: 1px solid #EAECEF;'}
+                %h1{style: 'font-family: "Source Sans Pro", Helvetica, Arial, sans-serif; color: #2C2C2C; font-size: 26px; font-weight: 700; line-height: 1.24; margin: 0 0 14px 0;'}
+                  You made your mark on Wikipedia.
+                %p{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #4B5563; margin: 0 0 8px 0;'}
+                  = "Hi #{@recap[:student][:greeting_name]},"
+                %p{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.65; color: #374151; margin: 0;'}
+                  Your work is now part of Wikipedia. Through
+                  = succeed ',' do
+                    %a{href: course_url, style: 'color: #4639A8; font-weight: 600; text-decoration: underline;'}= @recap[:course][:title]
+                  you researched topics, improved articles, and shared knowledge with readers around the world. Here's a look at what you contributed, the articles you worked on, and the impact your edits have made.
 
-          %tr
-            %td{style: 'padding: 0 0 14px 0;'}
-              %p.paragraph{style: 'font-size: 15px; line-height: 1.5; color: #374151; margin: 0;'}
-                Best regards,
-                %br
-                %strong{style: 'color: #111827;'} The Wiki Education Team
+            -# Stats Cards Section
+            %tr
+              %td.pad-x{style: 'padding: 22px 32px 12px 32px;'}
+                %h2{style: 'font-family: "Source Sans Pro", Helvetica, Arial, sans-serif; color: #2C2C2C; font-size: 17px; font-weight: 700; margin: 0 0 14px 0;'}
+                  Your contributions, at a glance
+                %table{width: '100%', role: 'presentation', style: 'width: 100%; border-collapse: separate; border-spacing: 0;'}
+                  %tr
+                    %td.kpi-cell{width: '31.5%', style: 'width: 31.5%; background-color: #FFFFFF; border: 1px solid #CED1DD; border-top: 3px solid #5248AF; border-radius: 8px; padding: 14px 14px 16px 14px; vertical-align: top;'}
+                      %table{role: 'presentation', style: 'margin-bottom: 8px;'}
+                        %tr
+                          %td{style: 'width: 26px; height: 26px; background-color: #EDEBF9; color: #4639A8; border-radius: 6px; text-align: center; vertical-align: middle; font-size: 13px; font-weight: 700;'}
+                            &#9776;
+                      %div{style: 'font-family: "Source Sans Pro", Helvetica, Arial, sans-serif; font-size: 28px; font-weight: 700; color: #2C2C2C; line-height: 1.1;'}
+                        = number_to_human metrics[:live_article_count], delimiter: ','
+                      %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 600; color: #595959; margin-top: 5px;'}
+                        Articles edited
+                    %td.kpi-spacer{width: '2.75%', style: 'width: 2.75%;'}
+                    %td.kpi-cell{width: '31.5%', style: 'width: 31.5%; background-color: #FFFFFF; border: 1px solid #CED1DD; border-top: 3px solid #359178; border-radius: 8px; padding: 14px 14px 16px 14px; vertical-align: top;'}
+                      %table{role: 'presentation', style: 'margin-bottom: 8px;'}
+                        %tr
+                          %td{style: 'width: 26px; height: 26px; background-color: #EAF4F1; color: #1F6757; border-radius: 6px; text-align: center; vertical-align: middle; font-size: 13px; font-weight: 700;'}
+                            &#9998;
+                      %div{style: 'font-family: "Source Sans Pro", Helvetica, Arial, sans-serif; font-size: 28px; font-weight: 700; color: #2C2C2C; line-height: 1.1;'}
+                        = number_to_human metrics[:words_added], delimiter: ','
+                      %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 600; color: #595959; margin-top: 5px;'}
+                        Words added
+                    %td.kpi-spacer{width: '2.75%', style: 'width: 2.75%;'}
+                    %td.kpi-cell{width: '31.5%', style: 'width: 31.5%; background-color: #FFFFFF; border: 1px solid #CED1DD; border-top: 3px solid #1F6F95; border-radius: 8px; padding: 14px 14px 16px 14px; vertical-align: top;'}
+                      %table{role: 'presentation', style: 'margin-bottom: 8px;'}
+                        %tr
+                          %td{style: 'width: 26px; height: 26px; background-color: #E8F3F8; color: #1F6F95; border-radius: 6px; text-align: center; vertical-align: middle; font-size: 13px; font-weight: 700;'}
+                            &#9673;
+                      %div{style: 'font-family: "Source Sans Pro", Helvetica, Arial, sans-serif; font-size: 28px; font-weight: 700; color: #2C2C2C; line-height: 1.1;'}
+                        = number_to_human metrics[:total_course_period_views], delimiter: ','
+                      %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 600; color: #595959; margin-top: 5px;'}
+                        Article views
 
-          %tr
-            %td{style: 'border-top: 1px solid #E5E7EB; padding-top: 14px;'}
-              %table{width: '100%', style: 'width: 100%;'}
-                %tr
-                  %td{width: '26', style: 'width: 26px; vertical-align: top; padding-top: 2px;'}
-                    %span{style: 'display: inline-block; width: 18px; height: 18px; line-height: 18px; border-radius: 9px; border: 1px solid #4B5563; color: #374151; font-size: 11px; font-weight: 700; text-align: center;'}
-                      i
-                  %td
-                    %p.info{style: 'font-size: 12.5px; color: #374151; line-height: 1.5; margin: 0 0 12px 0;'}
-                      This recap summarizes your contributions after the course. Article views represent total views of each article during the course period, not views caused only by your edits.
-              %div{style: 'text-align: center; padding-bottom: 6px;'}
-                %a.link{href: 'https://dashboard.wikiedu.org/feedback?subject=student-recap-email', style: 'color: #4639A8; font-size: 13px; font-weight: 600;'}
-                  Share feedback about this recap
+                %table{width: '100%', role: 'presentation', style: 'width: 100%; background-color: #F4F5F9; border: 1px solid #E5E7F0; border-radius: 6px; margin-top: 12px;'}
+                  %tr
+                    %td{style: 'padding: 9px 14px; font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #4B5563;'}
+                      %strong{style: 'color: #2C2C2C;'}= "#{number_to_human metrics[:references_added], delimiter: ','} references added"
+                      = ' · '
+                      %strong{style: 'color: #2C2C2C;'}= "#{number_to_human metrics[:revisions_count], delimiter: ','} revisions"
+                    %td{align: 'right', style: 'padding: 9px 14px; font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #6B7280; text-align: right;'}
+                      = "#{@recap[:course][:start_date]} – #{@recap[:course][:end_date]}"
+
+            -# Edited Articles Section
+            - if @recap[:articles].any?
+              %tr
+                %td.pad-x{style: 'padding: 14px 32px 10px 32px;'}
+                  %h2{style: 'font-family: "Source Sans Pro", Helvetica, Arial, sans-serif; color: #2C2C2C; font-size: 17px; font-weight: 700; margin: 0 0 12px 0;'}
+                    Words worth revisiting
+                  - @recap[:articles].each do |article|
+                    - badge_bg = article[:new_article] ? '#EAF4F1' : '#EDEBF9'
+                    - badge_fg = article[:new_article] ? '#1F6757' : '#4639A8'
+                    - badge_border = article[:new_article] ? '#C7E3DA' : '#D8D4F2'
+                    - accent_color = article[:new_article] ? '#359178' : '#676EB4'
+                    %table{width: '100%', role: 'presentation', style: "width: 100%; background-color: #FFFFFF; border: 1px solid #CED1DD; border-left: 4px solid #{accent_color}; border-radius: 8px; margin-bottom: 10px;"}
+                      %tr
+                        %td{style: 'padding: 14px 16px; vertical-align: middle;'}
+                          %div{style: 'margin-bottom: 6px;'}
+                            %a{href: article[:url], style: 'font-family: "Source Sans Pro", Helvetica, Arial, sans-serif; color: #2C2C2C; font-size: 15.5px; font-weight: 700; text-decoration: none;'}= article[:title]
+                          %div{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; line-height: 1.45; color: #595959;'}
+                            %a{href: article[:url], style: 'color: #4639A8; font-weight: 600; text-decoration: underline;'} View article
+                            - if article[:permalink_url] && article[:permalink_url] != article[:url]
+                              = ' · '
+                              %a{href: article[:permalink_url], style: 'color: #4639A8; font-weight: 600; text-decoration: underline;'} Permanent link
+                            - if article[:diff_url].present?
+                              = ' · '
+                              %a{href: article[:diff_url], style: 'color: #4639A8; font-weight: 600; text-decoration: underline;'} Course diff
+                            - if article[:course_period_views].to_i.positive?
+                              = ' · '
+                              %span{style: 'white-space: nowrap;'}= "#{number_to_human article[:course_period_views], delimiter: ','} views"
+                        %td.badge-col{align: 'right', style: 'padding: 14px 16px 14px 8px; vertical-align: middle; text-align: right; white-space: nowrap;'}
+                          %span{style: "display: inline-block; background-color: #{badge_bg}; color: #{badge_fg}; border: 1px solid #{badge_border}; font-family: \"Open Sans\", Helvetica, Arial, sans-serif; font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px;"}
+                            = article[:new_article] ? 'New article' : 'Mainspace contribution'
+
+            -# Soft Lavender WikiEdu CTA Card with W Medallion
+            %tr
+              %td.pad-x{style: 'padding: 12px 32px 24px 32px;'}
+                %table{width: '100%', role: 'presentation', style: 'width: 100%; background-color: #EFEFF9; border: 1px solid #D8D4F2; border-radius: 10px;'}
+                  %tr
+                    %td.cta-emblem-col{width: '92', align: 'center', style: 'width: 92px; padding: 22px 14px; vertical-align: middle; text-align: center; border-right: 1px solid #D8D4F2;'}
+                      %div{style: 'display: inline-block; width: 54px; height: 54px; line-height: 54px; border-radius: 27px; background-color: #FFFFFF; border: 2px solid #D8D4F2; color: #374151; font-family: Georgia, serif; font-size: 26px; font-weight: 700; text-align: center;'}
+                        W
+                    %td{style: 'padding: 22px 24px; vertical-align: middle;'}
+                      %h2{style: 'font-family: "Source Sans Pro", Helvetica, Arial, sans-serif; color: #2C2C2C; font-size: 17.5px; font-weight: 700; margin: 0 0 6px 0;'}
+                        Your Wikipedia journey doesn't have to end here.
+                      %p{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; color: #374151; font-size: 14px; line-height: 1.55; margin: 0 0 14px 0;'}
+                        There's always more to learn, improve, and contribute. Keep exploring topics that interest you and help make Wikipedia better, one edit at a time.
+                      %a{href: 'https://en.wikipedia.org/wiki/Wikipedia:Task_Center', style: 'display: inline-block; background-color: #4639A8; color: #FFFFFF; font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 13.5px; font-weight: 700; padding: 10px 18px; border-radius: 6px; text-decoration: none;'}
+                        Make Your Next Edit
+
+            -# Sign-off
+            %tr
+              %td.pad-x{style: 'padding: 0 32px 22px 32px;'}
+                %p{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 14.5px; line-height: 1.55; color: #374151; margin: 0 0 8px 0;'}
+                  Thanks for being part of the work that makes Wikipedia better.
+                %p{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 14.5px; line-height: 1.55; color: #4B5563; margin: 0;'}
+                  Keep editing,
+                  %br
+                  %strong{style: 'color: #2C2C2C;'} The Wiki Education Team
+
+            -# Grounded Footer Strip
+            %tr
+              %td.pad-x{style: 'background-color: #FAFAFA; border-top: 1px solid #E5E7EB; padding: 18px 32px;'}
+                %table{width: '100%', role: 'presentation', style: 'width: 100%;'}
+                  %tr
+                    %td{width: '26', style: 'width: 26px; vertical-align: top; padding-top: 2px;'}
+                      %span{style: 'display: inline-block; width: 18px; height: 18px; line-height: 18px; border-radius: 9px; border: 1px solid #6B7280; color: #4B5563; font-size: 11px; font-weight: 700; text-align: center;'}
+                        i
+                    %td
+                      %p{style: 'font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12px; color: #595959; line-height: 1.55; margin: 0 0 12px 0;'}
+                        Article view counts reflect the total views received by the listed articles during the course period. They include all readership and should not be interpreted as views generated exclusively by student contributions.
+                %div{style: 'text-align: center; font-family: "Open Sans", Helvetica, Arial, sans-serif; font-size: 12.5px; padding-top: 2px;'}
+                  %a{href: course_url, style: 'color: #4639A8; font-weight: 600; text-decoration: underline;'} View course on Dashboard
+                  %span{style: 'color: #9CA3AF; padding: 0 8px;'} ·
+                  %a{href: "https://#{dashboard_host}/feedback?subject=student-recap-email", style: 'color: #4639A8; font-weight: 600; text-decoration: underline;'}
+                    Have a thought to share? We'd love your feedback.
