@@ -93,7 +93,6 @@ export default [
       'i18next/no-literal-string': ['warn', { message: 'Use I18n over string literals for localization' }],
 
       'no-empty-pattern': 'off',
-      'no-prototype-builtins': 'off',
       'react/display-name': 'off',
       'react/no-string-refs': 'off',
       'react/jsx-no-target-blank': 'off',
