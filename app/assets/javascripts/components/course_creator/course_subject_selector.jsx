@@ -18,12 +18,10 @@ const CourseSubjectSelector = ({ updateCourse }) => {
         const topicsEntry = jsonObj.find(entry => entry.key === 'topics');
         const subjectOptions = topicsEntry.options;
         Object.keys(subjectOptions).forEach((key) => {
-          if (subjectOptions.hasOwnProperty(key)) {
-            opts.push({
-              value: subjectOptions[key].title,
-              label: subjectOptions[key].title
-            });
-          }
+          opts.push({
+            value: subjectOptions[key].title,
+            label: subjectOptions[key].title
+          });
         });
         setOptions(opts);
       });
