@@ -7,6 +7,12 @@
     flex-wrap nowrap
     align-items center
     gap 12px
+    // At phone widths the section header stacks, so the filters go below
+    // the heading instead of being pulled up over it.
+    +below(tablet)
+      float none
+      flex-wrap wrap
+      margin-top 10px
     b
       margin-right: 10px
     select
@@ -16,8 +22,6 @@
     .sort-container
       position unset
       height 40px
-      +below(tablet)
-        position absolute
 
   // View column header with segmented control toggle
   .view-column-header
