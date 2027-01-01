@@ -48,7 +48,7 @@ describe 'Private course visibility', type: :request do
   describe 'unsubmitted courses' do
     it 'leaves the course out for a logged-out visitor' do
       get '/unsubmitted_courses'
-      expect(response.status).to eq(200)
+      expect(response).to have_http_status(:unauthorized)
       expect(lists_private_course?).to be false
     end
 

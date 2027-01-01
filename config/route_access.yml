@@ -580,7 +580,7 @@ training_modules_users#verify_exercise_article: signed_in
 training_status#show: public  # {} unless the user's own, or an editor asking about a participant
 training_status#user: public  # {} unless the user's own status, or an admin
 
-unsubmitted_courses#index: public
+unsubmitted_courses#index: admin
 
 update_username#index: signed_in
 update_username#update: signed_in
