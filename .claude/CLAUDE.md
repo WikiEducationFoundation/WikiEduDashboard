@@ -14,6 +14,7 @@ even if the current client does not automatically discover that directory:
 
 - Commit changes: `.claude/skills/commit/SKILL.md`
 - Review or revisit a pull request: `.claude/skills/review-pr/SKILL.md`
+- Triage the open pull request list: `.claude/skills/triage-prs/SKILL.md`
 - Prepare a pull request: `.claude/skills/prepare-pr/SKILL.md`
 - Write browser-based feature specs: `.claude/skills/feature-spec/SKILL.md`
 - Investigate a slow or stuck course update: `.claude/skills/course-update-recon/SKILL.md`
@@ -219,7 +220,8 @@ different agent.
 
 Always use the `review-pr` skill in `.claude/skills/review-pr/SKILL.md` when
 reviewing or revisiting a pull request. Load it immediately — do not gather PR
-data manually first.
+data manually first. To go through the open PR list, or decide what to review
+next, use the `triage-prs` skill in the same way.
 
 ## Commit messages
 

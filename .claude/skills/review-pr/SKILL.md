@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Walk through a structured PR review workflow. Use this skill when reviewing a pull request, triaging PRs, or starting a code review.
+description: Walk through a structured PR review workflow. Use this skill when reviewing or re-reviewing a pull request, or a few small related ones together, or when starting a code review. To go through the open PR list as a whole, use triage-prs instead.
 ---
 
 # Review PR
@@ -9,15 +9,22 @@ A structured workflow for reviewing pull requests. The coding agent surfaces
 information and runs commands, and closes with its own merge verdict (see
 Phase 7); the reviewer makes all final decisions.
 
-In clients with skill commands, invoke as `/review-pr` (to list open PRs) or
-`/review-pr 6797` (specific PR). In other clients, ask to use the `review-pr`
-workflow and provide the PR number when applicable.
+In clients with skill commands, invoke as `/review-pr` (to take the next PR on
+the worklist), `/review-pr 6797` (specific PR) or `/review-pr 7421 7430` (small
+related PRs; see "Reviewing several PRs together"). In other clients, ask to use
+the `review-pr` workflow and provide the PR numbers when applicable.
 
 ---
 
 ## Phase 1: Select and orient
 
-If a PR number was given as `$ARGUMENTS`, use it. Otherwise:
+The `triage-prs` skill leaves a worklist in `.claude/notes/pr-worklist.md`. If it
+exists, read the entry for this PR before anything else: it holds context and
+decisions that the PR itself doesn't show. Check anything it says about the PR's
+state, which may have changed since.
+
+If one or more PR numbers were given as `$ARGUMENTS`, use them. Otherwise, suggest
+the first entry left under the worklist's "Reviews". If there is no worklist:
 
 ```bash
 gh pr list --state open --json number,title,author,createdAt,additions,deletions,changedFiles --template '{{range .}}#{{.number}}  {{.title}}  ({{.author.login}}, +{{.additions}}/−{{.deletions}}, {{.changedFiles}} files, {{timeago .createdAt}}){{"\n"}}{{end}}'
@@ -406,6 +413,30 @@ back to the previous branch:
 ```bash
 git checkout master
 ```
+
+If the PR is on the worklist, delete its entry once the review is posted or the
+reviewer decides not to post one. If something is still undecided, move it to
+the worklist's "Decisions" with the question and who can answer it. Delete the
+file when nothing is left on it.
+
+---
+
+## Reviewing several PRs together
+
+For small PRs that change the same feature or files and could all merge. Follow
+the workflow above, with these differences:
+
+- Give each PR its own `review/<number>` branch, checklist and verdict.
+- Do the orientation and diff walkthrough together, so that differences in
+  approach stand out.
+- Check that they work together: merge them all into a temporary branch from
+  master and run the affected specs there. If the order they merge in matters,
+  say so in the verdicts. Delete the branch afterwards.
+- Post a separate review on each PR. Each author should be able to act on theirs
+  without reading the other.
+
+If one turns out to be large, or the PRs solve the same problem in competing
+ways, stop and tell the reviewer. Competing PRs are settled in triage.
 
 ---
 

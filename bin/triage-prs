@@ -1,0 +1,477 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Report the state of every open pull request, sorted by whose turn it is, with
+# the signals that decide what to do next: CI, conflicts, linked issues, merged
+# work that may have replaced the PR, and open PRs that overlap with it.
+#
+# Usage:
+#   bin/triage-prs              # every open PR
+#   bin/triage-prs 6896 6754    # only these (overlaps still cover every open PR)
+#   bin/triage-prs --json       # the same data as JSON, with descriptions and comments
+#
+# It only reads: it calls the GitHub API through `gh` and fetches origin/master.
+# How to act on the report is in .claude/skills/triage-prs/SKILL.md.
+
+require 'date'
+require 'json'
+require 'open3'
+require 'time'
+
+OWNER = 'WikiEducationFoundation'
+REPO = 'WikiEduDashboard'
+
+module GitHub
+  THREADS = 4
+
+  module_function
+
+  def api(*args)
+    out, err, status = Open3.capture3('gh', 'api', *args)
+    abort "gh api failed: #{err.strip.empty? ? out : err}" unless status.success?
+    JSON.parse(out)
+  end
+
+  def graphql(selection)
+    query = %(query{repository(owner:"#{OWNER}",name:"#{REPO}"){#{selection}}})
+    out, err, = Open3.capture3('gh', 'api', 'graphql', '-f', "query=#{query}")
+    response = out.empty? ? {} : JSON.parse(out)
+    # A mention of a number that doesn't exist is an error for that number only.
+    errors = (response['errors'] || []).reject { |e| e['type'] == 'NOT_FOUND' }
+    data = response.dig('data', 'repository')
+    abort "GitHub query failed: #{errors.any? ? errors : err}" if data.nil? || errors.any?
+    data
+  end
+
+  # Look up many numbers at once: `field` is the GraphQL field that takes a number.
+  def lookup(numbers, field, selection, batch: 8)
+    in_threads(numbers.each_slice(batch).to_a) do |slice|
+      graphql(slice.map { |n| "n#{n}:#{field}(number:#{n}){#{selection}}" }.join(' ')).values
+    end.flatten.compact
+  end
+
+  def in_threads(items, &block)
+    queue = items.each_with_index.to_a
+    results = Array.new(items.size)
+    lock = Mutex.new
+    Array.new(THREADS) do
+      Thread.new do
+        while (item, index = lock.synchronize { queue.shift })
+          results[index] = block.call(item)
+        end
+      end
+    end.each(&:join)
+    results
+  end
+end
+
+# GitHub's times are in UTC; day counts and deadlines should follow the local date.
+def local_time(string) = Time.parse(string).localtime
+
+class PullRequest
+  SELECTION = <<~GRAPHQL
+    number title url body isDraft createdAt mergeable headRefOid changedFiles
+    author{login} authorAssociation labels(first:20){nodes{name}}
+    closingIssuesReferences(first:10){nodes{number}}
+    files(first:100){nodes{path additions deletions}}
+    commits(last:100){nodes{commit{oid committedDate messageHeadline parents{totalCount}}}}
+    head:commits(last:1){nodes{commit{statusCheckRollup{contexts(first:50){nodes{
+      __typename
+      ...on CheckRun{name status conclusion}
+      ...on StatusContext{context state}
+    }}}}}}
+    comments(last:50){nodes{author{login __typename} authorAssociation createdAt body url}}
+    reviews(last:50){nodes{author{login __typename} authorAssociation submittedAt state body url commit{oid}}}
+    timelineItems(last:50,itemTypes:[READY_FOR_REVIEW_EVENT,CONVERT_TO_DRAFT_EVENT,
+        HEAD_REF_FORCE_PUSHED_EVENT]){nodes{
+      __typename
+      ...on ReadyForReviewEvent{createdAt actor{login}}
+      ...on ConvertToDraftEvent{createdAt actor{login}}
+      ...on HeadRefForcePushedEvent{createdAt actor{login}}
+    }}
+  GRAPHQL
+  TEAM = %w[OWNER MEMBER COLLABORATOR].freeze
+  FAILED = %w[FAILURE TIMED_OUT STARTUP_FAILURE CANCELLED ERROR].freeze
+  # Files that many unrelated PRs touch, so sharing one says nothing.
+  SHARED_FILES = %r{\Aconfig/locales/|\Adb/schema\.rb\z|\.lock\z|\Apackage\.json\z|\AGemfile\z}
+  # Real code, but changed so often that sharing it doesn't make two PRs related.
+  BUSY_FILES = %w[config/routes.rb app/models/course.rb].freeze
+  KINDS = {
+    'ui' => /\.(jsx|haml|erb|styl)\z/,
+    'copy' => %r{\Aconfig/locales/en\.yml\z},
+    'email' => /mailer/,
+    'migration' => %r{\Adb/migrate/},
+    'dependencies' => /\A(Gemfile|package\.json)/
+  }.freeze
+  STALE_DAYS = 30
+  # The wording the skill uses in its nudges, which is how a later run finds the deadline.
+  DEADLINE = /no update by ([A-Z][a-z]+ \d{1,2})(?:, (\d{4}))?/
+
+  attr_reader :data
+
+  def initialize(data, me:, unapproved_shas:)
+    @data = data
+    @me = me
+    @ci_unapproved = unapproved_shas.include?(data['headRefOid'])
+  end
+
+  def number = data['number']
+  def draft? = data['isDraft']
+  def own? = author == @me
+  def author = data.dig('author', 'login') || 'ghost'
+  def labels = nodes('labels').map { |l| l['name'] }
+  def files = nodes('files').map { |f| f['path'] }
+  def own_files = files.grep_v(SHARED_FILES) - BUSY_FILES
+  def conflict? = data['mergeable'] == 'CONFLICTING'
+  def blocked? = labels.include?('blocked')
+
+  def turn
+    return :own if own?
+    return :ci_approval if @ci_unapproved
+    return draft_turn if draft?
+    return :not_viable if conflict? || failed_checks.any?
+    return :merge if approved? && !work_since_review?
+    return :first_review if last_review.nil? && !waiting_on_author?
+    return :rereview if last_review && (work_since_review? || ready_since_review?)
+    waiting_on_author? ? :author : :reply
+  end
+
+  # Days since the side whose turn it isn't last did something.
+  def waiting_days
+    since = turn == :author ? last_activity : (last_author_activity || created)
+    (Date.today - since.to_date).to_i
+  end
+
+  def created = local_time(data['createdAt'])
+
+  # [additions + deletions, label], leaving out locale files and lockfiles.
+  def size
+    lines = nodes('files').reject { |f| f['path'].match?(SHARED_FILES) }
+                          .sum { |f| f['additions'] + f['deletions'] }
+    label = { 50 => 'small', 300 => 'medium' }.find { |max, _| lines <= max }&.last || 'large'
+    [lines, label]
+  end
+
+  def kinds = KINDS.select { |_, pattern| files.any?(pattern) }.keys
+
+  # A check that failed in one run and passed in another at the same commit is
+  # reported as flaky, not failed: CI runs once for the push and once for the PR.
+  def failed_checks
+    checks.select { |_, results| results.any? { |r| FAILED.include?(r) } }
+          .reject { |_, results| results.include?('SUCCESS') }.keys
+  end
+
+  def ci
+    return 'CI awaiting approval to run' if @ci_unapproved
+    return 'no CI run' if checks.empty?
+    return "CI failing: #{failed_checks.join(', ')}" if failed_checks.any?
+    return 'CI running' if checks.values.flatten.include?('PENDING')
+    flaky = checks.select { |_, results| results.any? { |r| FAILED.include?(r) } }.keys
+    flaky.any? ? "CI passing on one of two runs (#{flaky.join(', ')})" : 'CI passing'
+  end
+
+  def last_review
+    @last_review ||= team_reviews.last
+  end
+
+  def review_summary
+    return 'never reviewed' unless last_review
+    state = last_review['state'].downcase.tr('_', ' ')
+    "#{state} #{last_review['submittedAt'][0, 10]} by #{last_review['author']['login']}" \
+      "#{", then #{since_review}" if since_review}"
+  end
+
+  # The author's latest message, if nobody on the team has said anything since. On
+  # your own PRs, the latest message from someone else that you haven't answered.
+  def unanswered_message
+    theirs, ours = messages.partition { |m| own? ? m[:author] != @me : m[:author] == author }
+    answered_at = own? ? ours.last&.fetch(:at) : last_team_activity
+    theirs.last if theirs.any? && (answered_at.nil? || theirs.last[:at] > answered_at)
+  end
+
+  def deadline
+    nudge = messages.reverse.find { |m| m[:team] && m[:body].match?(DEADLINE) }
+    return if nudge.nil? || (last_author_activity && last_author_activity > nudge[:at])
+    day, year = nudge[:body].match(DEADLINE).captures
+    date = Date.parse("#{day} #{year || nudge[:at].year}")
+    year.nil? && date < nudge[:at].to_date ? date.next_year : date
+  end
+
+  # What the stale-PR clock says. It only runs while it's the author's turn, and
+  # not for the team's own work in progress.
+  def clock
+    return if turn != :author || TEAM.include?(data['authorAssociation'])
+    return 'on hold (blocked label)' if blocked?
+    return "nudged, close if nothing by #{deadline}" if deadline && deadline >= Date.today
+    return "CLOSE DUE: nudge deadline #{deadline} passed" if deadline
+    "NUDGE DUE: quiet for #{waiting_days} days" if waiting_days >= STALE_DAYS
+  end
+
+  # Issues the PR says it closes, or failing that, every number it mentions.
+  def issue_numbers
+    closing = nodes('closingIssuesReferences').map { |i| i['number'] }
+    return closing if closing.any?
+    text = "#{data['title']}\n#{data['body']}"
+    text.scan(%r{(?:#|WikiEduDashboard/issues/)(\d{2,5})\b}).flatten.map(&:to_i).uniq - [number]
+  end
+
+  def last_work_at
+    work = commits.reject { |c| c.dig('parents', 'totalCount') > 1 }
+    local_time((work.last || commits.last)['committedDate'])
+  end
+
+  def pushed_but_still_draft?
+    draft? && last_review && work_since_review? && !waiting_on_author?
+  end
+
+  private
+
+  def nodes(field) = data.dig(field, 'nodes').compact
+
+  def commits = nodes('commits').map { |n| n['commit'] }
+
+  def draft_turn = unanswered_message ? :reply : :author
+
+  def checks
+    @checks ||= begin
+      rollup = nodes('head').first&.dig('commit', 'statusCheckRollup', 'contexts', 'nodes') || []
+      rollup.group_by { |c| c['name'] || c['context'] }.transform_values do |runs|
+        runs.map { |r| (r['conclusion'] || r['state'] || 'PENDING').then { |s| s.empty? ? 'PENDING' : s } }
+      end
+    end
+  end
+
+  def team?(node)
+    login = node.dig('author', 'login')
+    login != author && (login == @me || TEAM.include?(node['authorAssociation']))
+  end
+
+  def team_reviews
+    nodes('reviews').select { |r| team?(r) && !%w[PENDING DISMISSED].include?(r['state']) }
+  end
+
+  def approved?
+    team_reviews.reverse.find { |r| r['state'] != 'COMMENTED' }&.fetch('state') == 'APPROVED'
+  end
+
+  # Compares commits, not dates: a commit can be older than the review and pushed after it.
+  def since_review
+    return if last_review.nil? || last_review.dig('commit', 'oid') == data['headRefOid']
+    reviewed = commits.index { |c| c['oid'] == last_review.dig('commit', 'oid') }
+    return 'rebased or force-pushed' if reviewed.nil?
+    newer = commits[(reviewed + 1)..].reject { |c| c.dig('parents', 'totalCount') > 1 }
+    newer.empty? ? 'only merged master' : "#{newer.size} new commit#{'s' if newer.size > 1}"
+  end
+
+  def work_since_review? = ![nil, 'only merged master'].include?(since_review)
+
+  def ready_since_review?
+    events('ReadyForReviewEvent').any? { |at, _| at > local_time(last_review['submittedAt']) }
+  end
+
+  def waiting_on_author?
+    last_team_activity && (last_author_activity.nil? || last_team_activity > last_author_activity)
+  end
+
+  def messages
+    @messages ||= (nodes('comments') + nodes('reviews')).filter_map do |m|
+      next if m['state'] == 'PENDING' || m.dig('author', '__typename') == 'Bot'
+      { author: m.dig('author', 'login'), team: team?(m), body: m['body'], url: m['url'],
+        at: local_time(m['createdAt'] || m['submittedAt']) }
+    end.sort_by { |m| m[:at] }
+  end
+
+  def events(type)
+    nodes('timelineItems').select { |e| e['__typename'] == type }
+                          .map { |e| [local_time(e['createdAt']), e.dig('actor', 'login')] }
+  end
+
+  def last_team_activity
+    drafted = events('ConvertToDraftEvent').reject { |_, actor| actor == author }.map(&:first)
+    (messages.select { |m| m[:team] }.map { |m| m[:at] } + drafted).max
+  end
+
+  def last_author_activity
+    actions = events('ReadyForReviewEvent') + events('HeadRefForcePushedEvent') +
+              events('ConvertToDraftEvent')
+    (messages.map { |m| [m[:at], m[:author]] } + actions)
+      .select { |_, actor| actor == author }.map(&:first).push(last_work_at).max
+  end
+
+  def last_activity = [last_team_activity, last_author_activity, created].compact.max
+end
+
+# Finds what may have made a PR unnecessary or out of date, and what it overlaps with.
+class Context
+  ISSUE = <<~GRAPHQL
+    __typename
+    ...on Issue{number title state closedAt timelineItems(last:60,
+        itemTypes:[CROSS_REFERENCED_EVENT]){nodes{...on CrossReferencedEvent{source{
+      ...on PullRequest{number title state mergedAt}
+    }}}}}
+  GRAPHQL
+
+  def initialize(prs)
+    @prs = prs
+    numbers = prs.flat_map(&:issue_numbers).uniq
+    @issues = GitHub.lookup(numbers, 'issueOrPullRequest', ISSUE, batch: 15)
+                    .select { |i| i['__typename'] == 'Issue' }.to_h { |i| [i['number'], i] }
+  end
+
+  def issues(pr) = pr.issue_numbers.filter_map { |n| @issues[n] }
+
+  # PRs that mention the same issue and merged after this one was opened.
+  def merged_for_same_issue(pr)
+    issues(pr).flat_map { |issue| issue.dig('timelineItems', 'nodes').filter_map { |n| n['source'] } }
+              .select { |s| s['mergedAt'] && local_time(s['mergedAt']) > pr.created }
+              .reject { |s| s['number'] == pr.number }.uniq { |s| s['number'] }
+  end
+
+  # What has landed on master in the PR's files since its last commit.
+  def master_changes(pr)
+    paths = pr.own_files
+    return [] if paths.empty? || paths.size > 60
+    out, = Open3.capture2('git', 'log', '--first-parent', '--format=%h %cs %s',
+                          "--since=#{pr.last_work_at.iso8601}", 'origin/master', '--', *paths)
+    out.lines(chomp: true)
+  end
+
+  def overlaps(pr)
+    (@prs - [pr]).filter_map do |other|
+      issue = (issues(pr) & issues(other)).first
+      shared = pr.own_files & other.own_files
+      next if issue.nil? && shared.empty?
+      reason = issue ? "both mention issue ##{issue['number']}" : "both change #{shared.first}"
+      "##{other.number}#{' (draft)' if other.draft?}: #{reason}"
+    end
+  end
+end
+
+class Report
+  SECTIONS = {
+    reply: 'Reply owed to the author',
+    ci_approval: 'CI needs approval before it can run',
+    not_viable: 'Marked ready, but has conflicts or failing CI',
+    merge: 'Approved, nothing new since',
+    rereview: 'Re-review owed',
+    first_review: 'Ready, never reviewed',
+    author: "Author's turn",
+    own: 'Your own PRs'
+  }.freeze
+
+  def initialize(prs, context)
+    @prs = prs
+    @context = context
+  end
+
+  def to_s
+    drafts = @prs.count(&:draft?)
+    header = "#{@prs.size} open PRs (#{@prs.size - drafts} ready, #{drafts} draft), #{Date.today}"
+    header += "\nSeveral open at once: #{busy_authors}" unless busy_authors.empty?
+    sections = SECTIONS.filter_map do |turn, title|
+      prs = @prs.select { |pr| pr.turn == turn }.sort_by { |pr| -pr.waiting_days }
+      "## #{title} (#{prs.size})\n\n#{prs.map { |pr| entry(pr) }.join("\n\n")}" if prs.any?
+    end
+    [header, *sections].join("\n\n")
+  end
+
+  def to_json(*)
+    JSON.pretty_generate(@prs.map do |pr|
+      pr.data.merge('turn' => pr.turn, 'waitingDays' => pr.waiting_days, 'ci' => pr.ci,
+                    'clock' => pr.clock, 'linkedIssues' => @context.issues(pr),
+                    'mergedForSameIssue' => @context.merged_for_same_issue(pr),
+                    'masterChanges' => @context.master_changes(pr),
+                    'overlaps' => @context.overlaps(pr))
+    end)
+  end
+
+  private
+
+  def busy_authors
+    @prs.reject(&:own?).group_by(&:author).select { |_, prs| prs.size > 2 }
+        .map { |author, prs| "#{author} (#{prs.map { |pr| "##{pr.number}" }.join(', ')})" }.join('; ')
+  end
+
+  def entry(pr)
+    lines, size = pr.size
+    facts = [pr.author, ('draft' if pr.draft?), "#{size} (#{lines} lines)", *pr.kinds,
+             *pr.labels.map { |l| "[#{l}]" }, "waiting #{pr.waiting_days}d", pr.ci,
+             ('CONFLICTS' if pr.conflict?), pr.review_summary]
+    ["##{pr.number} #{pr.data['title'].strip}", "  #{facts.compact.join(' | ')}",
+     *signals(pr).map { |signal| "  - #{signal}" }].join("\n")
+  end
+
+  def signals(pr)
+    [pr.clock, *issue_lines(pr), *merged_lines(pr), *master_lines(pr), *overlap_lines(pr),
+     ('author pushed after the review but left it as a draft' if pr.pushed_but_still_draft?),
+     message_line(pr)].compact
+  end
+
+  def issue_lines(pr)
+    issues = @context.issues(pr)
+    return ['no linked issue'] if issues.empty?
+    issues.map do |i|
+      state = i['state'] == 'OPEN' ? 'open' : "CLOSED #{i['closedAt'][0, 10]}"
+      "issue ##{i['number']} #{state}: #{i['title']}"
+    end
+  end
+
+  def merged_lines(pr)
+    @context.merged_for_same_issue(pr).map do |s|
+      "MERGED since for the same issue: ##{s['number']} #{s['title']} (#{s['mergedAt'][0, 10]})"
+    end
+  end
+
+  def master_lines(pr)
+    changes = @context.master_changes(pr)
+    return [] if changes.empty?
+    ["master has changed its files #{changes.size}x since its last commit; latest: #{changes.first}"]
+  end
+
+  def overlap_lines(pr)
+    overlaps = @context.overlaps(pr)
+    more = overlaps.size > 4 ? ["and #{overlaps.size - 4} more"] : []
+    overlaps.any? ? ["overlaps #{(overlaps.first(4) + more).join('; ')}"] : []
+  end
+
+  def message_line(pr)
+    message = pr.unanswered_message
+    return unless message && !message[:body].strip.empty?
+    text = message[:body].lines.reject { |l| l.start_with?('>') }.join(' ').gsub(/\s+/, ' ').strip
+    "unanswered, #{message[:at].to_date}: \"#{text[0, 220]}#{'...' if text.size > 220}\" #{message[:url]}"
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  Thread.report_on_exception = false # a failed request already aborts with its own message
+  json = ARGV.delete('--json')
+  wanted = ARGV.map { |arg| Integer(arg.delete_prefix('#')) }
+
+  fetch = Thread.new { system('git', 'fetch', '-q', 'origin', 'master') }
+  me = Thread.new { GitHub.api('user')['login'] }
+  runs = Thread.new do
+    GitHub.api("repos/#{OWNER}/#{REPO}/actions/runs?status=action_required&per_page=100")
+  end
+  open_prs = GitHub.graphql('pullRequests(states:OPEN,first:100){totalCount nodes{number}}')['pullRequests']
+  numbers = open_prs['nodes'].map { |n| n['number'] }
+  warn "Only 100 of #{open_prs['totalCount']} open PRs are covered." if open_prs['totalCount'] > 100
+  data = GitHub.lookup(numbers, 'pullRequest', PullRequest::SELECTION)
+
+  # GitHub works out conflicts on request, so the first answer can be "not known yet".
+  unknown = data.select { |d| d['mergeable'] == 'UNKNOWN' }
+  if unknown.any?
+    sleep 5
+    again = GitHub.lookup(unknown.map { |d| d['number'] }, 'pullRequest', 'number mergeable')
+                  .to_h { |d| [d['number'], d['mergeable']] }
+    unknown.each { |d| d['mergeable'] = again[d['number']] }
+  end
+
+  shas = runs.value['workflow_runs'].map { |r| r['head_sha'] }
+  prs = data.map { |d| PullRequest.new(d, me: me.value, unapproved_shas: shas) }
+  context = Context.new(prs)
+  warn 'Could not fetch origin/master; master changes may be out of date.' unless fetch.value
+
+  selected = wanted.empty? ? prs : prs.select { |pr| wanted.include?(pr.number) }
+  report = Report.new(selected, context)
+  puts json ? report.to_json : report.to_s
+end
