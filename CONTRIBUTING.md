@@ -68,7 +68,7 @@ Migrations that change the schema should be as isolated as possible. If existing
 If your changes modify the model schema, please regenerate `erd.pdf` and regenerate the model schema annotations.
 
 * $ `rake erd orientation=vertical`
-* $ `annotate`
+* $ `bundle exec annotaterb models`
 
 Also, ensure that the corresponding schema.rb changes only reflect the new migrations.
 

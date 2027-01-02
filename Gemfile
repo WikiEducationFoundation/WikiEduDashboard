@@ -126,7 +126,7 @@ group :development do
   gem 'capistrano-bundler'
   gem 'capistrano-passenger'
   gem 'rails-erd' # Generates`erd.pdf`
-  gem 'annotate' # Generates automatic schema notations on model files
+  gem 'annotaterb' # Generates automatic schema notations on model files
   gem 'memory_profiler' # Unsafe for production use
 end
 
